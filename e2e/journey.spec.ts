@@ -1,0 +1,112 @@
+import { test, expect, APIRequestContext, Page } from '@playwright/test';
+const api = process.env['API_URL'] || 'http://localhost:8080';
+const mail = process.env['MAILPIT_URL'] || 'http://localhost:8025';
+const password = 'Synthetic-browser-password-2026!';
+const png = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6xkAAAAASUVORK5CYII=',
+  'base64',
+);
+async function code(request: APIRequestContext, email: string) {
+  let id: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const messages = await (await request.get(mail + '/api/v1/messages')).json();
+        id = messages.messages.find((m: { ID: string; To: { Address: string }[] }) =>
+          m.To.some((t) => t.Address === email),
+        )?.ID;
+        return id;
+      },
+      { timeout: 10000 },
+    )
+    .toBeTruthy();
+  const detail = await (await request.get(mail + '/api/v1/message/' + id)).json();
+  return detail.Text.match(/\b\d{6}\b/)[0];
+}
+async function register(page: Page, request: APIRequestContext, name: string) {
+  const email = `synthetic-browser-${crypto.randomUUID()}@upc.edu.pe`;
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+  await page.getByLabel('Tu nombre').fill(name);
+  await page.getByLabel('Correo institucional').fill(email);
+  await page.getByLabel('Contraseña', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(page.getByLabel('Código de verificación')).toBeVisible();
+  await page.getByLabel('Código de verificación').fill(await code(request, email));
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Ingresar', exact: true })).toBeVisible();
+  await page.getByLabel('Contraseña', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Explora los avisos' })).toBeVisible();
+  return email;
+}
+test('two students publish, coordinate, complete and review a delivery', async ({
+  browser,
+  request,
+}) => {
+  const sellerContext = await browser.newContext();
+  const buyerContext = await browser.newContext();
+  const seller = await sellerContext.newPage();
+  const buyer = await buyerContext.newPage();
+  const errors: string[] = [];
+  seller.on('pageerror', (e) => errors.push(e.message));
+  buyer.on('pageerror', (e) => errors.push(e.message));
+  await register(seller, request, 'Vendedora de prueba');
+  await register(buyer, request, 'Comprador de prueba');
+  await seller.getByRole('button', { name: 'Publicar', exact: true }).click();
+  const title = 'Calculadora navegador ' + Date.now();
+  await seller.getByLabel('Título', { exact: true }).fill(title);
+  await seller
+    .getByLabel('Descripción')
+    .fill('Calculadora usada para prueba del recorrido completo.');
+  await seller.getByLabel('Precio en soles', { exact: true }).fill('65');
+  await seller
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'calculator.png', mimeType: 'image/png', buffer: png });
+  await expect(seller.getByRole('button', { name: 'Revisar aviso' })).toBeEnabled();
+  await seller.getByRole('button', { name: 'Revisar aviso' }).click();
+  await seller.getByRole('button', { name: 'Confirmar publicación' }).click();
+  await expect(seller.getByRole('status')).toContainText('Tu aviso ya está publicado.');
+  await buyer.getByLabel('Buscar', { exact: true }).fill(title);
+  await buyer.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(buyer.locator('.card').filter({ hasText: title })).toBeVisible();
+  await buyer
+    .locator('.card')
+    .filter({ hasText: title })
+    .getByRole('button', { name: 'Ver aviso' })
+    .click();
+  await buyer.getByRole('button', { name: 'Contactar vendedor' }).click();
+  await buyer.getByLabel('Mensaje', { exact: true }).fill('¿Nos encontramos en la biblioteca?');
+  await buyer.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await buyer.getByLabel('Precio acordado en soles').fill('60');
+  await buyer.getByLabel('Punto de encuentro en Monterrico').fill('Biblioteca');
+  const future = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
+  await buyer.getByLabel('Fecha y hora local').fill(future);
+  await buyer.getByRole('button', { name: 'Proponer encuentro' }).click();
+  await expect(buyer.getByText('Esperando aceptación', { exact: true })).toBeVisible();
+  await seller.getByRole('button', { name: 'Conversaciones', exact: true }).click();
+  await seller.getByRole('button').filter({ hasText: title }).click();
+  await expect(
+    seller.getByText('¿Nos encontramos en la biblioteca?', { exact: true }),
+  ).toBeVisible();
+  await seller.getByRole('button', { name: 'Aceptar encuentro', exact: true }).click();
+  await seller.getByRole('button', { name: 'Confirmo que entregué el producto' }).click();
+  await expect(seller.getByRole('button', { name: 'Publicar reseña', exact: true })).toHaveCount(0);
+  await buyer.getByRole('button', { name: 'Actualizar', exact: true }).click();
+  await buyer.getByRole('button', { name: 'Confirmo que recibí el producto' }).click();
+  await expect(buyer.getByText('Entrega completada', { exact: true })).toBeVisible();
+  await buyer.getByLabel('Tu reseña', { exact: true }).fill('Entrega conforme en campus');
+  await buyer.getByRole('button', { name: 'Publicar reseña', exact: true }).click();
+  await expect(buyer.getByText('5/5 · Entrega conforme en campus')).toBeVisible();
+  await buyer.screenshot({ path: 'test-results/delivery-desktop.png', fullPage: true });
+  await buyer.setViewportSize({ width: 390, height: 844 });
+  await buyer.screenshot({ path: 'test-results/delivery-mobile-web.png', fullPage: true });
+  expect(
+    await buyer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+  await buyer.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(buyer.getByRole('heading', { name: 'Ingresa a UPC-X' })).toBeVisible();
+  await sellerContext.close();
+  await buyerContext.close();
+});
