@@ -42,3 +42,7 @@ CI ejecuta pruebas unitarias y build. El E2E requiere los servicios de `upcx-api
 La sesión web usa cookie HttpOnly y nunca se guarda en localStorage. CORS de API debe permitir el origen exacto. Para web/API en orígenes distintos se requiere el dominio compartido previsto (por ejemplo `app.dominio.me` y `api.dominio.me`) para las cookies SameSite. Dos dominios independientes `onrender.com` no garantizan ese flujo; el despliegue autenticado queda pendiente del dominio o de un proxy del mismo origen.
 
 Se conserva la paleta del capítulo IV: burdeos `#A6192E`, verde `#0B6B5B` y fondo `#F6F5F3`. Es el primer incremento funcional; no equivale a la implementación de todas las vistas ni historias del diseño.
+
+## Estado de publicación
+
+El código está publicado en `main` y `develop`. Los workflows están preparados en la rama local `feature/ci`; GitHub rechazó subirlos porque la credencial actual solo tiene `repo` y necesita además `workflow`. Las verificaciones descritas se ejecutaron localmente. No hay todavía una ejecución de CI remota verificada.
