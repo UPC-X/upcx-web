@@ -1,4 +1,6 @@
 import { test, expect, APIRequestContext, Page } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 const api = process.env['API_URL'] || 'http://localhost:8080';
 const mail = process.env['MAILPIT_URL'] || 'http://localhost:8025';
 const password = 'Synthetic-browser-password-2026!';
@@ -51,8 +53,40 @@ test('two students publish, coordinate, complete and review a delivery', async (
   const errors: string[] = [];
   seller.on('pageerror', (e) => errors.push(e.message));
   buyer.on('pageerror', (e) => errors.push(e.message));
-  await register(seller, request, 'Vendedora de prueba');
-  await register(buyer, request, 'Comprador de prueba');
+  const sellerEmail = await register(seller, request, 'Vendedora de prueba');
+  const buyerEmail = await register(buyer, request, 'Comprador de prueba');
+  await buyer.getByRole('button', { name: 'Guardados', exact: true }).click();
+  await expect(buyer.getByRole('heading', { name: 'Todavía no tienes guardados' })).toBeVisible();
+  await buyer.getByRole('button', { name: 'Explorar avisos', exact: true }).click();
+  await buyer.getByLabel('Buscar', { exact: true }).fill('sin-resultados-' + crypto.randomUUID());
+  await buyer.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(
+    buyer.getByRole('heading', { name: 'Aún no hay avisos para esta búsqueda' }),
+  ).toBeVisible();
+  let releaseLoad!: () => void;
+  const loadGate = new Promise<void>((resolve) => {
+    releaseLoad = resolve;
+  });
+  await buyer.route('**/api/listings?**', async (route) => {
+    await loadGate;
+    await route.continue();
+  });
+  await buyer.getByLabel('Buscar', { exact: true }).fill('');
+  await buyer.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(buyer.getByText('Cargando tus avisos y conversaciones…')).toBeVisible();
+  releaseLoad();
+  await expect(buyer.getByText('Cargando tus avisos y conversaciones…')).toHaveCount(0);
+  await buyer.unroute('**/api/listings?**');
+  await buyer.route('**/api/listings?**', (route) => route.abort('failed'));
+  await buyer.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(buyer.getByRole('heading', { name: 'No pudimos cargar los avisos' })).toBeVisible();
+  await expect(buyer.getByRole('alert')).toContainText('No pudimos conectar');
+  await expect(
+    buyer.getByRole('heading', { name: 'Aún no hay avisos para esta búsqueda' }),
+  ).toHaveCount(0);
+  await buyer.unroute('**/api/listings?**');
+  await buyer.getByRole('button', { name: 'Reintentar carga' }).click();
+  await expect(buyer.getByRole('heading', { name: 'No pudimos cargar los avisos' })).toHaveCount(0);
   await seller.getByRole('button', { name: 'Publicar', exact: true }).click();
   const title = 'Calculadora navegador ' + Date.now();
   await seller.getByLabel('Título', { exact: true }).fill(title);
@@ -69,6 +103,16 @@ test('two students publish, coordinate, complete and review a delivery', async (
   await expect(seller.getByRole('status')).toContainText('Tu aviso ya está publicado.');
   await buyer.getByLabel('Buscar', { exact: true }).fill(title);
   await buyer.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(buyer.locator('.card').filter({ hasText: title })).toBeVisible();
+  await buyer
+    .locator('.card')
+    .filter({ hasText: title })
+    .getByRole('button', { name: 'Guardar aviso', exact: true })
+    .click();
+  await buyer.getByRole('button', { name: 'Guardados', exact: true }).click();
+  await expect(buyer.getByRole('heading', { name: 'Tus guardados' })).toBeVisible();
+  await buyer.reload();
+  await buyer.getByRole('button', { name: 'Guardados', exact: true }).click();
   await expect(buyer.locator('.card').filter({ hasText: title })).toBeVisible();
   await buyer
     .locator('.card')
@@ -93,6 +137,7 @@ test('two students publish, coordinate, complete and review a delivery', async (
   await seller.getByRole('button', { name: 'Confirmo que entregué el producto' }).click();
   await expect(seller.getByRole('button', { name: 'Publicar reseña', exact: true })).toHaveCount(0);
   await buyer.getByRole('button', { name: 'Actualizar', exact: true }).click();
+  await expect(buyer.getByText('Encuentro acordado', { exact: true })).toBeVisible();
   await buyer.getByRole('button', { name: 'Confirmo que recibí el producto' }).click();
   await expect(buyer.getByText('Entrega completada', { exact: true })).toBeVisible();
   await buyer.getByLabel('Tu reseña', { exact: true }).fill('Entrega conforme en campus');
@@ -105,8 +150,30 @@ test('two students publish, coordinate, complete and review a delivery', async (
     await buyer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
   expect(errors).toEqual([]);
-  await buyer.getByRole('button', { name: 'Cerrar sesión' }).click();
+  if (process.env['UPCX_TEST_HANDOFF']) {
+    const handoffPath = process.env['UPCX_TEST_HANDOFF'];
+    await mkdir(dirname(handoffPath), { recursive: true });
+    await writeFile(
+      handoffPath,
+      JSON.stringify({
+        sellerEmail,
+        buyerEmail,
+        sellerPassword: password,
+        buyerPassword: password,
+      }),
+      { mode: 0o600 },
+    );
+  }
+  // Revoke the real cookie session from another tab/context request, then act in the stale UI.
+  const revoked = await buyerContext.request.post(new URL('/api/auth/logout', buyer.url()).href, {
+    data: {},
+    headers: { 'X-UPCX-Client': 'web' },
+  });
+  expect(revoked.status()).toBe(200);
+  await buyer.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await expect(buyer.getByRole('alert')).toContainText('Tu sesión ha vencido');
   await expect(buyer.getByRole('heading', { name: 'Ingresa a UPC-X' })).toBeVisible();
+  await expect(buyer.locator('.card')).toHaveCount(0);
   await sellerContext.close();
   await buyerContext.close();
 });

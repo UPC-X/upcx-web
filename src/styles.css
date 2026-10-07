@@ -92,6 +92,7 @@ header {
 nav {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
 nav button,
 .links button {
@@ -208,6 +209,38 @@ small {
 .card button {
   width: 100%;
 }
+.card .save {
+  margin-top: 10px;
+  color: var(--primary);
+}
+.save[aria-pressed='true'] {
+  background: #f9ecee;
+}
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--line);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
 .detail {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -303,6 +336,9 @@ small {
   grid-template-columns: 290px 1fr;
   gap: 24px;
 }
+.chat-layout > * {
+  min-width: 0;
+}
 .thread {
   width: 100%;
   text-align: left;
@@ -310,6 +346,7 @@ small {
   flex-direction: column;
   gap: 8px;
   margin: 12px 0;
+  overflow-wrap: anywhere;
 }
 .messages {
   display: flex;

@@ -7,13 +7,11 @@ describe('Session and request failures', () => {
     app.me.set({ id: 'seller', name: 'Seller', email: 'synthetic@upc.edu.pe' });
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue({
-          ok: false,
-          status: 503,
-          json: async () => ({ message: 'Servicio temporalmente no disponible' }),
-        }),
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: async () => ({ message: 'Servicio temporalmente no disponible' }),
+      }),
     );
     await app.logout();
     expect(app.me()?.id).toBe('seller');
@@ -27,5 +25,46 @@ describe('Session and request failures', () => {
     expect(fetcher.mock.calls[0][1].credentials).toBe('include');
     expect(fetcher.mock.calls[0][1].headers['X-UPCX-Client']).toBe('web');
     expect(fetcher.mock.calls[0][1].headers['Authorization']).toBeUndefined();
+  });
+  it('removes private state and asks for login when an authenticated request returns 401', async () => {
+    const app = new App();
+    app.me.set({ id: 'seller', name: 'Seller', email: 'synthetic@upc.edu.pe' });
+    app.draft.title = 'Private draft';
+    app.draft.imageId = 'private-image';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ message: 'Inicia sesión para continuar.' }),
+      }),
+    );
+    await app.run(() => app.refresh());
+    expect(app.me()).toBeNull();
+    expect(app.listings()).toEqual([]);
+    expect(app.favorites()).toEqual([]);
+    expect(app.draft.imageId).toBe('');
+    expect(app.error()).toContain('sesión ha vencido');
+    expect(app.authMode()).toBe('login');
+    expect(app.loading()).toBe(false);
+  });
+  it('distinguishes failed loading from an empty result and permits a successful retry', async () => {
+    const app = new App();
+    app.me.set({ id: 'seller', name: 'Seller', email: 'synthetic@upc.edu.pe' });
+    const fetcher = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({ message: 'Servicio no disponible.' }),
+    });
+    vi.stubGlobal('fetch', fetcher);
+    await app.run(() => app.refresh());
+    expect(app.loadFailed()).toBe(true);
+    expect(app.me()?.id).toBe('seller');
+    fetcher.mockResolvedValue({ ok: true, status: 200, json: async () => [] });
+    await app.run(() => app.refresh());
+    expect(app.loadFailed()).toBe(false);
+    expect(app.loading()).toBe(false);
+    expect(app.listings()).toEqual([]);
+    expect(app.error()).toBe('');
   });
 });

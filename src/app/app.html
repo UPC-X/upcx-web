@@ -3,6 +3,7 @@
   @if (me()) {
     <nav aria-label="Navegación principal">
       <button (click)="navigate('catalog')">Explorar</button
+      ><button (click)="navigate('favorites')">Guardados</button
       ><button (click)="navigate('messages')">Conversaciones</button
       ><button (click)="navigate('publish')">Publicar</button>
     </nav>
@@ -19,7 +20,12 @@
   @if (notice()) {
     <p role="status" class="alert success">{{ notice() }}</p>
   }
-  @if (busy()) {
+  @if (loading()) {
+    <section class="panel loading" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <p>Cargando tus avisos y conversaciones…</p>
+    </section>
+  } @else if (busy()) {
     <p role="status">Un momento…</p>
   }
   @if (!me()) {
@@ -103,77 +109,120 @@
         </div>
       </section>
     </div>
-  } @else if (page() === 'catalog') {
+  } @else if (page() === 'catalog' || page() === 'favorites') {
     <section class="hero">
       <p class="eyebrow">TU CAMPUS, TU COMUNIDAD</p>
       <h1>Un buen hallazgo<br />empieza aquí.</h1>
       <p>Compra y vende entre estudiantes UPC.</p>
     </section>
     <div class="heading">
-      <h2>Explora los avisos</h2>
+      <h2>{{ page() === 'favorites' ? 'Tus guardados' : 'Explora los avisos' }}</h2>
       <button (click)="run(refresh.bind(this))" [disabled]="busy()">Actualizar</button>
     </div>
-    <form class="filters" (ngSubmit)="run(refresh.bind(this))">
-      <label>Buscar<input name="q" [(ngModel)]="q" placeholder="¿Qué necesitas?" /></label
-      ><label
-        >Campus<select name="campus" [(ngModel)]="campus">
-          <option value="">Todos los campus</option>
-          @for (c of campuses; track c) {
-            <option>{{ c }}</option>
-          }
-        </select></label
-      ><label
-        >Categoría<select name="category" [(ngModel)]="category">
-          <option value="">Todas</option>
-          @for (c of categories; track c) {
-            <option>{{ c }}</option>
-          }
-        </select></label
-      ><button type="submit" class="primary" [disabled]="busy()">Buscar</button>
-    </form>
-    @if (selected(); as item) {
-      <section class="panel detail">
-        <img [src]="image(item.image_id)" [alt]="item.title" />
-        <div>
-          <button (click)="selected.set(null)">Volver a los avisos</button>
-          <h2>{{ item.title }}</h2>
-          <p class="price">{{ item.price | currency: 'PEN' : 'S/ ' }}</p>
-          <p class="preserve">{{ item.description }}</p>
-          <p>{{ item.campus }} · {{ item.condition }} · {{ item.seller_name }}</p>
-          <p class="badge">{{ label(item.status) }}</p>
-          @if (item.seller_id !== me()!.id) {
-            <button
-              class="primary"
-              (click)="contact(item)"
-              [disabled]="busy() || item.status !== 'available'"
-            >
-              Contactar vendedor
-            </button>
-          } @else {
-            <p>Este es tu aviso. Revisa las consultas en Conversaciones.</p>
-          }
-        </div>
+    @if (page() === 'catalog') {
+      <form class="filters" (ngSubmit)="run(refresh.bind(this))">
+        <label>Buscar<input name="q" [(ngModel)]="q" placeholder="¿Qué necesitas?" /></label
+        ><label
+          >Campus<select name="campus" [(ngModel)]="campus">
+            <option value="">Todos los campus</option>
+            @for (c of campuses; track c) {
+              <option>{{ c }}</option>
+            }
+          </select></label
+        ><label
+          >Categoría<select name="category" [(ngModel)]="category">
+            <option value="">Todas</option>
+            @for (c of categories; track c) {
+              <option>{{ c }}</option>
+            }
+          </select></label
+        ><button type="submit" class="primary" [disabled]="busy()">Buscar</button>
+      </form>
+    }
+    @if (loadFailed() && !loading()) {
+      <section class="panel empty">
+        <h3>No pudimos cargar los avisos</h3>
+        <p>Vuelve a intentar para recuperar la lista.</p>
+        <button class="primary" (click)="run(refresh.bind(this))" [disabled]="busy()">
+          Reintentar carga
+        </button>
       </section>
     }
-    <div class="grid">
-      @for (item of listings(); track item.id) {
-        <article class="card">
-          <img [src]="image(item.image_id)" [alt]="item.title" loading="lazy" />
+    @if (!loading() && !loadFailed()) {
+      @if (selected(); as item) {
+        <section class="panel detail">
+          <img [src]="image(item.image_id)" [alt]="item.title" />
           <div>
-            <p class="eyebrow">{{ item.category }} · {{ item.condition }}</p>
-            <h3>{{ item.title }}</h3>
+            <button (click)="selected.set(null)">Volver a los avisos</button>
+            <h2>{{ item.title }}</h2>
             <p class="price">{{ item.price | currency: 'PEN' : 'S/ ' }}</p>
-            <p>{{ item.campus }} · {{ label(item.status) }}</p>
-            <button (click)="selected.set(item)">Ver aviso</button>
+            <p class="preserve">{{ item.description }}</p>
+            <p>{{ item.campus }} · {{ item.condition }} · {{ item.seller_name }}</p>
+            <p class="badge">{{ label(item.status) }}</p>
+            <button
+              (click)="toggleFavorite(item)"
+              [attr.aria-pressed]="isSaved(item.id)"
+              [disabled]="busy()"
+            >
+              {{ isSaved(item.id) ? 'Quitar de guardados' : 'Guardar aviso' }}
+            </button>
+            @if (item.seller_id !== me()!.id) {
+              <button
+                class="primary"
+                (click)="contact(item)"
+                [disabled]="busy() || item.status !== 'available'"
+              >
+                Contactar vendedor
+              </button>
+            } @else {
+              <p>Este es tu aviso. Revisa las consultas en Conversaciones.</p>
+            }
           </div>
-        </article>
-      } @empty {
-        <section class="panel empty">
-          <h3>Aún no hay avisos para esta búsqueda</h3>
-          <p>Prueba otros filtros o publica el primero.</p>
         </section>
       }
-    </div>
+      <div class="grid">
+        @for (item of page() === 'favorites' ? favorites() : listings(); track item.id) {
+          <article class="card">
+            <img [src]="image(item.image_id)" [alt]="item.title" loading="lazy" />
+            <div>
+              <p class="eyebrow">{{ item.category }} · {{ item.condition }}</p>
+              <h3>{{ item.title }}</h3>
+              <p class="price">{{ item.price | currency: 'PEN' : 'S/ ' }}</p>
+              <p>{{ item.campus }} · {{ label(item.status) }}</p>
+              <button (click)="selected.set(item)">Ver aviso</button>
+              <button
+                class="save"
+                (click)="toggleFavorite(item)"
+                [attr.aria-pressed]="isSaved(item.id)"
+                [disabled]="busy()"
+              >
+                {{ isSaved(item.id) ? 'Quitar de guardados' : 'Guardar aviso' }}
+              </button>
+            </div>
+          </article>
+        } @empty {
+          <section class="panel empty">
+            <h3>
+              {{
+                page() === 'favorites'
+                  ? 'Todavía no tienes guardados'
+                  : 'Aún no hay avisos para esta búsqueda'
+              }}
+            </h3>
+            <p>
+              {{
+                page() === 'favorites'
+                  ? 'Guarda un aviso desde Explorar para encontrarlo aquí.'
+                  : 'Prueba otros filtros o publica el primero.'
+              }}
+            </p>
+            @if (page() === 'favorites') {
+              <button class="primary" (click)="navigate('catalog')">Explorar avisos</button>
+            }
+          </section>
+        }
+      </div>
+    }
   } @else if (page() === 'publish') {
     <p class="eyebrow">DALE UNA NUEVA VIDA</p>
     <h1>Publica tu aviso</h1>
