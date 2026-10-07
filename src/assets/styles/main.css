@@ -1,0 +1,225 @@
+@layer reset, primevue, app;
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    min-width: 20rem;
+    min-height: 100%;
+    background: var(--upcx-background);
+  }
+
+  body {
+    min-height: 100vh;
+    margin: 0;
+    color: var(--upcx-foreground);
+    background: var(--upcx-background);
+    font-family: var(--upcx-font-body);
+    line-height: 1.6;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 0.2rem solid var(--upcx-primary);
+    outline-offset: 0.2rem;
+  }
+}
+
+@layer app {
+  #app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  h1,
+  h2 {
+    margin: 0;
+    font-family: var(--upcx-font-display);
+    letter-spacing: -0.04em;
+    line-height: 1.12;
+  }
+
+  h1 {
+    max-width: 16ch;
+    font-size: clamp(2.5rem, 6vw, 5rem);
+  }
+
+  h2 {
+    font-size: clamp(1.6rem, 3vw, 2.35rem);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .skip-link {
+    position: fixed;
+    z-index: 20;
+    top: 0.75rem;
+    left: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    color: white;
+    background: var(--upcx-primary);
+    transform: translateY(-150%);
+  }
+
+  .skip-link:focus {
+    transform: translateY(0);
+  }
+
+  .app-header {
+    border-bottom: 1px solid var(--upcx-border);
+    background: rgb(255 255 255 / 90%);
+    backdrop-filter: blur(0.8rem);
+  }
+
+  .app-header__content,
+  .app-footer {
+    width: min(100% - 2.75rem, var(--upcx-content-width));
+    margin-inline: auto;
+  }
+
+  .app-header__content {
+    min-height: 5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .app-main {
+    width: min(100% - 2.75rem, var(--upcx-content-width));
+    flex: 1;
+    margin-inline: auto;
+    padding-block: clamp(2.5rem, 7vw, 6rem);
+  }
+
+  .app-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 1.5rem;
+    border-top: 1px solid var(--upcx-border);
+    color: var(--upcx-muted-foreground);
+    font-size: 0.82rem;
+  }
+
+  .foundation {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(20rem, 0.9fr);
+    align-items: center;
+    gap: clamp(2rem, 7vw, 6rem);
+  }
+
+  .foundation__intro {
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1.35rem;
+  }
+
+  .eyebrow {
+    color: var(--upcx-primary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+  }
+
+  .foundation__lead {
+    max-width: 43rem;
+    color: var(--upcx-muted-foreground);
+    font-size: clamp(1rem, 1.5vw, 1.15rem);
+  }
+
+  .foundation__panel {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    gap: 2.5rem;
+    padding: clamp(1.75rem, 4vw, 3rem);
+    border: 1px solid rgb(255 255 255 / 14%);
+    border-radius: var(--upcx-radius-card);
+    color: white;
+    background:
+      radial-gradient(circle at 90% 0%, rgb(130 49 61 / 80%), transparent 42%),
+      linear-gradient(145deg, var(--upcx-primary-dark), var(--upcx-primary-mid));
+    box-shadow: var(--upcx-shadow-card);
+  }
+
+  .foundation__panel .eyebrow {
+    margin-bottom: 0.75rem;
+    color: #e8b5c0;
+  }
+
+  .foundation__panel p:not(.eyebrow) {
+    margin-top: 1rem;
+    color: rgb(255 255 255 / 76%);
+  }
+
+  .capability-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .capability-list li {
+    min-height: 4.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 1rem;
+    border: 1px solid rgb(255 255 255 / 14%);
+    border-radius: 1rem;
+    background: rgb(255 255 255 / 7%);
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .capability-list i {
+    color: #91d1c4;
+    font-size: 1.1rem;
+  }
+
+  @media (max-width: 71.875rem) {
+    .foundation {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 43.75rem) {
+    .app-header__content,
+    .app-main,
+    .app-footer {
+      width: min(100% - 2rem, var(--upcx-content-width));
+    }
+
+    .app-footer {
+      flex-direction: column;
+    }
+
+    .capability-list {
+      grid-template-columns: 1fr;
+    }
+  }
+}

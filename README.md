@@ -1,48 +1,61 @@
 # UPC-X Web
 
-Angular 22 · Node.js 24 (mínimo 24.15) · npm. Aplicación responsive del marketplace universitario.
+Aplicación web de UPC-X sobre Vue 3 y TypeScript. Primer módulo implementado: **W-01 Acceso** (registro, login y recuperación de contraseña).
 
-## Inicio
+## Stack
 
-Arrancar primero los servicios y la API de `../upcx-api`.
+- Vue 3 + Vite
+- Vue Router
+- PrimeVue 4.5.5 (MIT) + tema UPC-X
+- vue-i18n (`es_419` y `en_US`)
+- Vitest y Playwright
+
+Se siguen los colores, tipografías y mock-ups de `report-UPC/develop`. W-02 solo tiene una ruta mínima posterior al registro; no se implementa catálogo ni los demás módulos. [Detalle de W-01, contrato API, licencias y verificación](docs/W-01.md).
+
+## Requisitos
+
+- Node.js 22.12 o superior (también se incluye `.nvmrc` para Node 24)
+- npm 10 o superior
+
+## Desarrollo
 
 ```bash
-nvm use
-npm ci
-npm start
+npm install
+npm run dev
 ```
 
-Abrir http://127.0.0.1:4200. El proxy dirige `/api` a `http://localhost:8080`. En desarrollo la API debe usar `COOKIE_SECURE=false`.
+Abrir <http://127.0.0.1:4200>. Durante el desarrollo, Vite redirige `/api` a `http://localhost:8080`; el backend no necesita cambios. `public/config.json` permite indicar otro origen de API al desplegar.
 
-Crear una cuenta sintética o de prueba `@upc.edu.pe`; abrir http://localhost:8025 para leer el código en Mailpit. Crear una segunda cuenta desde otro perfil del navegador o desde Android. No publicar correos reales ni códigos en capturas.
+### Preview visual sin sesión (solo desarrollo)
 
-## Recorrido implementado
+Abrir <http://127.0.0.1:4200/preview/catalogo> con `npm run dev`. W-03 usa mocks separados, sin conexión al API ni tokens simulados. Las rutas y assets de preview no se incluyen en producción. Las demás pantallas aún no están implementadas. [Arquitectura y límites del preview](docs/preview.md).
 
-Registro → código → acceso → publicar con foto y revisión → explorar/contactar → conversación → propuesta de encuentro → aceptación de contraparte → confirmación individual por cada estudiante → reseña. Incluye recuperación, salida, filtros y cancelación. Las conversaciones se actualizan cada cinco segundos y con el botón Actualizar.
+Después de `npm run build`, comprobar la exclusión con `node scripts/check-preview-build.mjs`.
 
-## Verificar
+## Verificación
 
 ```bash
 npm test
 npm run build
-# Requiere API + Mailpit en local y Chromium instalado por Playwright:
-npx playwright install chromium
 npm run test:e2e
 ```
 
-También se puede usar Chrome existente: `CHROME_PATH=/opt/google/chrome/chrome npm run test:e2e`.
-La prueba de navegador crea dos cuentas sintéticas, publica con imagen, coordina y completa una entrega, verifica reseña y salida, y comprueba desbordamiento a 390 px. Capturas temporales en `test-results/` (ignoradas por Git).
+El E2E requiere instalar Chromium una vez con `npx playwright install chromium`.
 
-CI ejecuta pruebas unitarias y build. El E2E requiere los servicios de `upcx-api` y se ejecuta como comprobación local de integración.
+## Estructura inicial
 
-## Configuración de despliegue
+```text
+src/
+├── assets/styles/      # tokens y estilos globales
+├── components/common/ # componentes reutilizables
+├── components/auth/   # campos, avisos y tarjeta de W-01
+├── features/auth/     # estado y validaciones de acceso
+├── i18n/              # configuración y traducciones
+├── layouts/           # estructura general de la aplicación
+├── plugins/           # tema e integraciones
+├── router/            # rutas de la aplicación
+├── services/          # acceso al API
+└── views/             # vistas asociadas a rutas
+```
 
-`public/config.json` define `apiBase`: vacío usa `/api` en el mismo origen. Para despliegue futuro en Render, indicar el origen HTTPS de la API; configurar el fallback de rutas hacia `/index.html`. Build: `npm ci && npm run build`; salida: `dist/upcx-web/browser`.
-
-La sesión web usa cookie HttpOnly y nunca se guarda en localStorage. CORS de API debe permitir el origen exacto. Para web/API en orígenes distintos se requiere el dominio compartido previsto (por ejemplo `app.dominio.me` y `api.dominio.me`) para las cookies SameSite. Dos dominios independientes `onrender.com` no garantizan ese flujo; el despliegue autenticado queda pendiente del dominio o de un proxy del mismo origen.
-
-Se conserva la paleta del capítulo IV: burdeos `#A6192E`, verde `#0B6B5B` y fondo `#F6F5F3`. Es el primer incremento funcional; no equivale a la implementación de todas las vistas ni historias del diseño.
-
-## Estado de publicación
-
-El código está publicado en `main` y `develop`. Los workflows están preparados en la rama local `feature/ci`; GitHub rechazó subirlos porque la credencial actual solo tiene `repo` y necesita además `workflow`. Las verificaciones descritas se ejecutaron localmente. No hay todavía una ejecución de CI remota verificada.
+La sesión del API conserva el contrato existente: cookies HttpOnly, `credentials: include` y cabecera `X-UPCX-Client: web`; no se almacenan tokens bearer en el navegador.
