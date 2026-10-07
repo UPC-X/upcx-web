@@ -19,6 +19,7 @@ export interface CatalogListing {
   seller: { name: string; verified: boolean };
   image: { src: string; alt: string };
   saved: boolean;
+  status?: 'available' | 'reserved';
 }
 export interface CatalogFilters {
   campus: Campus | '';
@@ -27,6 +28,19 @@ export interface CatalogFilters {
   condition: Condition | '';
   minPrice: string | number;
   maxPrice: string | number;
+}
+export interface ListingDetails {
+  seller: {
+    name: string;
+    firstName: string;
+    initials: string;
+    rating: number;
+    deliveries: number;
+    activeListings: number;
+  };
+  paragraphs: string[];
+  gallery: CatalogListing['image'][];
+  review: string;
 }
 // The presentation layer only knows this contract, not fetch, auth, or mocks.
 export interface CatalogSource {

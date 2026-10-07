@@ -3,8 +3,14 @@ import { nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { setLocale } from '@/i18n';
 import { previewPersona } from '@/mocks/catalog';
+import { useRoute } from 'vue-router';
+import './catalog.css';
+import './saved-detail.css';
+import { installSavedDetailMessages } from './savedDetailMessages';
+installSavedDetailMessages();
 
 const { t, locale } = useI18n();
+const route = useRoute();
 const navigation = [
   { key: 'home', icon: 'pi-home' },
   { key: 'saved', icon: 'pi-heart' },
@@ -67,11 +73,27 @@ onBeforeUnmount(() => {
       <nav class="preview-nav" :aria-label="t('preview.navigation')">
         <template v-for="item in navigation" :key="item.key">
           <RouterLink
-            v-if="item.key === 'home'"
-            class="preview-nav__item preview-nav__item--active"
-            :to="{ name: 'preview-catalog' }"
-            aria-current="page"
-            ><i :class="'pi ' + item.icon" aria-hidden="true" />{{ t('preview.home') }}</RouterLink
+            v-if="item.key === 'home' || item.key === 'saved'"
+            class="preview-nav__item"
+            :class="{
+              'preview-nav__item--active':
+                item.key === 'saved'
+                  ? route.name === 'preview-saved'
+                  : route.name !== 'preview-saved',
+            }"
+            :to="{ name: item.key === 'home' ? 'preview-catalog' : 'preview-saved' }"
+            :aria-current="
+              (
+                item.key === 'saved'
+                  ? route.name === 'preview-saved'
+                  : route.name !== 'preview-saved'
+              )
+                ? 'page'
+                : undefined
+            "
+            ><i :class="'pi ' + item.icon" aria-hidden="true" />{{
+              t('preview.' + item.key)
+            }}</RouterLink
           >
           <button
             v-else

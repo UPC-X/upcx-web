@@ -7,11 +7,10 @@ import Dialog from 'primevue/dialog';
 import PreviewLayout from './PreviewLayout.vue';
 import CatalogFilters from '@/components/catalog/CatalogFilters.vue';
 import CatalogCard from '@/components/catalog/CatalogCard.vue';
-import { useCatalog } from '@/features/catalog/useCatalog';
+import { usePreviewCatalog } from './usePreviewCatalog';
 import type { AppLocale } from '@/i18n';
-import { createMockCatalogSource, previewHeroImage, previewPersona } from '@/mocks/catalog';
+import { previewHeroImage, previewPersona } from '@/mocks/catalog';
 import { installPreviewMessages } from './messages';
-import './catalog.css';
 
 installPreviewMessages();
 const { t, locale } = useI18n();
@@ -32,11 +31,10 @@ const {
   applyFilters,
   clearFilters,
   toggleSaved,
-} = useCatalog(createMockCatalogSource());
+} = usePreviewCatalog();
 watch(
   locale,
-  (value) => {
-    void load(value as AppLocale);
+  () => {
     document.title = t('preview.documentTitle');
   },
   { immediate: true },
@@ -124,6 +122,7 @@ function restoreFilterFocus() {
               v-for="listing in visible"
               :key="listing.id"
               :listing="listing"
+              :to="{ name: 'preview-detail', params: { id: listing.id } }"
               :saving="savingIds.has(listing.id)"
               @save="toggleSaved(listing.id)"
             />

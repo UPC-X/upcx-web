@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const directory = fileURLToPath(new URL('../dist/', import.meta.url));
 const forbidden = [
   '/preview/catalogo',
+  '/preview/guardados',
+  '/preview/detalle',
   'developmentPreview',
   'mock-calculator',
   'mock-headphones',
@@ -12,6 +14,9 @@ const forbidden = [
   'DEVELOPMENT PREVIEW',
   '.preview-page',
   'PreviewCatalogView',
+  'PreviewSavedView',
+  'PreviewDetailView',
+  'Camila Rojas',
 ];
 
 async function checkDirectory(path) {

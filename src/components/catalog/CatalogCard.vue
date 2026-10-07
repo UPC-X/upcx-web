@@ -2,7 +2,13 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { CatalogListing } from '@/features/catalog/types';
-const props = defineProps<{ listing: CatalogListing; saving: boolean }>();
+import type { RouteLocationRaw } from 'vue-router';
+const props = defineProps<{
+  listing: CatalogListing;
+  saving: boolean;
+  to?: RouteLocationRaw;
+  variant?: 'catalog' | 'saved';
+}>();
 defineEmits<{ save: [] }>();
 const { t, locale } = useI18n();
 const price = computed(() =>
@@ -20,12 +26,24 @@ const price = computed(() =>
     :data-listing-id="listing.id"
   >
     <div class="preview-card__image">
-      <img :src="listing.image.src" :alt="listing.image.alt" /><span class="preview-available"
-        ><i class="pi pi-check" aria-hidden="true" />{{ t('preview.available') }}</span
+      <RouterLink v-if="to" :to="to" tabindex="-1" aria-hidden="true">
+        <img :src="listing.image.src" alt="" />
+      </RouterLink>
+      <img v-else :src="listing.image.src" :alt="listing.image.alt" />
+      <span
+        class="preview-available"
+        :class="{ 'preview-available--reserved': listing.status === 'reserved' }"
+        ><i
+          :class="listing.status === 'reserved' ? 'pi pi-lock' : 'pi pi-check'"
+          aria-hidden="true"
+        />{{ t('preview.' + (listing.status ?? 'available')) }}</span
       >
     </div>
     <div class="preview-card__body">
-      <h3 :id="'listing-' + listing.id">{{ listing.title }}</h3>
+      <h3 :id="'listing-' + listing.id">
+        <RouterLink v-if="to" :to="to">{{ listing.title }}</RouterLink
+        ><template v-else>{{ listing.title }}</template>
+      </h3>
       <p class="preview-card__meta">
         {{ t('preview.conditions.' + listing.condition) }} · {{ listing.campus }}
       </p>
@@ -40,7 +58,10 @@ const price = computed(() =>
           :disabled="saving"
           @click="$emit('save')"
         >
-          <i :class="listing.saved ? 'pi pi-heart-fill' : 'pi pi-heart'" aria-hidden="true" />
+          <i
+            :class="listing.saved && variant !== 'saved' ? 'pi pi-heart-fill' : 'pi pi-heart'"
+            aria-hidden="true"
+          />
         </button>
       </div>
       <div class="preview-card__seller">

@@ -11,8 +11,8 @@ const titles = {
   en_US: ['Scientific calculator', 'Calculus book · Vol. I', 'Wireless headphones'],
 } as const;
 // Fake catalog data is not an authenticated Student or a session.
-export function createMockCatalogSource(): CatalogSource {
-  const savedIds = new Set<string>();
+export function createMockCatalogSource(initialSaved: readonly string[] = []): CatalogSource {
+  const savedIds = new Set(initialSaved);
   return {
     async getListings(locale: AppLocale): Promise<CatalogListing[]> {
       if (!import.meta.env.DEV) throw new Error('Development-only mock source');
@@ -20,6 +20,7 @@ export function createMockCatalogSource(): CatalogSource {
       return [
         {
           id: 'mock-calculator',
+          status: 'available',
           title: labels[0],
           category: 'calculators',
           campus: 'Monterrico',
@@ -33,6 +34,7 @@ export function createMockCatalogSource(): CatalogSource {
         },
         {
           id: 'mock-book',
+          status: 'reserved',
           title: labels[1],
           category: 'books',
           campus: 'Monterrico',
@@ -46,6 +48,7 @@ export function createMockCatalogSource(): CatalogSource {
         },
         {
           id: 'mock-headphones',
+          status: 'available',
           title: labels[2],
           category: 'technology',
           campus: 'San Miguel',
@@ -61,6 +64,9 @@ export function createMockCatalogSource(): CatalogSource {
     },
     async setSaved(id, saved) {
       if (!import.meta.env.DEV) throw new Error('Development-only mock source');
+      if (!['mock-calculator', 'mock-book', 'mock-headphones'].includes(id)) {
+        throw new Error('Unknown mock listing');
+      }
       if (saved) savedIds.add(id);
       else savedIds.delete(id);
     },

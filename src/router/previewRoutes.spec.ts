@@ -3,10 +3,15 @@ import { createPreviewRoutes } from './previewRoutes';
 
 afterEach(() => vi.unstubAllEnvs());
 describe('explicit development-only preview routes', () => {
-  it('registers only the example catalog and an entry redirect in development', () => {
+  it('registers only catalog, saved, detail and an entry redirect in development', () => {
     vi.stubEnv('DEV', true);
     const routes = createPreviewRoutes();
-    expect(routes.map((route) => route.path)).toEqual(['/preview', '/preview/catalogo']);
+    expect(routes.map((route) => route.path)).toEqual([
+      '/preview',
+      '/preview/catalogo',
+      '/preview/guardados',
+      '/preview/detalle/:id?',
+    ]);
     expect(routes[1]?.meta).toEqual({ developmentPreview: true });
     expect(routes.every((route) => route.path.startsWith('/preview'))).toBe(true);
     expect(routes.some((route) => route.path.includes(':pathMatch'))).toBe(false);
@@ -18,9 +23,11 @@ describe('explicit development-only preview routes', () => {
   });
   it('has a second DEV check before entry, not a production auth bypass', () => {
     vi.stubEnv('DEV', true);
-    const guard = createPreviewRoutes()[1]?.beforeEnter as () => unknown;
-    expect(guard()).toBe(true);
+    const guards = createPreviewRoutes()
+      .slice(1)
+      .map((route) => route.beforeEnter as () => unknown);
+    guards.forEach((guard) => expect(guard()).toBe(true));
     vi.stubEnv('DEV', false);
-    expect(guard()).toEqual({ name: 'register' });
+    guards.forEach((guard) => expect(guard()).toEqual({ name: 'register' }));
   });
 });

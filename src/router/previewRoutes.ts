@@ -12,5 +12,19 @@ export function createPreviewRoutes(): RouteRecordRaw[] {
       meta: { developmentPreview: true },
       beforeEnter: () => (import.meta.env.DEV ? true : { name: 'register' }),
     },
+    {
+      path: '/preview/guardados',
+      name: 'preview-saved',
+      component: () => import('@/preview/PreviewSavedView.vue'),
+      meta: { developmentPreview: true },
+      beforeEnter: () => (import.meta.env.DEV ? true : { name: 'register' }),
+    },
+    {
+      path: '/preview/detalle/:id?',
+      name: 'preview-detail',
+      component: () => import('@/preview/PreviewDetailView.vue'),
+      meta: { developmentPreview: true },
+      beforeEnter: () => (import.meta.env.DEV ? true : { name: 'register' }),
+    },
   ];
 }

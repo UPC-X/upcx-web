@@ -28,7 +28,7 @@ Abrir <http://127.0.0.1:4200>. Durante el desarrollo, Vite redirige `/api` a `ht
 
 ### Preview visual sin sesión (solo desarrollo)
 
-Abrir <http://127.0.0.1:4200/preview/catalogo> con `npm run dev`. W-03 usa mocks separados, sin conexión al API ni tokens simulados. Las rutas y assets de preview no se incluyen en producción. Las demás pantallas aún no están implementadas. [Arquitectura y límites del preview](docs/preview.md).
+Con `npm run dev`, abrir [Catálogo W-03](http://127.0.0.1:4200/preview/catalogo), [Guardados W-04](http://127.0.0.1:4200/preview/guardados) o [Detalle W-05](http://127.0.0.1:4200/preview/detalle). Usan mocks separados, sin conexión al API ni tokens simulados. Favoritos y deshacer existen solo en memoria y se conservan al navegar; recargar restablece el ejemplo. Contacto solo muestra una simulación. Las rutas y assets de preview no se incluyen en producción. Las demás pantallas aún no están implementadas. [Arquitectura y límites del preview](docs/preview.md).
 
 Después de `npm run build`, comprobar la exclusión con `node scripts/check-preview-build.mjs`.
 
