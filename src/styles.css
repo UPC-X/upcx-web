@@ -49,6 +49,44 @@ h2,
 h3 {
   letter-spacing: -0.035em;
   line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3,
+.price {
+  font-family: 'Plus Jakarta Sans', Inter, sans-serif;
+}
+.confirmation {
+  margin-top: 24px;
+  border-left: 4px solid var(--primary);
+}
+.profile-review {
+  margin-block: 20px;
+  padding: 16px;
+  background: #f0efec;
+  border-radius: 12px;
+}
+.profile p,
+.profile-review strong {
+  overflow-wrap: anywhere;
+}
+.evidence-card {
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.evidence-card img {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+}
+.evidence-card figcaption {
+  margin-top: 12px;
+  color: #68635f;
+  font-size: 12px;
 }
 h1 {
   font-size: clamp(32px, 4vw, 52px);

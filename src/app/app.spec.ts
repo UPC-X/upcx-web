@@ -67,4 +67,57 @@ describe('Session and request failures', () => {
     expect(app.listings()).toEqual([]);
     expect(app.error()).toBe('');
   });
+  it('revokes private evidence image URLs when an authenticated session expires', async () => {
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', { revokeObjectURL: revoke });
+    const app = new App();
+    app.me.set({ id: 'buyer', name: 'Buyer', email: 'synthetic@upc.edu.pe' });
+    app.evidenceImages.set({ evidence: 'blob:private-evidence' });
+    app.evidences.set([{ id: 'evidence', author_id: 'buyer', created_at: '2026-10-07T00:00:00Z' }]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }),
+    );
+    await app.run(() => app.refresh());
+    expect(app.evidenceImages()).toEqual({});
+    expect(app.evidences()).toEqual([]);
+    expect(revoke).toHaveBeenCalledWith('blob:private-evidence');
+  });
+  it('does not display a late private image after switching conversations', async () => {
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', {
+      revokeObjectURL: revoke,
+      createObjectURL: () => 'blob:late-private-image',
+    });
+    const app = new App();
+    app.me.set({ id: 'buyer', name: 'Buyer', email: 'synthetic@upc.edu.pe' });
+    app.conversation.set({ id: 'first' } as NonNullable<ReturnType<typeof app.conversation>>);
+    let releaseImage!: (image: Blob) => void;
+    const delayedImage = new Promise<Blob>((resolve) => {
+      releaseImage = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation(async (url: string) =>
+          url.endsWith('/image')
+            ? { ok: true, blob: () => delayedImage }
+            : {
+                ok: true,
+                json: async () => [
+                  { id: 'evidence', author_id: 'buyer', created_at: '2026-10-07T00:00:00Z' },
+                ],
+              },
+        ),
+    );
+    const loading = app.loadEvidence('first');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    app.conversation.set({ id: 'second' } as NonNullable<ReturnType<typeof app.conversation>>);
+    releaseImage(new Blob(['private'], { type: 'image/png' }));
+    await loading;
+    expect(app.evidenceImages()).toEqual({});
+    expect(app.evidences()).toEqual([]);
+    expect(revoke).toHaveBeenCalledWith('blob:late-private-image');
+  });
 });

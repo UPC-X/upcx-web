@@ -94,6 +94,7 @@ test('two students publish, coordinate, complete and review a delivery', async (
     .getByLabel('Descripción')
     .fill('Calculadora usada para prueba del recorrido completo.');
   await seller.getByLabel('Precio en soles', { exact: true }).fill('65');
+  await expect(seller.locator('input[type=file]')).toBeEnabled();
   await seller
     .locator('input[type=file]')
     .setInputFiles({ name: 'calculator.png', mimeType: 'image/png', buffer: png });
@@ -101,6 +102,49 @@ test('two students publish, coordinate, complete and review a delivery', async (
   await seller.getByRole('button', { name: 'Revisar aviso' }).click();
   await seller.getByRole('button', { name: 'Confirmar publicación' }).click();
   await expect(seller.getByRole('status')).toContainText('Tu aviso ya está publicado.');
+  await seller.getByRole('button', { name: 'Perfil', exact: true }).click();
+  await expect(seller.getByRole('heading', { name: 'Mi perfil', exact: true })).toBeVisible();
+  await seller.getByRole('button', { name: 'Mis avisos', exact: true }).click();
+  await seller
+    .locator('.card')
+    .filter({ hasText: title })
+    .getByRole('button', { name: 'Editar aviso' })
+    .click();
+  await expect(seller.getByRole('heading', { name: 'Edita tu aviso' })).toBeVisible();
+  await seller.getByLabel('Precio en soles', { exact: true }).fill('70');
+  await seller.getByRole('button', { name: 'Revisar aviso' }).click();
+  await seller.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect(seller.getByRole('status')).toContainText('Los cambios de tu aviso se guardaron.');
+  await expect(seller.locator('.card').filter({ hasText: title })).toContainText('70.00');
+  // A separate listing demonstrates reversible confirmation, then withdrawal with preserved history.
+  await seller.getByRole('button', { name: 'Publicar', exact: true }).click();
+  const withdrawnTitle = 'Aviso para retirar ' + Date.now();
+  await seller.getByLabel('Título', { exact: true }).fill(withdrawnTitle);
+  await seller.getByLabel('Descripción').fill('Aviso sintético de gestión propia.');
+  await seller
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'book.png', mimeType: 'image/png', buffer: png });
+  await seller.getByRole('button', { name: 'Revisar aviso' }).click();
+  await seller.getByRole('button', { name: 'Confirmar publicación' }).click();
+  await expect(seller.getByRole('status')).toContainText('Tu aviso ya está publicado.');
+  await seller.getByRole('button', { name: 'Perfil', exact: true }).click();
+  await seller.getByRole('button', { name: 'Mis avisos', exact: true }).click();
+  await seller
+    .locator('.card')
+    .filter({ hasText: withdrawnTitle })
+    .getByRole('button', { name: 'Retirar aviso' })
+    .click();
+  await seller.getByRole('button', { name: 'Conservar aviso' }).click();
+  await expect(seller.locator('.confirmation')).toHaveCount(0);
+  await seller
+    .locator('.card')
+    .filter({ hasText: withdrawnTitle })
+    .getByRole('button', { name: 'Retirar aviso' })
+    .click();
+  await seller.getByRole('button', { name: 'Confirmar retirada' }).click();
+  await expect(seller.locator('.card').filter({ hasText: withdrawnTitle })).toContainText(
+    'Retirado',
+  );
   await buyer.getByLabel('Buscar', { exact: true }).fill(title);
   await buyer.getByRole('button', { name: 'Buscar', exact: true }).click();
   await expect(buyer.locator('.card').filter({ hasText: title })).toBeVisible();
@@ -120,6 +164,8 @@ test('two students publish, coordinate, complete and review a delivery', async (
     .getByRole('button', { name: 'Ver aviso' })
     .click();
   await buyer.getByRole('button', { name: 'Contactar vendedor' }).click();
+  await expect(buyer.getByRole('heading', { name: 'Evidencia de pago opcional' })).toBeVisible();
+  await expect(buyer.getByText('Aún no hay evidencias adjuntas.')).toBeVisible();
   await buyer.getByLabel('Mensaje', { exact: true }).fill('¿Nos encontramos en la biblioteca?');
   await buyer.getByRole('button', { name: 'Enviar', exact: true }).click();
   await buyer.getByLabel('Precio acordado en soles').fill('60');
@@ -134,6 +180,43 @@ test('two students publish, coordinate, complete and review a delivery', async (
     seller.getByText('¿Nos encontramos en la biblioteca?', { exact: true }),
   ).toBeVisible();
   await seller.getByRole('button', { name: 'Aceptar encuentro', exact: true }).click();
+  await expect(seller.getByText('Encuentro acordado', { exact: true })).toBeVisible();
+  await seller.getByRole('button', { name: 'Modificar encuentro' }).click();
+  await seller.getByLabel('Punto de encuentro en Monterrico').fill('Entrada de biblioteca');
+  await seller.getByRole('button', { name: 'Guardar propuesta revisada' }).click();
+  await expect(seller.getByText('Esperando aceptación', { exact: true })).toBeVisible();
+  await expect(
+    seller.getByRole('button', { name: 'Confirmo que entregué el producto' }),
+  ).toHaveCount(0);
+  await buyer.getByRole('button', { name: 'Actualizar', exact: true }).click();
+  await buyer.getByRole('button', { name: 'Aceptar encuentro', exact: true }).click();
+  await expect(buyer.getByText('Encuentro acordado', { exact: true })).toBeVisible();
+  await buyer
+    .getByLabel('Adjuntar evidencia (JPEG o PNG, hasta 5 MB)')
+    .setInputFiles({ name: 'evidence.png', mimeType: 'image/png', buffer: png });
+  await expect(buyer.locator('.evidence-card')).toHaveCount(1);
+  await expect(buyer.locator('.evidence-card img')).toHaveAttribute('src', /^blob:/);
+  await expect(buyer.getByRole('status')).toContainText('Evidencia adjuntada');
+  await seller.getByRole('button', { name: 'Actualizar', exact: true }).click();
+  await expect(seller.locator('.evidence-card')).toHaveCount(1);
+  await expect(seller.locator('.evidence-card')).toContainText('Adjuntada por tu contraparte');
+  // Private evidence cannot be retrieved anonymously through its regular API URL.
+  const evidenceResponse = await buyerContext.request.get(
+    new URL('/api/conversations', buyer.url()).href,
+    { headers: { 'X-UPCX-Client': 'web' } },
+  );
+  const evidenceThreads = await evidenceResponse.json();
+  const ownThread = evidenceThreads.find((t: { title: string }) => t.title === title);
+  const evidenceRecords = await (
+    await buyerContext.request.get(
+      new URL(`/api/conversations/${ownThread.id}/payment-evidences`, buyer.url()).href,
+      { headers: { 'X-UPCX-Client': 'web' } },
+    )
+  ).json();
+  const anonymousEvidence = await request.get(
+    `${api}/api/payment-evidences/${evidenceRecords[0].id}/image`,
+  );
+  expect(anonymousEvidence.status()).toBe(401);
   await seller.getByRole('button', { name: 'Confirmo que entregué el producto' }).click();
   await expect(seller.getByRole('button', { name: 'Publicar reseña', exact: true })).toHaveCount(0);
   await buyer.getByRole('button', { name: 'Actualizar', exact: true }).click();
@@ -143,9 +226,36 @@ test('two students publish, coordinate, complete and review a delivery', async (
   await buyer.getByLabel('Tu reseña', { exact: true }).fill('Entrega conforme en campus');
   await buyer.getByRole('button', { name: 'Publicar reseña', exact: true }).click();
   await expect(buyer.getByText('5/5 · Entrega conforme en campus')).toBeVisible();
+  await expect(buyer.locator('.evidence-card')).toHaveCount(1);
+  await seller.getByRole('button', { name: 'Perfil', exact: true }).click();
+  await expect(seller.locator('.profile')).toContainText('Entrega conforme en campus');
+  await expect(seller.locator('.profile')).toContainText('5/5');
+  await seller.getByRole('button', { name: 'Mis avisos', exact: true }).click();
+  await expect(seller.locator('.card').filter({ hasText: title })).toContainText('Vendido');
+  await seller.getByRole('button', { name: 'Explorar', exact: true }).click();
+  await seller.getByLabel('Buscar', { exact: true }).fill(title);
+  await seller.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(seller.locator('.card').filter({ hasText: title })).toHaveCount(0);
   await buyer.screenshot({ path: 'test-results/delivery-desktop.png', fullPage: true });
   await buyer.setViewportSize({ width: 390, height: 844 });
   await buyer.screenshot({ path: 'test-results/delivery-mobile-web.png', fullPage: true });
+  expect(
+    await buyer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  await buyer.getByRole('button', { name: 'Guardados', exact: true }).click();
+  await buyer
+    .locator('.card')
+    .filter({ hasText: title })
+    .getByRole('button', { name: 'Ver aviso' })
+    .click();
+  await buyer.getByRole('button', { name: 'Ver perfil y reseñas' }).click();
+  await expect(buyer.locator('.profile')).toContainText('Entrega conforme en campus');
+  await expect(buyer.locator('.profile')).not.toContainText(sellerEmail);
+  expect(
+    await buyer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  await buyer.getByRole('button', { name: 'Perfil', exact: true }).click();
+  await expect(buyer.locator('.profile')).toContainText(buyerEmail);
   expect(
     await buyer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);

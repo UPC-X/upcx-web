@@ -2,10 +2,11 @@
   <a class="brand" href="/" aria-label="UPC-X inicio"><span>X</span> UPC-X</a>
   @if (me()) {
     <nav aria-label="Navegación principal">
-      <button (click)="navigate('catalog')">Explorar</button
-      ><button (click)="navigate('favorites')">Guardados</button
-      ><button (click)="navigate('messages')">Conversaciones</button
-      ><button (click)="navigate('publish')">Publicar</button>
+      <button (click)="navigate('catalog')" [disabled]="busy()">Explorar</button
+      ><button (click)="navigate('favorites')" [disabled]="busy()">Guardados</button
+      ><button (click)="navigate('messages')" [disabled]="busy()">Conversaciones</button
+      ><button (click)="navigate('publish')" [disabled]="busy()">Publicar</button>
+      <button (click)="navigate('profile')" [disabled]="busy()">Perfil</button>
     </nav>
     <div class="account">
       <span>{{ me()!.name }}</span
@@ -109,14 +110,22 @@
         </div>
       </section>
     </div>
-  } @else if (page() === 'catalog' || page() === 'favorites') {
+  } @else if (page() === 'catalog' || page() === 'favorites' || page() === 'own') {
     <section class="hero">
       <p class="eyebrow">TU CAMPUS, TU COMUNIDAD</p>
       <h1>Un buen hallazgo<br />empieza aquí.</h1>
       <p>Compra y vende entre estudiantes UPC.</p>
     </section>
     <div class="heading">
-      <h2>{{ page() === 'favorites' ? 'Tus guardados' : 'Explora los avisos' }}</h2>
+      <h2>
+        {{
+          page() === 'favorites'
+            ? 'Tus guardados'
+            : page() === 'own'
+              ? 'Mis avisos'
+              : 'Explora los avisos'
+        }}
+      </h2>
       <button (click)="run(refresh.bind(this))" [disabled]="busy()">Actualizar</button>
     </div>
     @if (page() === 'catalog') {
@@ -158,6 +167,9 @@
             <p class="price">{{ item.price | currency: 'PEN' : 'S/ ' }}</p>
             <p class="preserve">{{ item.description }}</p>
             <p>{{ item.campus }} · {{ item.condition }} · {{ item.seller_name }}</p>
+            <button (click)="viewProfile(item.seller_id)" [disabled]="busy()">
+              Ver perfil y reseñas
+            </button>
             <p class="badge">{{ label(item.status) }}</p>
             <button
               (click)="toggleFavorite(item)"
@@ -176,12 +188,20 @@
               </button>
             } @else {
               <p>Este es tu aviso. Revisa las consultas en Conversaciones.</p>
+              <button (click)="navigate('own')">Administrar mis avisos</button>
             }
           </div>
         </section>
       }
       <div class="grid">
-        @for (item of page() === 'favorites' ? favorites() : listings(); track item.id) {
+        @for (
+          item of page() === 'favorites'
+            ? favorites()
+            : page() === 'own'
+              ? ownListings()
+              : listings();
+          track item.id
+        ) {
           <article class="card">
             <img [src]="image(item.image_id)" [alt]="item.title" loading="lazy" />
             <div>
@@ -198,6 +218,18 @@
               >
                 {{ isSaved(item.id) ? 'Quitar de guardados' : 'Guardar aviso' }}
               </button>
+              @if (page() === 'own') {
+                @if (item.status === 'available') {
+                  <div class="actions">
+                    <button (click)="editListing(item)" [disabled]="busy()">Editar aviso</button>
+                    <button (click)="withdrawing.set(item)" [disabled]="busy()">
+                      Retirar aviso
+                    </button>
+                  </div>
+                } @else {
+                  <p>Se conserva para tu historial. {{ label(item.status) }}.</p>
+                }
+              }
             </div>
           </article>
         } @empty {
@@ -206,26 +238,84 @@
               {{
                 page() === 'favorites'
                   ? 'Todavía no tienes guardados'
-                  : 'Aún no hay avisos para esta búsqueda'
+                  : page() === 'own'
+                    ? 'Todavía no has publicado avisos'
+                    : 'Aún no hay avisos para esta búsqueda'
               }}
             </h3>
             <p>
               {{
                 page() === 'favorites'
                   ? 'Guarda un aviso desde Explorar para encontrarlo aquí.'
-                  : 'Prueba otros filtros o publica el primero.'
+                  : page() === 'own'
+                    ? 'Publica tu primer aviso para compartirlo con tu comunidad.'
+                    : 'Prueba otros filtros o publica el primero.'
               }}
             </p>
             @if (page() === 'favorites') {
               <button class="primary" (click)="navigate('catalog')">Explorar avisos</button>
             }
+            @if (page() === 'own') {
+              <button class="primary" (click)="navigate('publish')">Publicar aviso</button>
+            }
           </section>
         }
       </div>
+      @if (withdrawing(); as item) {
+        <section class="panel confirmation" aria-labelledby="withdraw-title">
+          <h3 id="withdraw-title">¿Retirar {{ item.title }}?</h3>
+          <p>
+            Dejará de aparecer en el catálogo. Se conservarán las conversaciones y los acuerdos
+            anteriores. Un aviso con un acuerdo abierto no puede retirarse.
+          </p>
+          <div class="actions">
+            <button (click)="withdrawing.set(null)" [disabled]="busy()">Conservar aviso</button>
+            <button class="primary" (click)="withdrawListing()" [disabled]="busy()">
+              Confirmar retirada
+            </button>
+          </div>
+        </section>
+      }
+    }
+  } @else if (page() === 'profile') {
+    <p class="eyebrow">TU COMUNIDAD UPC</p>
+    @if (profile(); as person) {
+      <h1>{{ person.id === me()!.id ? 'Mi perfil' : person.name }}</h1>
+      <section class="panel profile">
+        <h2>{{ person.name }}</h2>
+        <p class="badge">Correo UPC verificado</p>
+        <p>
+          La verificación confirma el acceso al correo institucional; no garantiza la conducta de
+          una persona.
+        </p>
+        @if (person.id === me()!.id) {
+          <p>{{ me()!.email }}</p>
+          <button class="primary" (click)="navigate('own')">Mis avisos</button>
+        }
+        <h3>Reputación</h3>
+        @if (person.review_count > 0) {
+          <p class="price">{{ person.rating }}/5 · {{ person.review_count }} reseñas</p>
+        } @else {
+          <p>Aún no tiene reseñas de entregas completadas.</p>
+        }
+        @for (r of person.reviews; track r.id) {
+          <article class="profile-review">
+            <strong>{{ r.rating }}/5 · {{ r.reviewer_name }}</strong>
+            <p class="preserve">{{ r.comment }}</p>
+            <small>{{ r.created_at | date: 'mediumDate' }}</small>
+          </article>
+        }
+        <button (click)="navigate('catalog')">Volver a explorar</button>
+      </section>
+    } @else if (!busy()) {
+      <section class="panel empty">
+        <h2>No pudimos cargar el perfil</h2>
+        <button class="primary" (click)="retryProfile()">Reintentar perfil</button>
+      </section>
     }
   } @else if (page() === 'publish') {
     <p class="eyebrow">DALE UNA NUEVA VIDA</p>
-    <h1>Publica tu aviso</h1>
+    <h1>{{ editingId() ? 'Edita tu aviso' : 'Publica tu aviso' }}</h1>
     <section class="panel publish">
       @if (!preview()) {
         <form (ngSubmit)="preview.set(true)">
@@ -288,7 +378,7 @@
           </button>
         </form>
       } @else {
-        <h2>Revisa antes de publicar</h2>
+        <h2>{{ editingId() ? 'Revisa tus cambios' : 'Revisa antes de publicar' }}</h2>
         <img class="preview" [src]="image(draft.imageId)" alt="Foto de tu aviso" />
         <h3>{{ draft.title }}</h3>
         <p>{{ draft.description }}</p>
@@ -297,7 +387,7 @@
         <div class="actions">
           <button (click)="preview.set(false)">Editar</button
           ><button class="primary" (click)="publish()" [disabled]="busy()">
-            Confirmar publicación
+            {{ editingId() ? 'Guardar cambios' : 'Confirmar publicación' }}
           </button>
         </div>
       }
@@ -348,9 +438,61 @@
             </button>
           </form>
           <hr />
+          <section class="payment-evidence" aria-labelledby="evidence-title">
+            <h3 id="evidence-title">Evidencia de pago opcional</h3>
+            <p>
+              Solo los participantes de esta conversación pueden consultarla. UPC-X conserva la
+              imagen compartida y no verifica el pago. La entrega puede completarse sin adjuntarla.
+            </p>
+            @if (c.deal?.status === 'agreed') {
+              <label
+                >Adjuntar evidencia (JPEG o PNG, hasta 5 MB)
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  (change)="uploadEvidence($event)"
+                  [disabled]="busy() || evidenceLoading()"
+                />
+              </label>
+            }
+            @if (evidenceLoading()) {
+              <p role="status">Cargando evidencias privadas…</p>
+            }
+            @if (evidenceFailed()) {
+              <p>No pudimos cargar las evidencias de esta conversación.</p>
+              <button (click)="loadEvidence()" [disabled]="busy() || evidenceLoading()">
+                Reintentar evidencias
+              </button>
+            }
+            @for (e of evidences(); track e.id) {
+              <figure class="evidence-card">
+                <img
+                  [src]="evidenceImages()[e.id]"
+                  alt="Evidencia de pago compartida por un participante"
+                />
+                <figcaption>
+                  {{
+                    e.author_id === me()!.id ? 'Adjuntada por ti' : 'Adjuntada por tu contraparte'
+                  }}
+                  · {{ e.created_at | date: 'short' }}
+                </figcaption>
+              </figure>
+            } @empty {
+              @if (!evidenceLoading() && !evidenceFailed()) {
+                <p>Aún no hay evidencias adjuntas.</p>
+              }
+            }
+          </section>
+          <hr />
           <h3>Acuerdo de encuentro</h3>
           <p>El pago se acuerda directamente. UPC-X no procesa ni verifica pagos.</p>
-          @if (!c.deal) {
+          @if (!c.deal || revisingDeal()) {
+            @if (revisingDeal()) {
+              <p>
+                Los cambios necesitan una nueva aceptación de tu contraparte. La reserva anterior se
+                libera hasta que ambos acepten.
+              </p>
+            }
             <form (ngSubmit)="propose()">
               <label
                 >Precio acordado en soles<input
@@ -374,7 +516,14 @@
                   [(ngModel)]="meetingAt"
                   type="datetime-local"
                   required /></label
-              ><button type="submit" class="primary" [disabled]="busy()">Proponer encuentro</button>
+              ><button type="submit" class="primary" [disabled]="busy()">
+                {{ revisingDeal() ? 'Guardar propuesta revisada' : 'Proponer encuentro' }}
+              </button>
+              @if (revisingDeal()) {
+                <button type="button" (click)="revisingDeal.set(false)" [disabled]="busy()">
+                  Conservar acuerdo actual
+                </button>
+              }
             </form>
           } @else {
             <div class="agreement">
@@ -400,6 +549,15 @@
               </p>
             </div>
             <div class="actions">
+              @if (
+                (c.deal.status === 'proposed' || c.deal.status === 'agreed') &&
+                !c.deal.buyer_confirmed &&
+                !c.deal.seller_confirmed
+              ) {
+                <button (click)="startDealRevision()" [disabled]="busy()">
+                  Modificar encuentro
+                </button>
+              }
               @if (c.deal.status === 'proposed' && !accepted()) {
                 <button class="primary" (click)="transition('accept')" [disabled]="busy()">
                   Aceptar encuentro

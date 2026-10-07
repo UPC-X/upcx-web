@@ -53,6 +53,24 @@ interface Conversation extends Thread {
   deal: Deal | null;
   reviews: { reviewer_id: string; rating: number; comment: string }[];
 }
+interface PublicProfile {
+  id: string;
+  name: string;
+  rating: number;
+  review_count: number;
+  reviews: {
+    id: string;
+    reviewer_name: string;
+    rating: number;
+    comment: string;
+    created_at: string;
+  }[];
+}
+interface PaymentEvidence {
+  id: string;
+  author_id: string;
+  created_at: string;
+}
 @Component({
   selector: 'app-root',
   imports: [FormsModule, CurrencyPipe, DatePipe],
@@ -69,6 +87,15 @@ export class App implements OnInit, OnDestroy {
   authMode = signal('login');
   listings = signal<Listing[]>([]);
   favorites = signal<Listing[]>([]);
+  ownListings = signal<Listing[]>([]);
+  profile = signal<PublicProfile | null>(null);
+  editingId = signal<string | null>(null);
+  withdrawing = signal<Listing | null>(null);
+  evidences = signal<PaymentEvidence[]>([]);
+  evidenceImages = signal<Record<string, string>>({});
+  evidenceLoading = signal(false);
+  evidenceFailed = signal(false);
+  revisingDeal = signal(false);
   threads = signal<Thread[]>([]);
   conversation = signal<Conversation | null>(null);
   selected = signal<Listing | null>(null);
@@ -100,6 +127,9 @@ export class App implements OnInit, OnDestroy {
   agreedPrice = 1;
   apiBase = '';
   private timer?: ReturnType<typeof setInterval>;
+  private polling = false;
+  private profileId = '';
+  private evidenceVersion = 0;
   async ngOnInit() {
     try {
       const config = await fetch('/config.json');
@@ -120,8 +150,9 @@ export class App implements OnInit, OnDestroy {
   }
   ngOnDestroy() {
     if (this.timer) clearInterval(this.timer);
+    this.clearEvidence();
   }
-  async api<T>(path: string, method = 'GET', body?: object | FormData): Promise<T> {
+  private async request(path: string, method = 'GET', body?: object | FormData): Promise<Response> {
     const multipart = body instanceof FormData;
     let response: Response;
     try {
@@ -141,8 +172,8 @@ export class App implements OnInit, OnDestroy {
         0,
       );
     }
-    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
       if (response.status === 401 && this.me()) {
         this.clearSession();
         throw new ApiError('Tu sesión ha vencido. Inicia sesión nuevamente para continuar.', 401);
@@ -152,7 +183,11 @@ export class App implements OnInit, OnDestroy {
         response.status,
       );
     }
-    return data;
+    return response;
+  }
+  async api<T>(path: string, method = 'GET', body?: object | FormData): Promise<T> {
+    const response = await this.request(path, method, body);
+    return response.json();
   }
   async run(action: () => Promise<void>) {
     if (this.busy()) return;
@@ -208,6 +243,12 @@ export class App implements OnInit, OnDestroy {
     this.me.set(null);
     this.listings.set([]);
     this.favorites.set([]);
+    this.ownListings.set([]);
+    this.profile.set(null);
+    this.editingId.set(null);
+    this.withdrawing.set(null);
+    this.revisingDeal.set(false);
+    this.clearEvidence();
     this.threads.set([]);
     this.conversation.set(null);
     this.selected.set(null);
@@ -227,17 +268,21 @@ export class App implements OnInit, OnDestroy {
     this.loading.set(true);
     this.loadFailed.set(false);
     try {
-      const [listings, favorites, threads] = await Promise.all([
+      const [listings, favorites, threads, ownListings] = await Promise.all([
         this.api<Listing[]>(
           `/listings?q=${encodeURIComponent(this.q)}&campus=${encodeURIComponent(this.campus)}&category=${encodeURIComponent(this.category)}`,
         ),
         this.api<Listing[]>('/me/favorites'),
         this.api<Thread[]>('/conversations'),
+        this.page() === 'own'
+          ? this.api<Listing[]>('/me/listings')
+          : Promise.resolve(this.ownListings()),
       ]);
       if (this.me()?.id !== userId) return;
       this.listings.set(listings);
       this.favorites.set(favorites);
       this.threads.set(threads);
+      this.ownListings.set(ownListings);
     } catch (error) {
       this.loadFailed.set(true);
       throw error;
@@ -259,8 +304,16 @@ export class App implements OnInit, OnDestroy {
     });
   }
   async navigate(page: string) {
+    if (page === 'profile') return this.viewProfile(this.me()!.id);
+    if (page === 'publish') this.resetDraft();
     this.page.set(page);
     this.selected.set(null);
+    this.withdrawing.set(null);
+    if (page === 'publish') {
+      this.error.set('');
+      this.notice.set('');
+      return;
+    }
     await this.run(() => this.refresh());
   }
   image(id: string) {
@@ -278,13 +331,77 @@ export class App implements OnInit, OnDestroy {
   }
   async publish() {
     await this.run(async () => {
-      await this.api('/listings', 'POST', this.draft);
-      this.preview.set(false);
-      this.draft = { ...this.draft, title: '', description: '', imageId: '', price: 1 };
-      this.page.set('catalog');
+      const editingId = this.editingId();
+      await this.api(
+        editingId ? `/listings/${editingId}` : '/listings',
+        editingId ? 'PUT' : 'POST',
+        this.draft,
+      );
+      this.resetDraft();
+      this.page.set(editingId ? 'own' : 'catalog');
       await this.refresh();
-      this.notice.set('Tu aviso ya está publicado.');
+      this.notice.set(
+        editingId ? 'Los cambios de tu aviso se guardaron.' : 'Tu aviso ya está publicado.',
+      );
     });
+  }
+  private resetDraft() {
+    this.editingId.set(null);
+    this.preview.set(false);
+    this.draft = {
+      title: '',
+      description: '',
+      price: 1,
+      campus: 'Monterrico',
+      category: 'Tecnología',
+      condition: 'Usado',
+      imageId: '',
+    };
+  }
+  editListing(item: Listing) {
+    if (item.seller_id !== this.me()?.id || item.status !== 'available') return;
+    this.editingId.set(item.id);
+    this.draft = {
+      title: item.title,
+      description: item.description,
+      price: item.price,
+      campus: item.campus,
+      category: item.category,
+      condition: item.condition,
+      imageId: item.image_id,
+    };
+    this.preview.set(false);
+    this.page.set('publish');
+    this.selected.set(null);
+    this.notice.set('');
+    this.error.set('');
+  }
+  async withdrawListing() {
+    const item = this.withdrawing();
+    if (!item) return;
+    await this.run(async () => {
+      await this.api(`/listings/${item.id}`, 'DELETE');
+      this.withdrawing.set(null);
+      this.selected.set(null);
+      await this.refresh();
+      this.notice.set(
+        'Aviso retirado del catálogo. Se conserva el historial de tus conversaciones.',
+      );
+    });
+  }
+  async viewProfile(id: string) {
+    this.profileId = id;
+    this.profile.set(null);
+    this.selected.set(null);
+    this.page.set('profile');
+    await this.run(async () => {
+      const userId = this.me()?.id;
+      const profile = await this.api<PublicProfile>(`/students/${id}`);
+      if (userId === this.me()?.id && this.profileId === id) this.profile.set(profile);
+    });
+  }
+  retryProfile() {
+    return this.viewProfile(this.profileId);
   }
   async contact(listing: Listing) {
     await this.run(async () => {
@@ -296,18 +413,32 @@ export class App implements OnInit, OnDestroy {
     });
   }
   async openThread(id: string) {
-    this.conversation.set(await this.api<Conversation>(`/conversations/${id}`));
+    const userId = this.me()?.id;
+    const conversation = await this.api<Conversation>(`/conversations/${id}`);
+    if (this.me()?.id !== userId) return;
+    this.clearEvidence();
+    this.conversation.set(conversation);
+    this.revisingDeal.set(false);
     this.agreedPrice = this.conversation()!.price;
     this.message = '';
     this.review = '';
+    await this.loadEvidence(id);
   }
   async poll() {
+    if (this.polling || !this.me()) return;
+    this.polling = true;
+    const userId = this.me()!.id;
     try {
-      this.threads.set(await this.api<Thread[]>('/conversations'));
+      const threads = await this.api<Thread[]>('/conversations');
+      if (this.me()?.id !== userId) return;
+      this.threads.set(threads);
       const id = this.conversation()?.id;
       if (id) {
         const data = await this.api<Conversation>(`/conversations/${id}`);
-        if (this.conversation()?.id === id) this.conversation.set(data);
+        if (this.conversation()?.id === id && this.me()?.id === userId) {
+          this.conversation.set(data);
+          await this.loadEvidence(id);
+        }
       }
     } catch (error) {
       this.error.set(
@@ -315,7 +446,104 @@ export class App implements OnInit, OnDestroy {
           ? error.message
           : 'No se pudo actualizar la conversación. Usa Actualizar para reintentar.',
       );
+    } finally {
+      this.polling = false;
     }
+  }
+  private clearEvidence() {
+    this.evidenceVersion++;
+    for (const url of Object.values(this.evidenceImages())) URL.revokeObjectURL(url);
+    this.evidenceImages.set({});
+    this.evidences.set([]);
+    this.evidenceFailed.set(false);
+    this.evidenceLoading.set(false);
+  }
+  async loadEvidence(id = this.conversation()?.id) {
+    if (!id) return;
+    const userId = this.me()?.id;
+    const version = ++this.evidenceVersion;
+    this.evidenceLoading.set(true);
+    this.evidenceFailed.set(false);
+    const created: string[] = [];
+    try {
+      const records = await this.api<PaymentEvidence[]>(`/conversations/${id}/payment-evidences`);
+      const images: Record<string, string> = {};
+      for (const record of records) {
+        if (
+          this.me()?.id !== userId ||
+          this.conversation()?.id !== id ||
+          this.evidenceVersion !== version
+        )
+          break;
+        images[record.id] = this.evidenceImages()[record.id] ?? '';
+        if (!images[record.id]) {
+          const response = await this.request(`/payment-evidences/${record.id}/image`);
+          images[record.id] = URL.createObjectURL(await response.blob());
+          created.push(images[record.id]);
+        }
+      }
+      if (
+        this.me()?.id !== userId ||
+        this.conversation()?.id !== id ||
+        this.evidenceVersion !== version
+      ) {
+        created.forEach((url) => URL.revokeObjectURL(url));
+        return;
+      }
+      for (const [recordId, url] of Object.entries(this.evidenceImages())) {
+        if (!images[recordId]) URL.revokeObjectURL(url);
+      }
+      this.evidenceImages.set(images);
+      this.evidences.set(records);
+    } catch (error) {
+      created.forEach((url) => URL.revokeObjectURL(url));
+      if (
+        this.me()?.id === userId &&
+        this.conversation()?.id === id &&
+        this.evidenceVersion === version
+      ) {
+        this.evidenceFailed.set(true);
+        this.error.set(
+          error instanceof Error ? error.message : 'No pudimos cargar las evidencias.',
+        );
+      }
+    } finally {
+      if (this.conversation()?.id === id && this.evidenceVersion === version)
+        this.evidenceLoading.set(false);
+    }
+  }
+  async uploadEvidence(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const id = this.conversation()?.id;
+    if (!file || !id) return;
+    await this.run(async () => {
+      const data = new FormData();
+      data.append('file', file);
+      await this.api(`/conversations/${id}/payment-evidences`, 'POST', data);
+      await this.loadEvidence(id);
+      this.notice.set(
+        'Evidencia adjuntada. Solo ustedes dos pueden consultarla; UPC-X no verifica pagos.',
+      );
+    });
+    input.value = '';
+  }
+  startDealRevision() {
+    const deal = this.conversation()?.deal;
+    if (
+      !deal ||
+      !['proposed', 'agreed'].includes(deal.status) ||
+      deal.buyer_confirmed ||
+      deal.seller_confirmed
+    )
+      return;
+    this.agreedPrice = deal.price;
+    this.meetingPoint = deal.meeting_point;
+    const date = new Date(deal.meeting_at);
+    this.meetingAt = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+    this.revisingDeal.set(true);
   }
   async send() {
     await this.run(async () => {
@@ -330,12 +558,21 @@ export class App implements OnInit, OnDestroy {
   async propose() {
     await this.run(async () => {
       this.conversation.set(
-        await this.api<Conversation>(`/conversations/${this.conversation()!.id}/deal`, 'POST', {
-          price: this.agreedPrice,
-          campus: this.conversation()!.campus,
-          meetingPoint: this.meetingPoint,
-          meetingAt: new Date(this.meetingAt).toISOString(),
-        }),
+        await this.api<Conversation>(
+          `/conversations/${this.conversation()!.id}/deal`,
+          this.revisingDeal() ? 'PUT' : 'POST',
+          {
+            price: this.agreedPrice,
+            campus: this.conversation()!.campus,
+            meetingPoint: this.meetingPoint,
+            meetingAt: new Date(this.meetingAt).toISOString(),
+          },
+        ),
+      );
+      this.revisingDeal.set(false);
+      await this.refresh();
+      this.notice.set(
+        'Tu contraparte debe aceptar los datos del encuentro antes de confirmar la entrega.',
       );
     });
   }
@@ -390,6 +627,7 @@ export class App implements OnInit, OnDestroy {
           available: 'Disponible',
           reserved: 'Reservado',
           sold: 'Vendido',
+          withdrawn: 'Retirado',
           proposed: 'Esperando aceptación',
           agreed: 'Encuentro acordado',
           completed: 'Entrega completada',
