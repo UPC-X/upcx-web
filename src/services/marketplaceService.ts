@@ -36,8 +36,13 @@ export const marketplaceService = {
   async listing(id: string, signal?: AbortSignal) {
     return mapListing(await apiRequest<ApiListing>(idPath(id), { signal }), await getApiBase());
   },
-  async student(id: string) {
-    return mapStudent(await apiRequest<ApiStudentProfile>('/students/' + encodeURIComponent(id)));
+  async student(id: string, signal?: AbortSignal, page: { limit?: number; offset?: number } = {}) {
+    return mapStudent(
+      await apiRequest<ApiStudentProfile>(
+        '/students/' + encodeURIComponent(id) + queryString(page),
+        { signal, cache: 'no-store' },
+      ),
+    );
   },
   async setFavorite(id: string, saved: boolean) {
     await apiRequest('/me/favorites/' + encodeURIComponent(id), {

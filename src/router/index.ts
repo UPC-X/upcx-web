@@ -70,6 +70,24 @@ export const router = createRouter({
       component: ChatsView,
       meta: { requiresSession: true },
     },
+    {
+      path: '/conversaciones/:id/acuerdo',
+      name: 'conversation-deal',
+      component: ChatsView,
+      meta: { requiresSession: true },
+    },
+    {
+      path: '/conversaciones/:id/evidencias',
+      name: 'conversation-evidences',
+      component: ChatsView,
+      meta: { requiresSession: true },
+    },
+    {
+      path: '/conversaciones/:id/cierre',
+      name: 'conversation-closeout',
+      component: ChatsView,
+      meta: { requiresSession: true },
+    },
     { path: '/perfil', name: 'profile', component: ProfileView, meta: { requiresSession: true } },
     { path: '/sesion/reintentar', name: 'session-error', component: SessionErrorView },
     {

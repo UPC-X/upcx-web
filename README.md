@@ -65,3 +65,9 @@ La sesión del API conserva el contrato existente: cookies HttpOnly, `credential
 Después del login se abre `/inicio`. También están disponibles `/guardados`, `/avisos/:id`, `/publicar`, `/publicar/previsualizacion`, `/mis-avisos/:id`, `/mis-avisos` y `/perfil`. La sesión se restaura por cookie HttpOnly al refrescar. Se preservan los previews separados. [Endpoints, archivos, validación y gaps del backend](docs/real-integration.md).
 
 W-09 Chats y W-10 Conversación están disponibles en `/chats` y `/conversaciones/:id`, con Contactar desde el detalle, mensajes reales y polling. [Diseño revisado, endpoints, archivos y validación con dos cuentas](docs/chats-integration.md).
+
+W-11 Acuerdo se abre desde una conversación en `/conversaciones/:id/acuerdo`. Permite proponer, aceptar por la contraparte y cancelar según el estado real; conserva el límite de un único acuerdo por conversación. [Contrato, diseños, archivos, validación y gaps](docs/deals-integration.md).
+
+W-12 Evidencia de pago se abre en `/conversaciones/:id/evidencias` desde el chat o el acuerdo. Permite compartir imágenes privadas y consultar su historial, sin verificar pagos. [Contrato, privacidad, archivos, pruebas y diferencias con el diseño](docs/payment-evidences-integration.md).
+
+W-13 Cierre y reseñas se abre en `/conversaciones/:id/cierre` desde el chat, acuerdo o evidencias. La entrega requiere confirmación bilateral del backend; las reseñas se habilitan después y alimentan la reputación real. [Diseño, endpoints, archivos, validación y diferencias con el backend](docs/closeout-integration.md).

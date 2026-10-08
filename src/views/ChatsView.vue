@@ -13,6 +13,21 @@ import { MESSAGE_LIMIT, useConversation } from '@/features/chats/useConversation
 import { participantName } from '@/types/chat';
 import { installChatMessages } from '@/i18n/chatMessages';
 import '@/assets/styles/chats.css';
+import '@/assets/styles/deals.css';
+import DealPanel from '@/components/deals/DealPanel.vue';
+import { useDeal } from '@/features/deals/useDeal';
+import { installDealMessages } from '@/i18n/dealMessages';
+import PaymentEvidencePanel from '@/components/paymentEvidences/PaymentEvidencePanel.vue';
+import { usePaymentEvidences } from '@/features/paymentEvidences/usePaymentEvidences';
+import { installPaymentEvidenceMessages } from '@/i18n/paymentEvidenceMessages';
+import '@/assets/styles/payment-evidences.css';
+import CloseoutPanel from '@/components/closeout/CloseoutPanel.vue';
+import { useCloseout } from '@/features/closeout/useCloseout';
+import { installCloseoutMessages } from '@/i18n/closeoutMessages';
+import '@/assets/styles/closeout.css';
+installCloseoutMessages();
+installPaymentEvidenceMessages();
+installDealMessages();
 installChatMessages();
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -20,6 +35,13 @@ const id = String(route.params.id ?? '');
 const studentId = currentStudent.value?.id ?? '';
 const inbox = useInbox();
 const { conversations, loading: inboxLoading, error: inboxError, more } = inbox;
+const chat = useConversation(id, studentId);
+const agreement = useDeal(chat, studentId);
+const isAgreement = computed(() => route.name === 'conversation-deal');
+const closeout = useCloseout(chat, studentId);
+const isCloseout = computed(() => route.name === 'conversation-closeout');
+const isEvidence = computed(() => route.name === 'conversation-evidences');
+const evidence = usePaymentEvidences(chat, isEvidence);
 const {
   conversation,
   loading,
@@ -31,7 +53,8 @@ const {
   load,
   send,
   dispose,
-} = useConversation(id, studentId);
+  mutating,
+} = chat;
 const otherName = computed(() =>
   conversation.value ? participantName(conversation.value, studentId) : '',
 );
@@ -40,7 +63,8 @@ const canSend = computed(
     !!conversation.value &&
     !!draft.value.trim() &&
     draft.value.trim().length <= MESSAGE_LIMIT &&
-    !sending.value,
+    !sending.value &&
+    !mutating.value,
 );
 const errorMessage = computed(() =>
   t(
@@ -78,18 +102,98 @@ watch(currentStudent, (student) => {
   if (student?.id !== studentId) dispose();
 });
 onMounted(() => {
-  void inbox.load();
+  if (!isAgreement.value && !isEvidence.value && !isCloseout.value) void inbox.load();
   if (id) void load();
 });
 </script>
 <template>
   <AppShell>
     <section class="preview-heading chat-heading">
-      <p class="preview-eyebrow">{{ t('preview.chats') }}</p>
-      <h1 id="page-title" tabindex="-1">{{ t('chat.title') }}</h1>
-      <p>{{ t('chat.subtitle') }}</p>
+      <p class="preview-eyebrow">
+        {{
+          t(
+            isCloseout
+              ? 'closeout.eyebrow'
+              : isEvidence
+                ? 'evidence.eyebrow'
+                : isAgreement
+                  ? 'deal.eyebrow'
+                  : 'preview.chats',
+          )
+        }}
+      </p>
+      <h1 id="page-title" tabindex="-1">
+        {{
+          t(
+            isCloseout
+              ? conversation?.deal?.status === 'completed'
+                ? 'closeout.reviewTitle'
+                : 'closeout.title'
+              : isEvidence
+                ? 'evidence.title'
+                : isAgreement
+                  ? 'deal.title'
+                  : 'chat.title',
+          )
+        }}
+      </h1>
+      <p v-if="!isCloseout || conversation">
+        {{
+          isCloseout
+            ? t('closeout.context', {
+                title: conversation?.title ?? '',
+                point: conversation?.deal?.meetingPoint ?? '',
+                campus: conversation?.deal?.campus ?? '',
+              })
+            : isEvidence
+              ? t('evidence.subtitle')
+              : isAgreement
+                ? t('deal.context', { title: conversation?.title ?? '' })
+                : t('chat.subtitle')
+        }}
+      </p>
     </section>
-    <div class="chat-workspace" :class="{ 'chat-workspace--selected': !!id }">
+    <template v-if="isAgreement || isEvidence || isCloseout">
+      <p v-if="loading && !conversation" role="status">{{ t('market.loading') }}</p>
+      <div v-else-if="!conversation && error !== null" class="preview-empty" role="alert">
+        <p>{{ errorMessage }}</p>
+        <Button
+          v-if="![401, 403, 404].includes(error)"
+          :label="t('market.retry')"
+          @click="load()"
+        /><RouterLink :to="{ name: 'chats' }">{{ t('chat.back') }}</RouterLink>
+      </div>
+      <p v-if="conversation && error !== null" role="alert" class="deal-warning">
+        {{ t('chat.pollError') }}
+      </p>
+      <div v-if="conversation" class="deal-layout">
+        <CloseoutPanel
+          v-if="isCloseout"
+          :state="closeout"
+          :conversation="conversation"
+          :student-id="studentId"
+        /><PaymentEvidencePanel
+          v-else-if="isEvidence"
+          :state="evidence"
+          :conversation="conversation"
+        /><DealPanel v-else :state="agreement" :conversation="conversation" /><ConversationContext
+          :conversation="conversation"
+          :participant="otherName"
+          ><RouterLink
+            v-if="(isEvidence || isCloseout) && conversation.deal"
+            class="preview-link-button deal-context-action"
+            :to="{ name: 'conversation-deal', params: { id } }"
+            >{{ t('deal.view') }}</RouterLink
+          ><RouterLink
+            v-if="isCloseout && conversation.deal"
+            class="preview-link-button deal-context-action"
+            :to="{ name: 'conversation-evidences', params: { id } }"
+            >{{ t('evidence.link') }}</RouterLink
+          ></ConversationContext
+        >
+      </div>
+    </template>
+    <div v-else class="chat-workspace" :class="{ 'chat-workspace--selected': !!id }">
       <aside class="chat-inbox" :aria-label="t('chat.inbox')">
         <header>
           <h2>{{ t('chat.inbox') }}</h2>
@@ -183,6 +287,13 @@ onMounted(() => {
           <p v-if="error !== null" class="chat-notice" role="alert">
             {{ t('chat.pollError') }} <Button :label="t('market.retry')" text @click="load(true)" />
           </p>
+          <div v-if="conversation.deal" class="deal-chat-notice">
+            <strong>{{ t('deal.states.' + conversation.deal.status) }}</strong>
+            <p v-if="conversation.listingStatus === 'reserved'">{{ t('deal.reserved') }}</p>
+            <RouterLink :to="{ name: 'conversation-deal', params: { id } }">{{
+              t('deal.view')
+            }}</RouterLink>
+          </div>
           <ConversationHistory
             :messages="conversation.messages"
             :student-id="studentId"
@@ -203,7 +314,7 @@ onMounted(() => {
                 rows="2"
                 :maxlength="MESSAGE_LIMIT"
                 :placeholder="t('chat.message')"
-                :disabled="sending"
+                :disabled="sending || mutating"
                 aria-describedby="chat-message-limit"
                 @keydown.ctrl.enter.prevent="submit"
               /><Button
@@ -218,7 +329,24 @@ onMounted(() => {
           </form>
         </template>
       </section>
-      <ConversationContext v-if="id && conversation" :conversation="conversation" />
+      <ConversationContext v-if="id && conversation" :conversation="conversation"
+        ><RouterLink
+          v-if="conversation.deal || agreement.canPropose.value"
+          class="preview-link-button deal-context-action"
+          :to="{ name: 'conversation-deal', params: { id } }"
+          >{{ t(conversation.deal ? 'deal.view' : 'deal.coordinate') }}</RouterLink
+        ><RouterLink
+          v-if="conversation.deal"
+          class="preview-link-button deal-context-action"
+          :to="{ name: 'conversation-evidences', params: { id } }"
+          >{{ t('evidence.link') }}</RouterLink
+        ><RouterLink
+          v-if="conversation.deal && !isCloseout"
+          class="preview-link-button deal-context-action"
+          :to="{ name: 'conversation-closeout', params: { id } }"
+          >{{ t('closeout.link') }}</RouterLink
+        ></ConversationContext
+      >
     </div>
   </AppShell>
 </template>

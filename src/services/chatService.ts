@@ -1,6 +1,9 @@
 import { apiRequest } from './apiClient';
 import { mapConversation, mapConversationSummary } from '@/mappers/chat';
 import type { ApiConversationSummary, ApiConversationDetail } from '@/types/chat';
+export async function requestConversation(path: string, init: RequestInit = {}) {
+  return mapConversation(await apiRequest<ApiConversationDetail>(path, init));
+}
 export const chatService = {
   async conversations(limit = 30, offset = 0, signal?: AbortSignal) {
     const rows = await apiRequest<ApiConversationSummary[]>(

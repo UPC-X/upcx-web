@@ -20,6 +20,8 @@ const row = (ids: string[] = []): Conversation => ({
   campus: 'Villa',
   price: 12,
   listingStatus: 'available',
+  deal: null,
+  reviews: [],
   messages: ids.map((id) => ({
     id,
     content: id,
@@ -41,6 +43,58 @@ afterEach(() => {
 });
 const start = () => scope.run(() => useConversation('chat', 'buyer'))!;
 describe('conversation lifecycle', () => {
+  it('serializes agreement mutations with polling and message sends, ignoring obsolete reads', async () => {
+    const state = start();
+    await state.load();
+    let resolveRead!: (row: Conversation) => void;
+    vi.mocked(chatService.conversation).mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolveRead = done;
+        }),
+    );
+    const old = state.load(true);
+    let resolveMutation!: (row: Conversation) => void;
+    const operation = vi.fn(
+      () =>
+        new Promise<Conversation>((done) => {
+          resolveMutation = done;
+        }),
+    );
+    const mutation = state.mutate(operation);
+    await state.mutate(operation);
+    state.draft.value = 'hello';
+    await state.send();
+    expect(operation).toHaveBeenCalledTimes(1);
+    expect(chatService.send).not.toHaveBeenCalled();
+    resolveMutation({ ...row(['new']), listingStatus: 'reserved' });
+    await mutation;
+    resolveRead(row(['old']));
+    await old;
+    expect(state.conversation.value?.listingStatus).toBe('reserved');
+    expect(state.conversation.value?.messages[0]?.id).toBe('new');
+    await vi.advanceTimersByTimeAsync(CHAT_POLL_MS);
+    expect(chatService.conversation).toHaveBeenCalledTimes(3);
+  });
+  it('aborts an agreement mutation on leaving and ignores its late response', async () => {
+    const state = start();
+    await state.load();
+    let resolve!: (row: Conversation) => void;
+    let signal!: AbortSignal;
+    const pending = state.mutate((active) => {
+      signal = active;
+      return new Promise((done) => {
+        resolve = done;
+      });
+    });
+    scope.stop();
+    expect(signal.aborted).toBe(true);
+    resolve(row());
+    await pending;
+    expect(state.conversation.value).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('polls without overlap and cancels its timer and requests on disposal', async () => {
     const state = start();
     await state.load();

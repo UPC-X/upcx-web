@@ -31,7 +31,8 @@ const navigation = [
   { name: 'profile', key: 'profile', icon: 'pi-user' },
 ];
 function active(name: string) {
-  if (name === 'chats') return route.name === 'chats' || route.name === 'conversation';
+  if (name === 'chats')
+    return route.name === 'chats' || String(route.name).startsWith('conversation');
   return name === 'publication'
     ? String(route.name).startsWith('publication')
     : route.name === name;

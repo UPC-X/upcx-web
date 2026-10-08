@@ -2,6 +2,10 @@
 import { useI18n } from 'vue-i18n';
 import AppShell from '@/layouts/AppShell.vue';
 import { currentStudent } from '@/services/authService';
+import StudentReputation from '@/components/closeout/StudentReputation.vue';
+import { installCloseoutMessages } from '@/i18n/closeoutMessages';
+import '@/assets/styles/closeout.css';
+installCloseoutMessages();
 const { t } = useI18n();
 </script>
 <template>
@@ -15,6 +19,6 @@ const { t } = useI18n();
       <RouterLink class="preview-link-button" :to="{ name: 'my-listings' }">{{
         t('market.own')
       }}</RouterLink>
-    </section></AppShell
-  >
+      <StudentReputation v-if="currentStudent" :id="currentStudent.id" /></section
+  ></AppShell>
 </template>

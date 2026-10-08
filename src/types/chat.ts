@@ -1,3 +1,5 @@
+import type { ApiReviewRecord, Review } from './review';
+import type { ApiDeal, Deal } from './deal';
 import type { Campus } from '@/features/catalog/types';
 import type { ApiConversation, ListingStatus } from './marketplace';
 export interface ApiConversationSummary extends ApiConversation {
@@ -18,6 +20,8 @@ export interface ApiConversationDetail extends ApiConversationSummary {
   price: number;
   listing_status: ListingStatus;
   messages: ApiMessage[];
+  deal: ApiDeal | null;
+  reviews: ApiReviewRecord[];
 }
 export interface ConversationSummary {
   id: string;
@@ -42,6 +46,8 @@ export interface Conversation extends ConversationSummary {
   price: number;
   listingStatus: ListingStatus;
   messages: Message[];
+  deal: Deal | null;
+  reviews: Review[];
 }
 export function participantName(row: ConversationSummary, studentId: string) {
   return row.buyerId === studentId ? row.sellerName : row.buyerName;

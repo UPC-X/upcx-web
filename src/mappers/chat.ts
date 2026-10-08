@@ -1,3 +1,5 @@
+import { mapReview } from './review';
+import { mapDeal } from './deal';
 import type {
   ApiConversationSummary,
   ApiConversationDetail,
@@ -23,6 +25,8 @@ export function mapConversation(row: ApiConversationDetail): Conversation {
     campus: row.campus,
     price: row.price,
     listingStatus: row.listing_status,
+    deal: row.deal ? mapDeal(row.deal) : null,
+    reviews: (row.reviews ?? []).map(mapReview),
     messages: row.messages.map((message) => ({
       id: message.id,
       conversationId: message.conversation_id,

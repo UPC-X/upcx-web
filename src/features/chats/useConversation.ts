@@ -8,6 +8,7 @@ export function useConversation(id: string, studentId: string) {
   const conversation = shallowRef<Conversation | null>(null);
   const loading = ref(false),
     sending = ref(false),
+    mutating = ref(false),
     error = ref<number | null>(null);
   const sendError = ref(false),
     draft = ref(''),
@@ -16,6 +17,7 @@ export function useConversation(id: string, studentId: string) {
     generation = 0,
     timer: ReturnType<typeof setTimeout> | undefined;
   let readController: AbortController | undefined, sendController: AbortController | undefined;
+  let mutationController: AbortController | undefined;
   function stopRead() {
     clearTimeout(timer);
     readController?.abort();
@@ -39,7 +41,7 @@ export function useConversation(id: string, studentId: string) {
     }
   }
   async function load(quiet = false) {
-    if (disposed || sending.value) return;
+    if (disposed || sending.value || mutating.value) return;
     stopRead();
     const version = generation;
     readController = new AbortController();
@@ -61,6 +63,7 @@ export function useConversation(id: string, studentId: string) {
     if (
       disposed ||
       sending.value ||
+      mutating.value ||
       !conversation.value ||
       !content ||
       content.length > MESSAGE_LIMIT
@@ -92,10 +95,38 @@ export function useConversation(id: string, studentId: string) {
       }
     }
   }
+  async function perform<T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T | null> {
+    if (disposed || sending.value || mutating.value || !conversation.value) return null;
+    stopRead();
+    loading.value = false;
+    mutating.value = true;
+    mutationController = new AbortController();
+    try {
+      const result = await operation(mutationController.signal);
+      return disposed ? null : result;
+    } catch (cause) {
+      if (!disposed && cause instanceof ApiError && [401, 403, 404].includes(cause.status))
+        fail(cause);
+      throw cause;
+    } finally {
+      if (!disposed) {
+        mutating.value = false;
+        schedule();
+      }
+    }
+  }
+  async function mutate(operation: (signal: AbortSignal) => Promise<Conversation>) {
+    return perform(async (signal) => {
+      const row = await operation(signal);
+      if (!disposed) accept(row);
+      return row;
+    });
+  }
   function dispose() {
     disposed = true;
     stopRead();
     sendController?.abort();
+    mutationController?.abort();
     conversation.value = null;
     draft.value = '';
     failedContent.value = '';
@@ -105,6 +136,9 @@ export function useConversation(id: string, studentId: string) {
     conversation,
     loading,
     sending,
+    mutating,
+    mutate,
+    perform,
     error,
     sendError,
     failedContent,

@@ -3,7 +3,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { marketplaceService } from '@/services/marketplaceService';
 import type { Conversation } from '@/types/chat';
-const props = defineProps<{ conversation: Conversation }>();
+const props = defineProps<{ conversation: Conversation; participant?: string }>();
 const { t, locale } = useI18n();
 const image = ref('');
 const price = computed(() =>
@@ -41,6 +41,10 @@ onScopeDispose(() => controller?.abort());
     <h2>{{ conversation.title }}</h2>
     <strong class="chat-price">{{ price }}</strong>
     <dl>
+      <div v-if="participant">
+        <dt>{{ t('deal.participant') }}</dt>
+        <dd>{{ participant }}</dd>
+      </div>
       <div>
         <dt>{{ t('chat.campus') }}</dt>
         <dd>{{ conversation.campus }}</dd>
@@ -50,6 +54,7 @@ onScopeDispose(() => controller?.abort());
         <dd>{{ t('market.states.' + conversation.listingStatus) }}</dd>
       </div>
     </dl>
+    <slot />
     <aside class="preview-safety">
       <i class="pi pi-shield" aria-hidden="true" />
       <div>

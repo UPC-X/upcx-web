@@ -37,7 +37,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const { apiBase } = await loadRuntimeConfig();
   const headers = new Headers(init.headers);
   headers.set('X-UPCX-Client', 'web');
@@ -51,9 +51,9 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     credentials: 'include',
     headers,
   });
-  const data = await response.json().catch(() => undefined);
 
   if (!response.ok) {
+    const data = await response.json().catch(() => undefined);
     if (response.status === 401 && !path.startsWith('/auth/')) unauthorizedHandler?.();
     const message =
       data && typeof data === 'object' && 'message' in data && typeof data.message === 'string'
@@ -62,9 +62,19 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     throw new ApiError(message, response.status);
   }
 
-  return data as T;
+  return response;
 }
 
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return (await request(path, init)).json().catch(() => undefined) as Promise<T>;
+}
+export async function apiImageRequest(path: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await request(path, { signal, cache: 'no-store' });
+  const blob = await response.blob();
+  if (blob.type !== 'image/png' && blob.type !== 'image/jpeg')
+    throw new ApiError('Invalid image', 400);
+  return blob;
+}
 export function resetRuntimeConfigForTests() {
   runtimeConfigPromise = undefined;
 }
