@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n';
 import Button from 'primevue/button';
 import type { CatalogListing, ListingDetails } from '@/features/catalog/types';
+import ListingReferenceCard from '@/components/catalog/ListingReferenceCard.vue';
 defineProps<{ listing: CatalogListing; details: ListingDetails; price: string }>();
 defineEmits<{ back: [] }>();
 const { t } = useI18n();
@@ -49,28 +50,11 @@ const { t } = useI18n();
         @click="$emit('back')"
       />
     </section>
-    <aside class="preview-profile-reference">
-      <img :src="listing.image.src" :alt="listing.image.alt" />
-      <p class="preview-eyebrow">{{ t('preview.sellerProfile.reference') }}</p>
-      <h3>{{ listing.title }}</h3>
-      <strong class="preview-profile-price">{{ price }}</strong>
-      <dl>
-        <div>
-          <dt>{{ t('preview.sellerProfile.seller') }}</dt>
-          <dd>{{ details.seller.name }}</dd>
-        </div>
-        <div>
-          <dt>{{ t('preview.sellerProfile.campus') }}</dt>
-          <dd>{{ listing.campus }}</dd>
-        </div>
-      </dl>
-      <aside class="preview-safety">
-        <i class="pi pi-shield" aria-hidden="true" />
-        <div>
-          <strong>{{ t('preview.sellerProfile.safetyTitle') }}</strong>
-          <p>{{ t('preview.sellerProfile.safety') }}</p>
-        </div>
-      </aside>
-    </aside>
+    <ListingReferenceCard
+      :listing="listing"
+      :price="price"
+      :person-label="t('preview.sellerProfile.seller')"
+      :person-name="details.seller.name"
+    />
   </div>
 </template>

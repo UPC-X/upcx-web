@@ -19,6 +19,14 @@ async function loadRuntimeConfig(): Promise<RuntimeConfig> {
   return runtimeConfigPromise;
 }
 
+let unauthorizedHandler: (() => void) | undefined;
+export function onUnauthorized(handler: () => void) {
+  unauthorizedHandler = handler;
+}
+export async function getApiBase() {
+  return (await loadRuntimeConfig()).apiBase;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -46,6 +54,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const data = await response.json().catch(() => undefined);
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/')) unauthorizedHandler?.();
     const message =
       data && typeof data === 'object' && 'message' in data && typeof data.message === 'string'
         ? data.message

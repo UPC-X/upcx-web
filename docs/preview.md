@@ -14,7 +14,7 @@ Con `npm run dev`:
 - En el detalle, **Ver perfil** abre W-05c (`?perfil=1`); **Volver al aviso** devuelve al mismo producto.
 - <http://127.0.0.1:4200/preview> redirige al catálogo de ejemplo.
 
-W-03, W-04 y W-05 están implementados y enlazados entre sí. Verificación, publicar, chats y el perfil personal todavía **no** tienen rutas de preview. Reportar publicación tampoco está implementado. Esas acciones quedan explícitamente deshabilitadas. No hay un comodín que permita abrir cualquier pantalla privada.
+W-03, W-04 y W-05 están implementados y enlazados entre sí. También está disponible el [flujo vendedor W-06/W-07/W-08](seller-preview.md). Verificación, chats y el perfil personal todavía **no** tienen rutas de preview. Reportar publicación tampoco está implementado. Esas acciones quedan explícitamente deshabilitadas. No hay un comodín que permita abrir cualquier pantalla privada.
 
 ## Aislamiento y producción
 
@@ -73,3 +73,7 @@ npm run test:e2e -- e2e/preview.spec.ts
 ```
 
 No se crearon cuentas ni se enviaron correos reales. No se modificaron archivos de `upcx-api` o del reporte.
+
+## Integración real posterior
+
+Las rutas privadas y servicios reales ya están implementados; ver [integración real](real-integration.md). Los previews y sus datos siguen separados. Los estilos aprobados se compartieron en `src/assets/styles/`; el build de producción puede contener esas clases reutilizadas, pero excluye rutas, vistas y datos mock. Los detalles anteriores describen la entrega inicial del preview.

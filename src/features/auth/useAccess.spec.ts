@@ -86,9 +86,10 @@ describe('W-01 access state machine', () => {
     expect(access.busy.value).toBe(true);
     resolve();
     await first;
-    expect(access.notice.value).toBe('signedIn');
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'catalog' });
+    expect(access.notice.value).toBe('');
     expect(access.password.value).toBe('');
-    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.push).toHaveBeenCalledTimes(1);
   });
   it.each([
     [401, 'credentials'],

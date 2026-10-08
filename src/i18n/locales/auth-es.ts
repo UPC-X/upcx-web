@@ -71,7 +71,7 @@ export default {
   verificationTitle: 'Revisa tu correo',
   verificationSentTitle: 'Código de verificación enviado',
   verificationPending:
-    'Tu cuenta fue creada. La verificación del correo estará disponible en el siguiente módulo; todavía no puedes iniciar sesión.',
+    'Tu cuenta fue creada. Introduce el código que enviamos a tu correo para verificarla.',
   verificationMissingTitle: 'Registro pendiente',
   verificationMissing: 'Vuelve al registro para solicitar tu código de verificación.',
   errors: {
@@ -104,6 +104,6 @@ export default {
     inactiveTitle: 'No encontramos una cuenta activa',
     inactive: 'Revisa el correo institucional o crea una cuenta.',
     signedInTitle: 'Sesión iniciada',
-    signedIn: 'Ingresaste a UPC-X. El catálogo se habilitará en el siguiente módulo.',
+    signedIn: 'Sesión iniciada.',
   },
 } as const;

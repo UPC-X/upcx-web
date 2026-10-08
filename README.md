@@ -1,6 +1,6 @@
 # UPC-X Web
 
-Aplicación web de UPC-X sobre Vue 3 y TypeScript. Primer módulo implementado: **W-01 Acceso** (registro, login y recuperación de contraseña).
+Aplicación web de UPC-X sobre Vue 3 y TypeScript. Módulos reales implementados: **W-01/W-02 Acceso y verificación** y **W-03 a W-08 marketplace** conectados al backend.
 
 ## Stack
 
@@ -10,7 +10,7 @@ Aplicación web de UPC-X sobre Vue 3 y TypeScript. Primer módulo implementado: 
 - vue-i18n (`es_419` y `en_US`)
 - Vitest y Playwright
 
-Se siguen los colores, tipografías y mock-ups de `report-UPC/develop`. W-02 solo tiene una ruta mínima posterior al registro; no se implementa catálogo ni los demás módulos. [Detalle de W-01, contrato API, licencias y verificación](docs/W-01.md).
+Se siguen los colores, tipografías y mock-ups de `report-UPC/develop`. W-02 verifica y reenvía el OTP; las rutas reales de catálogo, guardados, detalle, publicación y aviso propio requieren sesión. [Detalle de W-01, contrato API, licencias y verificación](docs/W-01.md).
 
 ## Requisitos
 
@@ -28,7 +28,7 @@ Abrir <http://127.0.0.1:4200>. Durante el desarrollo, Vite redirige `/api` a `ht
 
 ### Preview visual sin sesión (solo desarrollo)
 
-Con `npm run dev`, abrir [Catálogo W-03](http://127.0.0.1:4200/preview/catalogo), [Guardados W-04](http://127.0.0.1:4200/preview/guardados) o [Detalle W-05](http://127.0.0.1:4200/preview/detalle). Usan mocks separados, sin conexión al API ni tokens simulados. Favoritos y deshacer existen solo en memoria y se conservan al navegar; recargar restablece el ejemplo. Contacto solo muestra una simulación. Las rutas y assets de preview no se incluyen en producción. Las demás pantallas aún no están implementadas. [Arquitectura y límites del preview](docs/preview.md).
+Con `npm run dev`, abrir [Catálogo W-03](http://127.0.0.1:4200/preview/catalogo), [Guardados W-04](http://127.0.0.1:4200/preview/guardados) o [Detalle W-05](http://127.0.0.1:4200/preview/detalle). Usan mocks separados, sin conexión al API ni tokens simulados. Favoritos y deshacer existen solo en memoria y se conservan al navegar; recargar restablece el ejemplo. Contacto solo muestra una simulación. Las rutas y assets de preview no se incluyen en producción. El flujo vendedor W-07 → W-08 → W-06 está disponible en [Publicar](http://127.0.0.1:4200/preview/publicar), [Previsualización](http://127.0.0.1:4200/preview/publicar/previsualizacion) y [Aviso propio](http://127.0.0.1:4200/preview/mi-aviso), con borrador, fotos y estados exclusivamente en memoria. [Detalles del vendedor](docs/seller-preview.md). Las demás pantallas aún no están implementadas. [Arquitectura y límites del preview](docs/preview.md).
 
 Después de `npm run build`, comprobar la exclusión con `node scripts/check-preview-build.mjs`.
 
@@ -59,3 +59,9 @@ src/
 ```
 
 La sesión del API conserva el contrato existente: cookies HttpOnly, `credentials: include` y cabecera `X-UPCX-Client: web`; no se almacenan tokens bearer en el navegador.
+
+## Integración real del marketplace
+
+Después del login se abre `/inicio`. También están disponibles `/guardados`, `/avisos/:id`, `/publicar`, `/publicar/previsualizacion`, `/mis-avisos/:id`, `/mis-avisos` y `/perfil`. La sesión se restaura por cookie HttpOnly al refrescar. Se preservan los previews separados. [Endpoints, archivos, validación y gaps del backend](docs/real-integration.md).
+
+W-09 Chats y W-10 Conversación están disponibles en `/chats` y `/conversaciones/:id`, con Contactar desde el detalle, mensajes reales y polling. [Diseño revisado, endpoints, archivos y validación con dos cuentas](docs/chats-integration.md).

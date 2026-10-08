@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 const directory = fileURLToPath(new URL('../dist/', import.meta.url));
 const forbidden = [
+  '/preview/publicar',
+  '/preview/mi-aviso',
+  'mock-own-listing',
+  'PreviewOwnListingView',
   '/preview/catalogo',
   '/preview/guardados',
   '/preview/detalle',
@@ -12,7 +16,6 @@ const forbidden = [
   'mock-headphones',
   'PREVIEW DE DESARROLLO',
   'DEVELOPMENT PREVIEW',
-  '.preview-page',
   'PreviewCatalogView',
   'PreviewSavedView',
   'PreviewDetailView',
@@ -38,7 +41,9 @@ async function checkDirectory(path) {
 
 try {
   await checkDirectory(directory);
-  console.log('Production build contains no preview route, UI, or mock catalog data.');
+  console.log(
+    'Production build contains no preview route or mock catalog data; shared presentation styles are allowed.',
+  );
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

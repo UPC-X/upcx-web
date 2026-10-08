@@ -3,10 +3,13 @@ import { createPreviewRoutes } from './previewRoutes';
 
 afterEach(() => vi.unstubAllEnvs());
 describe('explicit development-only preview routes', () => {
-  it('registers only catalog, saved, detail and an entry redirect in development', () => {
+  it('registers catalog, saved, detail, seller routes and an entry redirect in development', () => {
     vi.stubEnv('DEV', true);
     const routes = createPreviewRoutes();
     expect(routes.map((route) => route.path)).toEqual([
+      '/preview/publicar',
+      '/preview/publicar/previsualizacion',
+      '/preview/mi-aviso',
       '/preview',
       '/preview/catalogo',
       '/preview/guardados',
@@ -24,7 +27,7 @@ describe('explicit development-only preview routes', () => {
   it('has a second DEV check before entry, not a production auth bypass', () => {
     vi.stubEnv('DEV', true);
     const guards = createPreviewRoutes()
-      .slice(1)
+      .filter((route) => route.beforeEnter)
       .map((route) => route.beforeEnter as () => unknown);
     guards.forEach((guard) => expect(guard()).toBe(true));
     vi.stubEnv('DEV', false);

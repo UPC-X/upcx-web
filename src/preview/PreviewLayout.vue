@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { computed, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { setLocale } from '@/i18n';
 import { previewPersona } from '@/mocks/catalog';
@@ -11,6 +11,18 @@ installSavedDetailMessages();
 
 const { t, locale } = useI18n();
 const route = useRoute();
+const props = defineProps<{ persona?: { name: string; initials: string; unreadChats: number } }>();
+const persona = computed(() => props.persona ?? previewPersona);
+function active(key: string) {
+  const publishing = ['preview-publication', 'preview-publication-review'].includes(
+    String(route.name),
+  );
+  return key === 'publish'
+    ? publishing
+    : key === 'saved'
+      ? route.name === 'preview-saved'
+      : key === 'home' && !publishing && route.name !== 'preview-saved';
+}
 const navigation = [
   { key: 'home', icon: 'pi-home' },
   { key: 'saved', icon: 'pi-heart' },
@@ -64,41 +76,41 @@ onBeforeUnmount(() => {
         ><span aria-hidden="true">X</span>UPC-X</RouterLink
       >
       <div class="preview-persona">
-        <span class="preview-avatar" aria-hidden="true">{{ previewPersona.initials }}</span>
+        <span class="preview-avatar" aria-hidden="true">{{ persona.initials }}</span>
         <div>
-          <strong>{{ previewPersona.name }}</strong>
+          <strong>{{ persona.name }}</strong>
           <p>{{ t('preview.verified') }}</p>
         </div>
       </div>
       <nav class="preview-nav" :aria-label="t('preview.navigation')">
         <template v-for="item in navigation" :key="item.key">
           <RouterLink
-            v-if="item.key === 'home' || item.key === 'saved'"
+            v-if="item.key === 'home' || item.key === 'saved' || item.key === 'publish'"
             class="preview-nav__item"
             :class="{
-              'preview-nav__item--active':
-                item.key === 'saved'
-                  ? route.name === 'preview-saved'
-                  : route.name !== 'preview-saved',
+              'preview-nav__item--active': active(item.key),
+              'preview-nav__item--publish': item.key === 'publish',
             }"
-            :to="{ name: item.key === 'home' ? 'preview-catalog' : 'preview-saved' }"
-            :aria-current="
-              (
-                item.key === 'saved'
-                  ? route.name === 'preview-saved'
-                  : route.name !== 'preview-saved'
-              )
-                ? 'page'
-                : undefined
-            "
-            ><i :class="'pi ' + item.icon" aria-hidden="true" />{{
-              t('preview.' + item.key)
-            }}</RouterLink
+            :to="{
+              name:
+                item.key === 'home'
+                  ? 'preview-catalog'
+                  : item.key === 'saved'
+                    ? 'preview-saved'
+                    : 'preview-publication',
+            }"
+            :aria-current="active(item.key) ? 'page' : undefined"
+            ><i :class="'pi ' + item.icon" aria-hidden="true" /><template
+              v-if="item.key === 'publish'"
+              ><span class="preview-publish-desktop">{{ t('preview.publish') }}</span
+              ><span class="preview-publish-mobile">{{
+                t('preview.publishMobile')
+              }}</span></template
+            ><template v-else>{{ t('preview.' + item.key) }}</template></RouterLink
           >
           <button
             v-else
             class="preview-nav__item"
-            :class="{ 'preview-nav__item--publish': item.key === 'publish' }"
             type="button"
             disabled
             :title="t('preview.pending')"
@@ -107,16 +119,10 @@ onBeforeUnmount(() => {
               ><i :class="'pi ' + item.icon" aria-hidden="true" /><span
                 v-if="item.key === 'chats'"
                 class="preview-chat-count"
-                >{{ previewPersona.unreadChats }}</span
+                >{{ persona.unreadChats }}</span
               ></span
             >
-            <span v-if="item.key === 'publish'" class="preview-publish-desktop">{{
-              t('preview.publish')
-            }}</span>
-            <span v-if="item.key === 'publish'" class="preview-publish-mobile">{{
-              t('preview.publishMobile')
-            }}</span>
-            <span v-else>{{ t('preview.' + item.key) }}</span>
+            <span>{{ t('preview.' + item.key) }}</span>
           </button>
         </template>
       </nav>

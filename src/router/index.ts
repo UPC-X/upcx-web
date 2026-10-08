@@ -3,6 +3,15 @@ import { nextTick } from 'vue';
 
 import AccessView from '@/views/AccessView.vue';
 import VerificationPendingView from '@/views/VerificationPendingView.vue';
+import { ApiError, onUnauthorized } from '@/services/apiClient';
+import { clearSession, restoreSession } from '@/services/authService';
+import MarketplaceView from '@/views/MarketplaceView.vue';
+import ListingView from '@/views/ListingView.vue';
+import PublicationView from '@/views/PublicationView.vue';
+import PublicationReviewView from '@/views/PublicationReviewView.vue';
+import ProfileView from '@/views/ProfileView.vue';
+import SessionErrorView from '@/views/SessionErrorView.vue';
+const ChatsView = () => import('@/views/ChatsView.vue');
 import { createPreviewRoutes } from './previewRoutes';
 
 export const router = createRouter({
@@ -10,8 +19,62 @@ export const router = createRouter({
   routes: [
     ...createPreviewRoutes(),
     {
+      path: '/inicio',
+      name: 'catalog',
+      component: MarketplaceView,
+      meta: { requiresSession: true },
+    },
+    {
+      path: '/guardados',
+      name: 'saved',
+      component: MarketplaceView,
+      props: { mode: 'saved' },
+      meta: { requiresSession: true },
+    },
+    {
+      path: '/avisos/:id',
+      name: 'listing',
+      component: ListingView,
+      meta: { requiresSession: true },
+    },
+    {
+      path: '/publicar',
+      name: 'publication',
+      component: PublicationView,
+      meta: { requiresSession: true },
+    },
+    {
+      path: '/publicar/previsualizacion',
+      name: 'publication-review',
+      component: PublicationReviewView,
+      meta: { requiresSession: true },
+    },
+    {
+      path: '/mis-avisos/:id',
+      name: 'own-listing',
+      component: ListingView,
+      props: { own: true },
+      meta: { requiresSession: true },
+    },
+    {
+      path: '/mis-avisos',
+      name: 'my-listings',
+      component: MarketplaceView,
+      props: { mode: 'own' },
+      meta: { requiresSession: true },
+    },
+    { path: '/chats', name: 'chats', component: ChatsView, meta: { requiresSession: true } },
+    {
+      path: '/conversaciones/:id',
+      name: 'conversation',
+      component: ChatsView,
+      meta: { requiresSession: true },
+    },
+    { path: '/perfil', name: 'profile', component: ProfileView, meta: { requiresSession: true } },
+    { path: '/sesion/reintentar', name: 'session-error', component: SessionErrorView },
+    {
       path: '/',
-      redirect: { name: 'register' },
+      redirect: { name: 'catalog' },
     },
     {
       path: '/acceso/registro',
@@ -19,7 +82,13 @@ export const router = createRouter({
       component: AccessView,
       props: { mode: 'register' },
     },
-    { path: '/acceso/ingresar', name: 'login', component: AccessView, props: { mode: 'login' } },
+    {
+      path: '/acceso/iniciar-sesion',
+      alias: '/acceso/ingresar',
+      name: 'login',
+      component: AccessView,
+      props: { mode: 'login' },
+    },
     { path: '/acceso/recuperar', name: 'forgot', component: AccessView, props: { mode: 'forgot' } },
     { path: '/acceso/restablecer', name: 'reset', component: AccessView, props: { mode: 'reset' } },
     {
@@ -32,7 +101,26 @@ export const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 });
 
+onUnauthorized(() => {
+  clearSession();
+  if (router.currentRoute.value.meta.requiresSession) void router.replace({ name: 'login' });
+});
+router.beforeEach(async (to) => {
+  if (!to.meta.requiresSession) return true;
+  try {
+    await restoreSession();
+    return true;
+  } catch (error) {
+    return error instanceof ApiError && error.status === 401
+      ? { name: 'login' }
+      : { name: 'session-error', query: { returnTo: to.fullPath } };
+  }
+});
 router.afterEach((to) => {
   document.title = typeof to.meta.title === 'string' ? to.meta.title : 'UPC-X';
-  void nextTick(() => document.getElementById('auth-title')?.focus({ preventScroll: true }));
+  void nextTick(() =>
+    (document.getElementById('page-title') ?? document.getElementById('auth-title'))?.focus({
+      preventScroll: true,
+    }),
+  );
 });

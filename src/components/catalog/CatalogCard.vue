@@ -6,6 +6,8 @@ import type { RouteLocationRaw } from 'vue-router';
 const props = defineProps<{
   listing: CatalogListing;
   saving: boolean;
+  hideSave?: boolean;
+  production?: boolean;
   to?: RouteLocationRaw;
   variant?: 'catalog' | 'saved';
 }>();
@@ -50,10 +52,18 @@ const price = computed(() =>
       <div class="preview-card__price">
         <strong>{{ price }}</strong
         ><button
+          v-if="!hideSave"
           type="button"
           :aria-pressed="listing.saved"
           :aria-label="
-            t('preview.' + (listing.saved ? 'unsave' : 'save'), { title: listing.title })
+            t(
+              production
+                ? listing.saved
+                  ? 'market.unsaveItem'
+                  : 'market.saveItem'
+                : 'preview.' + (listing.saved ? 'unsave' : 'save'),
+              { title: listing.title },
+            )
           "
           :disabled="saving"
           @click="$emit('save')"

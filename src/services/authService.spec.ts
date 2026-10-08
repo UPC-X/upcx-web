@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, resetRuntimeConfigForTests } from './apiClient';
 import {
   authService,
+  restoreSession,
   currentStudent,
   recoveryChallenge,
   verificationChallenge,
@@ -97,6 +98,53 @@ describe('authService uses the existing cookie-based client', () => {
         password: 'long-password',
       }),
     ).rejects.toThrow('Invalid challenge');
+    expect(verificationChallenge.value).toBeNull();
+  });
+});
+
+describe('verification and restoration', () => {
+  it('resend replaces challenge and verification sends the new challengeId then clears memory', async () => {
+    fetcher
+      .mockResolvedValueOnce(ok({ challengeId: 'old' }))
+      .mockResolvedValueOnce(ok({ challengeId: 'new' }))
+      .mockResolvedValueOnce(ok({ message: 'Verified' }));
+    await authService.register({
+      name: 'Student',
+      email: 'student@upc.edu.pe',
+      password: 'long-password',
+    });
+    await authService.resendVerification('student@upc.edu.pe');
+    expect(verificationChallenge.value?.challengeId).toBe('new');
+    await authService.verify('123456');
+    expect(JSON.parse(fetcher.mock.calls[3]?.[1].body)).toEqual({
+      challengeId: 'new',
+      code: '123456',
+    });
+    expect(verificationChallenge.value).toBeNull();
+  });
+  it('restores an existing cookie session and shares concurrent requests', async () => {
+    fetcher.mockResolvedValueOnce(
+      ok({ id: 'restored', name: 'Student', email: 'student@upc.edu.pe' }),
+    );
+    await Promise.all([restoreSession(), restoreSession()]);
+    expect(currentStudent.value?.id).toBe('restored');
+    expect(fetcher.mock.calls.filter((call) => String(call[0]).endsWith('/auth/me'))).toHaveLength(
+      1,
+    );
+  });
+  it('clears session memory on an auth/me 401', async () => {
+    verificationChallenge.value = {
+      challengeId: 'old',
+      email: 'student@upc.edu.pe',
+      expiresAt: Date.now() + 1000,
+    };
+    fetcher.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ message: 'Expired' }),
+    });
+    await expect(restoreSession()).rejects.toThrow('Expired');
+    expect(currentStudent.value).toBeNull();
     expect(verificationChallenge.value).toBeNull();
   });
 });

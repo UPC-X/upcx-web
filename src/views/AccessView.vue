@@ -52,7 +52,7 @@ const layout = ref<InstanceType<typeof AuthLayout> | null>(null);
       v-if="notice"
       :title="t('auth.notices.' + notice + 'Title')"
       :message="t('auth.notices.' + notice)"
-      :severity="notice === 'signedIn' ? 'success' : 'error'"
+      severity="error"
     />
 
     <template v-if="state === 'sent'">
@@ -91,13 +91,7 @@ const layout = ref<InstanceType<typeof AuthLayout> | null>(null);
         ><i class="pi pi-arrow-right" aria-hidden="true" />{{ t('auth.backLogin') }}</RouterLink
       >
     </template>
-    <form
-      v-else-if="notice !== 'signedIn'"
-      class="auth-form"
-      novalidate
-      :aria-busy="busy"
-      @submit.prevent="submit"
-    >
+    <form v-else class="auth-form" novalidate :aria-busy="busy" @submit.prevent="submit">
       <AuthField
         v-if="mode === 'register'"
         id="name"

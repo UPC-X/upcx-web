@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test';
+const student = { id: 'student', name: 'Student', email: 'student@upc.edu.pe' };
+test('protected startup restores the HttpOnly session before loading catalog', async ({ page }) => {
+  let meCalls = 0;
+  await page.route('**/api/auth/me', async (route) => {
+    meCalls++;
+    await new Promise((done) => setTimeout(done, 300));
+    await route.fulfill({ json: student });
+  });
+  await page.route('**/api/listings?*', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/me/favorites?*', (route) => route.fulfill({ json: [] }));
+  await page.goto('/inicio');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Encuentra tu próxima oportunidad.',
+  );
+  expect(meCalls).toBe(1);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Encuentra tu próxima oportunidad.',
+  );
+  expect(meCalls).toBe(2);
+});
+test('401 during startup and during a protected API call redirects to login', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ status: 401, json: { message: 'Expired' } }),
+  );
+  await page.goto('/guardados');
+  await expect(page).toHaveURL(/\/acceso\/iniciar-sesion$/);
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: student }));
+  await page.route('**/api/listings?*', (route) =>
+    route.fulfill({ status: 401, json: { message: 'Expired' } }),
+  );
+  await page.route('**/api/me/favorites?*', (route) => route.fulfill({ json: [] }));
+  await page.goto('/inicio');
+  await expect(page).toHaveURL(/\/acceso\/iniciar-sesion$/);
+  await expect(page.getByRole('button', { name: 'Iniciar sesión', exact: true })).toBeVisible();
+});
+test('network failure while restoring session is retryable and does not pretend the user signed out', async ({
+  page,
+}) => {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ status: 503, json: { message: 'Offline' } }),
+  );
+  await page.goto('/perfil');
+  await expect(page).toHaveURL(/\/sesion\/reintentar/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('No se pudo comprobar');
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: student }));
+  await page.getByRole('button', { name: 'Volver a intentar', exact: true }).click();
+  await expect(page).toHaveURL(/\/perfil$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mi perfil');
+});

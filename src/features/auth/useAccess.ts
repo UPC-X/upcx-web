@@ -116,7 +116,7 @@ export function useAccess(mode: AccessMode) {
         if (!disposed) await router.push({ name: 'verification-pending' });
       } else if (mode === 'login') {
         await authService.login({ email: normalized, password: password.value });
-        if (!disposed) notice.value = 'signedIn';
+        if (!disposed) await router.push({ name: 'catalog' });
       } else if (mode === 'forgot') {
         await authService.requestRecovery(normalized);
         if (!disposed) {

@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue';
+import { ref, shallowRef } from 'vue';
 import { ApiError, apiRequest } from '@/services/apiClient';
 
 export interface Student {
@@ -10,6 +10,7 @@ export interface AuthChallenge {
   challengeId: string;
   email: string;
   expiresAt: number;
+  resendAvailableAt?: number;
 }
 
 // Only the language preference is persisted. Session cookies are owned by the API.
@@ -23,10 +24,62 @@ function post<T>(path: string, payload: object): Promise<T> {
 
 function challenge(result: { challengeId: string }, email: string): AuthChallenge {
   if (!result?.challengeId) throw new Error('Invalid challenge response');
-  return { challengeId: result.challengeId, email, expiresAt: Date.now() + 10 * 60 * 1000 };
+  return {
+    challengeId: result.challengeId,
+    email,
+    expiresAt: Date.now() + 10 * 60 * 1000,
+    resendAvailableAt: Date.now() + 60_000,
+  };
 }
 
+export const sessionLoading = ref(false);
+let restoring: Promise<Student> | undefined;
+const sessionClearHandlers = new Set<() => void>();
+export function onSessionCleared(handler: () => void) {
+  sessionClearHandlers.add(handler);
+}
+export function clearSession() {
+  currentStudent.value = null;
+  verificationChallenge.value = null;
+  recoveryChallenge.value = null;
+  sessionClearHandlers.forEach((handler) => handler());
+}
+export async function restoreSession(): Promise<Student> {
+  if (currentStudent.value) return currentStudent.value;
+  if (restoring) return restoring;
+  sessionLoading.value = true;
+  restoring = apiRequest<Student>('/auth/me')
+    .then((student) => {
+      currentStudent.value = student;
+      return student;
+    })
+    .catch((error) => {
+      if (error instanceof ApiError && error.status === 401) clearSession();
+      throw error;
+    })
+    .finally(() => {
+      sessionLoading.value = false;
+      restoring = undefined;
+    });
+  return restoring;
+}
 export const authService = {
+  async verify(code: string) {
+    const active = verificationChallenge.value;
+    if (!active) throw new ApiError('Verification challenge missing', 410);
+    await post('/auth/verify', { challengeId: active.challengeId, code });
+    verificationChallenge.value = null;
+  },
+  async resendVerification(email: string) {
+    verificationChallenge.value = challenge(
+      await post<{ challengeId: string }>('/auth/resend', { email }),
+      email,
+    );
+  },
+  async logout() {
+    await post('/auth/logout', {});
+    clearSession();
+  },
   async register(payload: { name: string; email: string; password: string }) {
     verificationChallenge.value = challenge(
       await post<{ challengeId: string }>('/auth/register', payload),
@@ -35,7 +88,8 @@ export const authService = {
   },
   async login(payload: { email: string; password: string }) {
     await post('/auth/login', payload);
-    currentStudent.value = await apiRequest<Student>('/auth/me');
+    clearSession();
+    await restoreSession();
   },
   async requestRecovery(email: string) {
     recoveryChallenge.value = challenge(

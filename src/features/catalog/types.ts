@@ -2,7 +2,7 @@ import type { AppLocale } from '@/i18n';
 
 export const categories = ['calculators', 'books', 'technology', 'food', 'tutoring'] as const;
 export const campuses = ['Monterrico', 'San Miguel', 'San Isidro', 'Villa'] as const;
-export type Category = (typeof categories)[number];
+export type Category = (typeof categories)[number] | 'clothing' | 'other';
 export type Campus = (typeof campuses)[number];
 export type OfferType = 'product' | 'service' | 'tutoring';
 export type Condition = 'likeNew' | 'new' | 'used';
@@ -19,7 +19,7 @@ export interface CatalogListing {
   seller: { name: string; verified: boolean };
   image: { src: string; alt: string };
   saved: boolean;
-  status?: 'available' | 'reserved';
+  status?: 'available' | 'reserved' | 'sold' | 'withdrawn';
 }
 export interface CatalogFilters {
   campus: Campus | '';

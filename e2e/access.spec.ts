@@ -47,7 +47,7 @@ test('W-01/W-01a: registration validation, labels, focus and invalid institution
     calls++;
     return route.fulfill({ json: { challengeId } });
   });
-  await page.goto('/');
+  await page.goto('/acceso/registro');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Tu próxima oportunidad está en el campus.',
   );
@@ -67,22 +67,20 @@ test('W-01/W-01a: registration validation, labels, focus and invalid institution
   expect(calls).toBe(0);
 });
 
-test('W-01: successful registration only opens the minimal W-02 destination', async ({ page }) => {
+test('W-01: successful registration opens the verification form in W-02', async ({ page }) => {
   let payload: unknown;
   await page.route('**/api/auth/register', (route) => {
     payload = route.request().postDataJSON();
     return route.fulfill({ json: { challengeId } });
   });
-  await page.goto('/');
+  await page.goto('/acceso/registro');
   await registration(page);
   await page.getByLabel('Correo institucional', { exact: true }).fill(' Student@UPC.EDU.PE ');
   await page.getByRole('button', { name: 'Crear cuenta y enviar código' }).click();
   await expect(page).toHaveURL(/\/acceso\/verificacion$/);
   expect(payload).toEqual({ name: 'Student', email, password });
-  await expect(page.getByRole('status')).toContainText(
-    'La verificación del correo estará disponible en el siguiente módulo',
-  );
-  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByLabel('Código de verificación', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Verificar correo', exact: true })).toBeVisible();
 });
 
 test('W-01b/W-01c: failed login can be corrected and authenticates through the cookie client', async ({
@@ -102,6 +100,8 @@ test('W-01b/W-01c: failed login can be corrected and authenticates through the c
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { id: 'student-id', name: 'Student', email } }),
   );
+  await page.route('**/api/listings?*', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/me/favorites?*', (route) => route.fulfill({ json: [] }));
   await page.goto('/acceso/ingresar');
   await page.getByLabel('Correo institucional', { exact: true }).fill(email);
   await page.getByLabel('Contraseña', { exact: true }).fill(password);
@@ -114,9 +114,10 @@ test('W-01b/W-01c: failed login can be corrected and authenticates through the c
   await page.getByLabel('Contraseña', { exact: true }).fill(password + '4');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Sesión iniciada');
-  await expect(page).toHaveURL(/\/acceso\/ingresar$/);
-  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Encuentra tu próxima oportunidad.',
+  );
 });
 
 test('W-01d/f/g/j/i: recovery code, mismatch, rejected code and successful password update', async ({
@@ -147,7 +148,7 @@ test('W-01d/f/g/j/i: recovery code, mismatch, rejected code and successful passw
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contraseña actualizada');
   await page.getByRole('link', { name: 'Volver a iniciar sesión' }).click();
-  await expect(page).toHaveURL(/\/acceso\/ingresar$/);
+  await expect(page).toHaveURL(/\/acceso\/iniciar-sesion$/);
 });
 
 test('W-01h: expired code requests a new one; reload never restores sensitive challenges', async ({
@@ -187,7 +188,7 @@ for (const [status, title] of [
     await page.route('**/api/auth/register', (route) =>
       route.fulfill({ status, json: { message: 'Failure' } }),
     );
-    await page.goto('/');
+    await page.goto('/acceso/registro');
     await registration(page);
     await page.getByRole('button', { name: 'Crear cuenta y enviar código' }).click();
     await expect(page.getByRole('alert')).toContainText(title);
@@ -235,5 +236,5 @@ test('responsive design, language switching, keyboard dialog and no commercial-l
   await page.getByRole('button', { name: 'Cambiar idioma a inglés' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Good to see you again.');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['upcx.locale']);
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['upcx-locale']);
 });

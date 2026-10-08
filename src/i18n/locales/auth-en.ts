@@ -70,8 +70,7 @@ export default {
   updatedNotice: 'Your UPC-X password was updated.',
   verificationTitle: 'Check your email',
   verificationSentTitle: 'Verification code sent',
-  verificationPending:
-    'Your account was created. Email verification will be available in the next module; you cannot sign in yet.',
+  verificationPending: 'Your account was created. Enter the code sent to your email to verify it.',
   verificationMissingTitle: 'Registration pending',
   verificationMissing: 'Return to registration to request your verification code.',
   errors: {
@@ -104,6 +103,6 @@ export default {
     inactiveTitle: 'We could not find an active account',
     inactive: 'Check your institutional email or create an account.',
     signedInTitle: 'Signed in',
-    signedIn: 'You signed in to UPC-X. The catalog will be available in the next module.',
+    signedIn: 'Signed in.',
   },
 } as const;

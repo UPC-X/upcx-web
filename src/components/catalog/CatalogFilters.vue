@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import Button from 'primevue/button';
-import { nextTick } from 'vue';
+import { computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { productionCategories } from '@/mappers/marketplace';
 import { campuses, categories, type CatalogFilters } from '@/features/catalog/types';
-const props = defineProps<{ idPrefix: string; invalidRange: boolean }>();
+const props = defineProps<{ idPrefix: string; invalidRange: boolean; production?: boolean }>();
 const model = defineModel<CatalogFilters>({ required: true });
 const emit = defineEmits<{ apply: []; clear: [] }>();
 const { t } = useI18n();
+const selectedCategory = computed({
+  get: () => model.value.categories[0] ?? '',
+  set: (value) => {
+    model.value.categories = value ? [value] : [];
+  },
+});
 async function apply() {
   emit('apply');
   await nextTick();
@@ -24,7 +31,16 @@ async function apply() {
         <option v-for="campus in campuses" :key="campus" :value="campus">{{ campus }}</option>
       </select>
     </div>
-    <fieldset>
+    <div v-if="production" class="preview-filter-field">
+      <label :for="idPrefix + '-category'">{{ t('preview.category') }}</label>
+      <select :id="idPrefix + '-category'" v-model="selectedCategory">
+        <option value="">{{ t('preview.all') }}</option>
+        <option v-for="key in productionCategories" :key="key" :value="key">
+          {{ t('preview.categories.' + key) }}
+        </option>
+      </select>
+    </div>
+    <fieldset v-else>
       <legend>{{ t('preview.category') }}</legend>
       <label v-for="category in categories" :key="category" class="preview-checkbox"
         ><input v-model="model.categories" type="checkbox" :value="category" />{{
@@ -32,7 +48,7 @@ async function apply() {
         }}</label
       >
     </fieldset>
-    <div class="preview-filter-field">
+    <div v-if="!production" class="preview-filter-field">
       <label :for="idPrefix + '-offer'">{{ t('preview.offerType') }}</label>
       <select :id="idPrefix + '-offer'" v-model="model.offerType">
         <option value="">{{ t('preview.all') }}</option>
@@ -41,7 +57,7 @@ async function apply() {
         </option>
       </select>
     </div>
-    <div class="preview-filter-field">
+    <div v-if="!production" class="preview-filter-field">
       <label :for="idPrefix + '-condition'">{{ t('preview.condition') }}</label>
       <select :id="idPrefix + '-condition'" v-model="model.condition">
         <option value="">{{ t('preview.allConditions') }}</option>
@@ -50,7 +66,7 @@ async function apply() {
         </option>
       </select>
     </div>
-    <div class="preview-price-range">
+    <div v-if="!production" class="preview-price-range">
       <div class="preview-filter-field">
         <label :for="idPrefix + '-min'">{{ t('preview.minPrice') }}</label
         ><input
