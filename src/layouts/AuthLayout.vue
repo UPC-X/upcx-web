@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n';
 import { ref } from 'vue';
 import Dialog from 'primevue/dialog';
+import Button from 'primevue/button';
 import { setLocale } from '@/i18n';
 import AuthStory from '@/components/auth/AuthStory.vue';
 import BrandMark from '@/components/common/BrandMark.vue';
@@ -55,7 +56,8 @@ defineExpose({ openResource });
       v-model:visible="resourceVisible"
       modal
       class="auth-resource-dialog"
-      :header="t('auth.' + resource)"
+      :class="{ 'auth-terms-dialog': resource === 'terms' }"
+      :header="t(resource === 'terms' ? 'auth.termsModalTitle' : 'auth.help')"
       :close-button-props="{ 'aria-label': t('auth.close') }"
     >
       <template v-if="resource === 'help'">
@@ -63,15 +65,74 @@ defineExpose({ openResource });
         <p>{{ t('auth.helpRecovery') }}</p>
       </template>
       <template v-else>
-        <p>{{ t('auth.termsPending') }}</p>
-        <a
+        <p>{{ t('auth.termsIntro') }}</p>
+        <p>{{ t('auth.termsResponsibilities') }}</p>
+        <p>{{ t('auth.termsOperation') }}</p>
+        <p>{{ t('auth.termsConsultation') }}</p>
+        <RouterLink
           class="auth-text-link"
-          href="https://github.com/UPC-X/report-UPC/blob/develop/img/web-mockups/W-17-desktop.png"
+          :to="{ name: 'terms' }"
           target="_blank"
           rel="noopener noreferrer"
-          >{{ t('auth.designReference') }}</a
+          >{{ t('auth.termsLink') }}</RouterLink
         >
+      </template>
+      <template v-if="resource === 'terms'" #footer>
+        <Button type="button" :label="t('auth.close')" @click="resourceVisible = false" />
       </template>
     </Dialog>
   </div>
 </template>
+
+<style>
+@layer app {
+  .auth-resource-dialog.auth-terms-dialog {
+    width: min(640px, calc(100vw - 40px));
+    max-height: calc(100dvh - 40px);
+    border-radius: 20px;
+  }
+  .auth-terms-dialog .p-dialog-header {
+    padding: 24px 24px 16px;
+  }
+  .auth-terms-dialog .p-dialog-title {
+    font-family: var(--upcx-font-display);
+    font-size: 22px;
+    line-height: 1.3;
+  }
+  .auth-terms-dialog .p-dialog-content {
+    padding: 0 24px 24px;
+  }
+  .auth-terms-dialog .p-dialog-content p {
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .auth-terms-dialog .p-dialog-content a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+  }
+  .auth-terms-dialog .p-dialog-footer {
+    padding: 0 24px 24px;
+  }
+  .auth-terms-dialog .p-dialog-footer .p-button {
+    min-height: 48px;
+  }
+  @media (max-width: 700px) {
+    .auth-terms-dialog .p-dialog-title {
+      font-size: 20px;
+    }
+    .auth-terms-dialog .p-dialog-header {
+      padding: 20px 20px 16px;
+    }
+    .auth-terms-dialog .p-dialog-content {
+      padding: 0 20px 20px;
+    }
+    .auth-terms-dialog .p-dialog-footer {
+      padding: 0 20px 20px;
+    }
+    .auth-terms-dialog .p-dialog-content p {
+      font-size: 13px;
+    }
+  }
+}
+</style>
