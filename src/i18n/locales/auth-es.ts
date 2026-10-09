@@ -66,6 +66,7 @@ export default {
   firstVisit: '¿Es tu primera vez?',
   registerLink: 'Crea tu cuenta',
   forgotLink: 'Olvidé mi contraseña',
+  resendVerificationLink: '¿Aún no verificas tu correo? Reenvía el código',
   backLogin: 'Volver a iniciar sesión',
   recoverySentTitle: 'Código solicitado',
   recoverySent: 'Si {email} tiene una cuenta, recibirá un código temporal para continuar.',
@@ -80,7 +81,8 @@ export default {
   verificationPending:
     'Tu cuenta fue creada. Introduce el código que enviamos a tu correo para verificarla.',
   verificationMissingTitle: 'Registro pendiente',
-  verificationMissing: 'Vuelve al registro para solicitar tu código de verificación.',
+  verificationMissing:
+    'Escribe tu correo institucional y solicita un nuevo código de verificación.',
   errors: {
     nameRequired: 'Ingresa tu nombre.',
     emailRequired: 'Ingresa tu correo institucional.',
