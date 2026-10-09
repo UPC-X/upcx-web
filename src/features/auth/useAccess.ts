@@ -1,7 +1,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ApiError } from '@/services/apiClient';
-import { authService, recoveryChallenge } from '@/services/authService';
+import { authService, pendingVerificationEmail, recoveryChallenge } from '@/services/authService';
 import { institutionalEmailError, passwordError } from './validation';
 
 export type AccessMode = 'register' | 'login' | 'forgot' | 'reset';
@@ -141,6 +141,7 @@ export function useAccess(mode: AccessMode) {
       else if (mode === 'login' && status === 401) {
         notice.value = 'credentials';
         errors.value.password = 'auth.errors.credentials';
+        pendingVerificationEmail.value = email.value.trim().toLowerCase();
       } else if (mode === 'register' && status === 409) notice.value = 'registered';
       else if (
         mode === 'reset' &&

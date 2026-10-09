@@ -54,6 +54,12 @@ const layout = ref<InstanceType<typeof AuthLayout> | null>(null);
       :message="t('auth.notices.' + notice)"
       severity="error"
     />
+    <RouterLink
+      v-if="notice === 'credentials'"
+      class="auth-text-link"
+      :to="{ name: 'verification-pending' }"
+      >{{ t('auth.resendVerificationLink') }}</RouterLink
+    >
 
     <template v-if="state === 'sent'">
       <AuthNotice

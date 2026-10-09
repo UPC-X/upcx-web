@@ -120,6 +120,28 @@ test('W-01b/W-01c: failed login can be corrected and authenticates through the c
   );
 });
 
+test('W-01b: an unverified account resends its code from the failed login', async ({ page }) => {
+  let resent: unknown;
+  await page.route('**/api/auth/login', (route) =>
+    route.fulfill({ status: 401, json: { message: 'Credenciales inválidas' } }),
+  );
+  await page.route('**/api/auth/resend', async (route) => {
+    expect(route.request().headers()['x-upcx-client']).toBe('web');
+    resent = route.request().postDataJSON();
+    await route.fulfill({ json: { challengeId } });
+  });
+  await page.goto('/acceso/ingresar');
+  await page.getByLabel('Correo institucional', { exact: true }).fill(email);
+  await page.getByLabel('Contraseña', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  await page.getByRole('link', { name: '¿Aún no verificas tu correo? Reenvía el código' }).click();
+  await expect(page).toHaveURL(/\/acceso\/verificacion$/);
+  await expect(page.getByLabel('Correo institucional', { exact: true })).toHaveValue(email);
+  await page.getByRole('button', { name: 'Reenviar código' }).click();
+  expect(resent).toEqual({ email });
+  await expect(page.getByText(`Se envió un nuevo código a ${email}.`)).toBeVisible();
+  await expect(page.getByLabel('Código de verificación')).toBeVisible();
+});
 test('W-01d/f/g/j/i: recovery code, mismatch, rejected code and successful password update', async ({
   page,
 }) => {

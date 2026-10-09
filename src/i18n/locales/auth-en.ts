@@ -66,6 +66,7 @@ export default {
   firstVisit: 'Your first time here?',
   registerLink: 'Create your account',
   forgotLink: 'Forgot my password',
+  resendVerificationLink: 'Not verified yet? Resend the code',
   backLogin: 'Back to sign in',
   recoverySentTitle: 'Code requested',
   recoverySent: 'If {email} has an account, it will receive a temporary code to continue.',
@@ -79,7 +80,7 @@ export default {
   verificationSentTitle: 'Verification code sent',
   verificationPending: 'Your account was created. Enter the code sent to your email to verify it.',
   verificationMissingTitle: 'Registration pending',
-  verificationMissing: 'Return to registration to request your verification code.',
+  verificationMissing: 'Enter your institutional email and request a new verification code.',
   errors: {
     nameRequired: 'Enter your name.',
     emailRequired: 'Enter your institutional email.',
