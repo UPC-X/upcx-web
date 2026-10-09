@@ -1,0 +1,18 @@
+:root {
+  --upcx-background: #f6f5f3;
+  --upcx-foreground: #1c1b1a;
+  --upcx-card: #ffffff;
+  --upcx-primary: #a6192e;
+  --upcx-primary-dark: #360c16;
+  --upcx-primary-mid: #641023;
+  --upcx-secondary: #ecebe8;
+  --upcx-muted: #f0efec;
+  --upcx-muted-foreground: #68635f;
+  --upcx-accent: #0b6b5b;
+  --upcx-border: #e4e2dd;
+  --upcx-font-display: 'Plus Jakarta Sans', sans-serif;
+  --upcx-font-body: 'Inter', sans-serif;
+  --upcx-content-width: 79rem;
+  --upcx-radius-card: 1.5rem;
+  --upcx-shadow-card: 0 1.5rem 4rem rgb(54 12 22 / 10%);
+}

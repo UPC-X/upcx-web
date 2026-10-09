@@ -1,0 +1,275 @@
+import { expect, test } from '@playwright/test';
+
+async function openAccountMenu(page: import('@playwright/test').Page) {
+  const summary = page.locator('.profile-sidebar summary');
+  if (
+    (await summary.isVisible()) &&
+    (await page.locator('.profile-sidebar details').getAttribute('open')) === null
+  )
+    await summary.click();
+}
+
+const student = { id: 'owner', name: 'Camila Prueba', email: 'camila@upc.edu.pe' };
+const states = ['available', 'reserved', 'sold', 'withdrawn'];
+const listings = Array.from({ length: 21 }, (_, i) => ({
+  id: 'listing-' + i,
+  seller_id: 'owner',
+  seller_name: student.name,
+  title: 'Aviso ' + i,
+  description: 'Datos ficticios',
+  price: 20,
+  campus: 'Villa',
+  category: 'Libros',
+  condition: 'Usado',
+  image_id: 'image',
+  status: states[i % 4],
+  created_at: '2026-10-08T12:00:00Z',
+  reserved_deal_id: null,
+}));
+const reviews = Array.from({ length: 21 }, (_, i) => ({
+  id: 'review-' + i,
+  reviewer_name: 'Estudiante ' + i,
+  rating: 5,
+  comment: 'Reseña ficticia ' + i,
+  created_at: '2026-10-08T12:00:00Z',
+}));
+function pagination(url: string, rows: unknown[]) {
+  const query = new URL(url).searchParams;
+  const offset = Number(query.get('offset') ?? 0),
+    limit = Number(query.get('limit') ?? 100);
+  return rows.slice(offset, offset + limit);
+}
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: student }));
+  await page.route('**/api/students/owner?*', (route) =>
+    route.fulfill({
+      json: {
+        ...student,
+        rating: 4.75,
+        review_count: 21,
+        reviews: pagination(route.request().url(), reviews),
+      },
+    }),
+  );
+  await page.route('**/api/me/listings?*', (route) =>
+    route.fulfill({ json: pagination(route.request().url(), listings) }),
+  );
+  await page.route('**/api/me/favorites?*', (route) =>
+    route.fulfill({ json: pagination(route.request().url(), listings.slice(0, 3)) }),
+  );
+  await page.route('**/api/images/*', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#ecebe8"/></svg>',
+    }),
+  );
+  await page.route('**/api/conversations?*', (route) => route.fulfill({ json: [] }));
+});
+test('W14 identity, local language persistence and no fabricated editable account/payment fields', async ({
+  page,
+}) => {
+  const mutations: string[] = [];
+  page.on('request', (request) => {
+    if (['PUT', 'PATCH', 'POST'].includes(request.method())) mutations.push(request.url());
+  });
+  await page.goto('/perfil');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu espacio en UPC-X.');
+  await expect(page.locator('.profile-identity')).toContainText(student.name);
+  await expect(page.locator('.profile-identity')).toContainText(student.email);
+  await expect(page.locator('.profile-verified')).toHaveText('Correo UPC verificado');
+  await expect(page.getByText('Entregas completadas', { exact: true })).toHaveCount(0);
+  await openAccountMenu(page);
+  await page
+    .getByRole('navigation', { name: 'Opciones de mi cuenta' })
+    .getByRole('link', { name: 'Datos y preferencias', exact: true })
+    .click();
+  await expect(
+    page.getByText('La configuración de datos de cobro todavía no está disponible.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('input')).toHaveCount(0);
+  await page.getByLabel('Idioma en este navegador', { exact: true }).selectOption('en_US');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your space in UPC-X.');
+  await expect(
+    page.getByText(
+      'This preference is stored in this browser. It is not synced with your account.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Language in this browser', { exact: true })).toHaveValue('en_US');
+  expect(mutations).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['upcx-locale']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+test('W14 own listings reuse marketplace cards, show all four real states and paginate filtered loaded rows', async ({
+  page,
+}) => {
+  const offsets: number[] = [];
+  await page.route('**/api/me/listings?*', (route) => {
+    offsets.push(Number(new URL(route.request().url()).searchParams.get('offset')));
+    return route.fulfill({ json: pagination(route.request().url(), listings) });
+  });
+  await page.goto('/perfil?section=publicaciones');
+  await expect(page.locator('.profile-list .preview-card')).toHaveCount(20);
+  for (const label of ['Disponible', 'Reservado', 'Vendido', 'Retirado']) {
+    await page
+      .getByRole('group', { name: 'Estado de mis publicaciones' })
+      .getByRole('button', { name: label, exact: true })
+      .click();
+    await expect(page.locator('.profile-list .preview-card')).toHaveCount(5);
+    await expect(page.locator('.profile-listing-status').first()).toHaveText(label);
+  }
+  await page.getByRole('button', { name: 'Ver más', exact: true }).click();
+  expect(offsets).toEqual([0, 20]);
+  await expect(page.getByRole('button', { name: 'Ver más', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Todos', exact: true }).click();
+  await expect(page.locator('.profile-list .preview-card')).toHaveCount(21);
+  await expect(page.getByRole('link', { name: 'Aviso 20', exact: true })).toHaveAttribute(
+    'href',
+    '/mis-avisos/listing-20',
+  );
+  await expect(
+    page.getByRole('link', { name: 'Abrir mis publicaciones', exact: true }),
+  ).toHaveAttribute('href', '/mis-avisos');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+test('W14 next-page failure preserves rows and retries the failed offset', async ({ page }) => {
+  let attempts = 0;
+  await page.route('**/api/me/listings?*', (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset'));
+    if (offset === 20 && ++attempts === 1)
+      return route.fulfill({ status: 503, json: { message: 'Offline' } });
+    return route.fulfill({ json: pagination(route.request().url(), listings) });
+  });
+  await page.goto('/perfil?section=publicaciones');
+  await page.getByRole('button', { name: 'Ver más', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('No se pudieron cargar');
+  await expect(page.locator('.profile-list .preview-card')).toHaveCount(20);
+  await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+  await expect(page.locator('.profile-list .preview-card')).toHaveCount(21);
+});
+test('W14 favorites load from own endpoint and link to existing saved detail', async ({ page }) => {
+  await page.goto('/perfil?section=guardados');
+  await expect(page.locator('.profile-list .preview-card')).toHaveCount(3);
+  await expect(page.getByRole('link', { name: 'Aviso 0', exact: true })).toHaveAttribute(
+    'href',
+    '/avisos/listing-0',
+  );
+  await expect(page.getByRole('link', { name: 'Abrir Guardados', exact: true })).toHaveAttribute(
+    'href',
+    '/guardados',
+  );
+});
+test('W14 conversations paginate without inventing completed transaction states or totals', async ({
+  page,
+}) => {
+  const rows = Array.from({ length: 21 }, (_, i) => ({
+    id: 'chat-' + i,
+    listing_id: 'listing-' + i,
+    buyer_id: i % 2 ? 'buyer' : 'owner',
+    buyer_name: i % 2 ? 'Bruno' : student.name,
+    seller_name: i % 2 ? student.name : 'Ana',
+    title: 'Conversación ' + i,
+    created_at: '2026-10-08T12:00:00Z',
+    last_activity_at: '2026-10-08T12:00:00Z',
+  }));
+  await page.route('**/api/conversations?*', (route) =>
+    route.fulfill({ json: pagination(route.request().url(), rows) }),
+  );
+  await page.goto('/perfil?section=conversaciones');
+  await expect(page.locator('.profile-conversations li')).toHaveCount(20);
+  await expect(page.locator('.profile-conversations li').first()).toContainText('Ana');
+  await expect(page.locator('.profile-conversations li').nth(1)).toContainText('Bruno');
+  await expect(page.getByText(/No es un historial completo/)).toBeVisible();
+  await page.getByRole('button', { name: 'Ver más', exact: true }).click();
+  await expect(page.locator('.profile-conversations li')).toHaveCount(21);
+  await expect(page.locator('.profile-conversations li').last().getByRole('link')).toHaveAttribute(
+    'href',
+    '/conversaciones/chat-20',
+  );
+});
+test('W14 reputation reuses global rating and count with paginated reviews', async ({ page }) => {
+  await page.goto('/perfil?section=reputacion');
+  await expect(page.locator('.closeout-rating-summary')).toHaveText('4.75 de 5 · 21 reseñas');
+  await expect(page.locator('.closeout-review')).toHaveCount(20);
+  await page.getByRole('button', { name: 'Ver más reseñas', exact: true }).click();
+  await expect(page.locator('.closeout-review')).toHaveCount(21);
+  await expect(page.locator('.closeout-rating-summary')).toHaveText('4.75 de 5 · 21 reseñas');
+});
+for (const [section, pattern, empty] of [
+  ['publicaciones', '**/api/me/listings?*', 'Todavía no tienes publicaciones.'],
+  ['guardados', '**/api/me/favorites?*', 'Todavía no tienes avisos guardados.'],
+  ['conversaciones', '**/api/conversations?*', 'Todavía no tienes conversaciones.'],
+])
+  test('W14 empty ' + section, async ({ page }) => {
+    await page.route(pattern!, (route) => route.fulfill({ json: [] }));
+    await page.goto('/perfil?section=' + section);
+    await expect(page.getByText(empty!, { exact: true })).toBeVisible();
+  });
+test('W14 no ratings uses the shared empty reputation state', async ({ page }) => {
+  await page.route('**/api/students/owner?*', (route) =>
+    route.fulfill({ json: { ...student, rating: 0, review_count: 0, reviews: [] } }),
+  );
+  await page.goto('/perfil?section=reputacion');
+  await expect(page.getByText('Todavía no ha recibido reseñas.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ver más reseñas', exact: true })).toHaveCount(0);
+});
+for (const status of [401, 403])
+  test('W14 private collection error ' + status, async ({ page }) => {
+    await page.route('**/api/me/listings?*', (route) =>
+      route.fulfill({ status, json: { message: 'Rejected' } }),
+    );
+    await page.goto('/perfil?section=publicaciones');
+    if (status === 401) await expect(page).toHaveURL(/acceso\/iniciar-sesion/);
+    else await expect(page.getByRole('alert')).toContainText('No tienes permiso');
+    await expect(page.locator('.profile-list .preview-card')).toHaveCount(0);
+  });
+test('W14 logout cancel, server failure, duplicate guard, success and protected back navigation', async ({
+  page,
+}) => {
+  let loggedIn = true,
+    posts = 0;
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill(loggedIn ? { json: student } : { status: 401, json: { message: 'Expired' } }),
+  );
+  await page.route('**/api/auth/logout', async (route) => {
+    posts++;
+    expect(route.request().headers()['x-upcx-client']).toBe('web');
+    if (posts === 1) return route.fulfill({ status: 503, json: { message: 'Offline' } });
+    await new Promise((done) => setTimeout(done, 300));
+    loggedIn = false;
+    await route.fulfill({ json: { message: 'Signed out' } });
+  });
+  await page.goto('/perfil');
+  const nav = page.getByRole('navigation', { name: 'Opciones de mi cuenta' });
+  await openAccountMenu(page);
+  await nav.getByRole('link', { name: 'Datos y preferencias', exact: true }).click();
+  await openAccountMenu(page);
+  await nav.getByRole('link', { name: 'Mi perfil', exact: true }).click();
+  await openAccountMenu(page);
+  await nav.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Volver', exact: true }).click();
+  expect(posts).toBe(0);
+  await expect(page.locator('.profile-identity')).toContainText(student.email);
+  await nav.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Sí, cerrar sesión', exact: true })
+    .click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('No se pudo cerrar');
+  await expect(page.locator('.profile-identity')).toContainText(student.email);
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Sí, cerrar sesión', exact: true })
+    .click();
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: 'Sí, cerrar sesión', exact: true }),
+  ).toBeDisabled();
+  await expect(page).toHaveURL(/acceso\/iniciar-sesion/);
+  expect(posts).toBe(2);
+  await expect(page.getByText(student.email, { exact: true })).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/acceso\/iniciar-sesion/);
+});

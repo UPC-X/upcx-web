@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chatService } from './chatService';
+import { ApiError, onUnauthorized, resetRuntimeConfigForTests } from './apiClient';
+import { participantName } from '@/types/chat';
+const fetcher = vi.fn();
+const summary = {
+  id: 'chat',
+  listing_id: 'listing',
+  buyer_id: 'buyer',
+  title: 'Libro',
+  seller_name: 'Ana',
+  buyer_name: 'Bruno',
+  created_at: '2026-10-08T10:00:00Z',
+  last_activity_at: '2026-10-08T11:00:00Z',
+};
+const detail = {
+  ...summary,
+  seller_id: 'seller',
+  campus: 'Villa',
+  price: 12,
+  listing_status: 'available',
+  messages: [
+    {
+      id: 'message',
+      conversation_id: 'chat',
+      sender_id: 'buyer',
+      content: 'Hola',
+      created_at: summary.last_activity_at,
+    },
+  ],
+  deal: null,
+  reviews: [],
+};
+const ok = (data: unknown) => ({ ok: true, json: async () => data });
+beforeEach(() => {
+  resetRuntimeConfigForTests();
+  fetcher.mockReset().mockResolvedValueOnce(ok({ apiBase: 'http://localhost:8080' }));
+  vi.stubGlobal('fetch', fetcher);
+});
+afterEach(() => {
+  onUnauthorized(() => {});
+  resetRuntimeConfigForTests();
+  vi.unstubAllGlobals();
+});
+describe('real chat API contract', () => {
+  it('maps only available summary data and resolves the other participant for buyer and seller', async () => {
+    fetcher.mockResolvedValueOnce(ok([summary]));
+    const rows = await chatService.conversations(30, 60);
+    expect(fetcher.mock.calls[1]![0]).toBe(
+      'http://localhost:8080/api/conversations?limit=30&offset=60',
+    );
+    expect(rows[0]).toMatchObject({
+      listingId: 'listing',
+      lastActivityAt: summary.last_activity_at,
+    });
+    expect(participantName(rows[0]!, 'buyer')).toBe('Ana');
+    expect(participantName(rows[0]!, 'seller')).toBe('Bruno');
+    expect(rows[0]).not.toHaveProperty('unread');
+  });
+  it('maps full detail and message response, includes cookies and mutation header, and forwards cancellation', async () => {
+    fetcher.mockResolvedValue(ok(detail));
+    const controller = new AbortController();
+    const row = await chatService.conversation('chat/id', controller.signal);
+    expect(row.messages[0]).toEqual({
+      id: 'message',
+      conversationId: 'chat',
+      senderId: 'buyer',
+      content: 'Hola',
+      createdAt: summary.last_activity_at,
+    });
+    expect(fetcher.mock.calls[1]![0]).toBe('http://localhost:8080/api/conversations/chat%2Fid');
+    const sent = await chatService.send('chat/id', 'Hola', controller.signal);
+    expect(sent.sellerId).toBe('seller');
+    const [url, init] = fetcher.mock.calls[2]!;
+    expect(url).toBe('http://localhost:8080/api/conversations/chat%2Fid/messages');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ content: 'Hola' });
+    expect(init.credentials).toBe('include');
+    expect(init.signal).toBe(controller.signal);
+    expect(new Headers(init.headers).get('X-UPCX-Client')).toBe('web');
+  });
+  it.each([401, 403, 404])(
+    'preserves status %s and expires the session only for 401',
+    async (status) => {
+      const unauthorized = vi.fn();
+      onUnauthorized(unauthorized);
+      fetcher.mockResolvedValueOnce({
+        ok: false,
+        status,
+        json: async () => ({ message: 'Rejected' }),
+      });
+      await expect(chatService.conversation('chat')).rejects.toEqual(
+        new ApiError('Rejected', status),
+      );
+      expect(unauthorized).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
+    },
+  );
+});

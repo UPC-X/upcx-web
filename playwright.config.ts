@@ -1,13 +1,26 @@
 import { defineConfig } from '@playwright/test';
+
 export default defineConfig({
   testDir: './e2e',
-  timeout: 120000,
-  workers: 1,
+  timeout: 30_000,
+  workers: process.env.CI ? 1 : undefined,
   use: {
-    baseURL: process.env['WEB_URL'] || 'http://127.0.0.1:4200',
+    baseURL: 'http://127.0.0.1:4200',
     headless: true,
-    launchOptions: { executablePath: process.env['CHROME_PATH'] || undefined },
+    channel: process.env.E2E_BROWSER_CHANNEL || undefined,
     screenshot: 'only-on-failure',
   },
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://127.0.0.1:4200',
+    reuseExistingServer: !process.env.CI,
+  },
   reporter: 'list',
+  projects: [
+    { name: 'desktop', use: { viewport: { width: 1440, height: 1000 } } },
+    {
+      name: 'mobile',
+      use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    },
+  ],
 });

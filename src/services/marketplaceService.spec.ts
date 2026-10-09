@@ -1,0 +1,141 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { marketplaceService, pendingConversation } from './marketplaceService';
+import { onUnauthorized, resetRuntimeConfigForTests, apiRequest } from './apiClient';
+const fetcher = vi.fn();
+const row = {
+  id: 'listing',
+  seller_id: 'seller',
+  seller_name: 'Seller',
+  title: 'Libro',
+  description: 'Descripción',
+  price: 12.5,
+  campus: 'Villa',
+  category: 'Libros',
+  condition: 'Usado',
+  image_id: 'image',
+  status: 'sold',
+  created_at: '2026-10-07T12:00:00Z',
+  reserved_deal_id: null,
+};
+const ok = (data: unknown) => ({ ok: true, json: async () => data });
+beforeEach(() => {
+  resetRuntimeConfigForTests();
+  fetcher.mockReset().mockResolvedValueOnce(ok({ apiBase: 'https://api.example.test/' }));
+  vi.stubGlobal('fetch', fetcher);
+  pendingConversation.value = null;
+});
+afterEach(() => {
+  onUnauthorized(() => {});
+  resetRuntimeConfigForTests();
+  vi.unstubAllGlobals();
+});
+describe('real marketplace contract', () => {
+  it('maps snake_case and only sends supported filters and pagination', async () => {
+    fetcher.mockResolvedValueOnce(ok([row]));
+    const items = await marketplaceService.listings({
+      q: 'libro',
+      campus: 'Villa',
+      category: 'Libros',
+      limit: 24,
+      offset: 48,
+    });
+    const url = new URL(fetcher.mock.calls[1]![0]);
+    expect([...url.searchParams.keys()]).toEqual(['q', 'campus', 'category', 'limit', 'offset']);
+    expect(items[0]).toMatchObject({
+      sellerId: 'seller',
+      imageId: 'image',
+      category: 'books',
+      condition: 'used',
+      price: 12.5,
+      status: 'sold',
+      image: { src: 'https://api.example.test/api/images/image' },
+    });
+  });
+  it('loads saved listings from API and uses PUT/DELETE for favorites', async () => {
+    fetcher.mockResolvedValue(ok([row]));
+    expect((await marketplaceService.favorites({ limit: 24, offset: 0 }))[0]?.saved).toBe(true);
+    await marketplaceService.setFavorite('listing', false);
+    await marketplaceService.setFavorite('listing', true);
+    expect(fetcher.mock.calls.slice(2).map((call) => call[1].method)).toEqual(['DELETE', 'PUT']);
+  });
+  it('uploads one file without JSON Content-Type and publishes camelCase JSON', async () => {
+    fetcher
+      .mockResolvedValueOnce(ok({ id: 'uploaded', url: '/api/images/uploaded' }))
+      .mockResolvedValueOnce(ok(row));
+    const file = new File(['image'], 'image.png', { type: 'image/png' });
+    const imageId = await marketplaceService.uploadImage(file);
+    const upload = fetcher.mock.calls[1]![1] as RequestInit;
+    expect((upload.body as FormData).get('file')).toEqual(file);
+    expect(new Headers(upload.headers).has('Content-Type')).toBe(false);
+    const input = {
+      title: 'Libro',
+      description: 'Descripción',
+      price: 12.5,
+      campus: 'Villa' as const,
+      category: 'Libros' as const,
+      condition: 'Usado' as const,
+      imageId,
+    };
+    await marketplaceService.publish(input);
+    expect(JSON.parse(fetcher.mock.calls[2]![1].body)).toEqual(input);
+    for (const call of fetcher.mock.calls.slice(1)) {
+      expect(call[1].credentials).toBe('include');
+      expect(new Headers(call[1].headers).get('X-UPCX-Client')).toBe('web');
+    }
+  });
+  it('uses full PUT payload to edit and DELETE to withdraw', async () => {
+    fetcher.mockResolvedValue(ok(row));
+    const input = {
+      title: 'Libro',
+      description: 'Edited',
+      price: 12,
+      campus: 'Villa' as const,
+      category: 'Libros' as const,
+      condition: 'Usado' as const,
+      imageId: 'image',
+    };
+    await marketplaceService.update('listing', input);
+    await marketplaceService.withdraw('listing');
+    expect(fetcher.mock.calls[1]![1].method).toBe('PUT');
+    expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual(input);
+    expect(fetcher.mock.calls[2]![1].method).toBe('DELETE');
+  });
+  it('maps real reviews without inventing delivery counts', async () => {
+    fetcher.mockResolvedValueOnce(
+      ok({
+        id: 'seller',
+        name: 'Seller',
+        rating: 4.5,
+        review_count: 1,
+        reviews: [
+          { id: 'review', reviewer_name: 'Buyer', rating: 5, comment: 'Great', created_at: 'date' },
+        ],
+      }),
+    );
+    expect(await marketplaceService.student('seller')).toMatchObject({
+      reviewCount: 1,
+      rating: 4.5,
+      reviews: [{ reviewerName: 'Buyer', createdAt: 'date' }],
+    });
+  });
+  it('keeps the actual contact conversation target in memory', async () => {
+    fetcher.mockResolvedValueOnce(ok({ id: 'conversation', listing_id: 'listing' }));
+    expect(await marketplaceService.contact('listing')).toEqual({
+      id: 'conversation',
+      listingId: 'listing',
+      path: '/conversaciones/conversation',
+    });
+    expect(fetcher.mock.calls[1]![0]).toContain('/listings/listing/contact');
+  });
+  it('notifies session expiry on a protected API 401', async () => {
+    const expired = vi.fn();
+    onUnauthorized(expired);
+    fetcher.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({ message: 'Expired' }),
+    });
+    await expect(apiRequest('/listings')).rejects.toThrow('Expired');
+    expect(expired).toHaveBeenCalledTimes(1);
+  });
+});
