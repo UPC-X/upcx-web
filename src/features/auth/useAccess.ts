@@ -142,8 +142,10 @@ export function useAccess(mode: AccessMode) {
         notice.value = 'credentials';
         errors.value.password = 'auth.errors.credentials';
         pendingVerificationEmail.value = email.value.trim().toLowerCase();
-      } else if (mode === 'register' && status === 409) notice.value = 'registered';
-      else if (
+      } else if (mode === 'register' && status === 409) {
+        notice.value = 'registered';
+        pendingVerificationEmail.value = email.value.trim().toLowerCase();
+      } else if (
         mode === 'reset' &&
         (status === 410 ||
           (error instanceof ApiError && error.message.includes('Solicita uno nuevo')))

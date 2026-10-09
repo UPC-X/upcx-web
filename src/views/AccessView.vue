@@ -55,7 +55,7 @@ const layout = ref<InstanceType<typeof AuthLayout> | null>(null);
       severity="error"
     />
     <RouterLink
-      v-if="notice === 'credentials'"
+      v-if="notice === 'credentials' || notice === 'registered'"
       class="auth-text-link"
       :to="{ name: 'verification-pending' }"
       >{{ t('auth.resendVerificationLink') }}</RouterLink

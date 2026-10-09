@@ -120,16 +120,35 @@ test('W-01b/W-01c: failed login can be corrected and authenticates through the c
   );
 });
 
-test('W-01b: an unverified account resends its code from the failed login', async ({ page }) => {
+test('W-01b: an unverified account resends its code, verifies it and signs in', async ({
+  page,
+}) => {
+  let verified = false;
   let resent: unknown;
+  let submittedCode: unknown;
   await page.route('**/api/auth/login', (route) =>
-    route.fulfill({ status: 401, json: { message: 'Credenciales inválidas' } }),
+    route.fulfill(
+      verified
+        ? { json: { message: 'Sesión iniciada' } }
+        : { status: 401, json: { message: 'Credenciales inválidas' } },
+    ),
   );
   await page.route('**/api/auth/resend', async (route) => {
     expect(route.request().headers()['x-upcx-client']).toBe('web');
     resent = route.request().postDataJSON();
     await route.fulfill({ json: { challengeId } });
   });
+  await page.route('**/api/auth/verify', async (route) => {
+    submittedCode = route.request().postDataJSON();
+    verified = true;
+    await route.fulfill({ json: { message: 'Correo verificado. Ya puedes ingresar.' } });
+  });
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: { id: 'student-id', name: 'Student', email } }),
+  );
+  await page.route('**/api/listings?*', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/me/favorites?*', (route) => route.fulfill({ json: [] }));
+
   await page.goto('/acceso/ingresar');
   await page.getByLabel('Correo institucional', { exact: true }).fill(email);
   await page.getByLabel('Contraseña', { exact: true }).fill(password);
@@ -140,7 +159,33 @@ test('W-01b: an unverified account resends its code from the failed login', asyn
   await page.getByRole('button', { name: 'Reenviar código' }).click();
   expect(resent).toEqual({ email });
   await expect(page.getByText(`Se envió un nuevo código a ${email}.`)).toBeVisible();
-  await expect(page.getByLabel('Código de verificación')).toBeVisible();
+
+  await page.getByLabel('Código de verificación').fill('482913');
+  await page.getByRole('button', { name: 'Verificar correo', exact: true }).click();
+  await expect(page).toHaveURL(/\/acceso\/(ingresar|iniciar-sesion)$/);
+  expect(submittedCode).toEqual({ challengeId, code: '482913' });
+
+  await page.getByLabel('Correo institucional', { exact: true }).fill(email);
+  await page.getByLabel('Contraseña', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  await expect(page).toHaveURL(/\/inicio$/);
+});
+test('W-01: a registration that already exists offers to verify the pending account', async ({
+  page,
+}) => {
+  await page.route('**/api/auth/register', (route) =>
+    route.fulfill({
+      status: 409,
+      json: { message: 'Cuenta registrada. Inicia sesión o solicita recuperar el acceso.' },
+    }),
+  );
+  await page.goto('/acceso/registro');
+  await registration(page);
+  await page.getByRole('button', { name: 'Crear cuenta y enviar código' }).click();
+  await expect(page.getByRole('alert')).toContainText('Esta cuenta ya está registrada');
+  await page.getByRole('link', { name: '¿Aún no verificas tu correo? Reenvía el código' }).click();
+  await expect(page).toHaveURL(/\/acceso\/verificacion$/);
+  await expect(page.getByLabel('Correo institucional', { exact: true })).toHaveValue(email);
 });
 test('W-01d/f/g/j/i: recovery code, mismatch, rejected code and successful password update', async ({
   page,

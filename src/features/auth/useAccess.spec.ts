@@ -128,6 +128,7 @@ describe('W-01 access state machine', () => {
     await access.submit();
     expect(access.notice.value).toBe('registered');
     expect(mocks.push).not.toHaveBeenCalled();
+    expect(pendingVerificationEmail.value).toBe('student@upc.edu.pe');
   });
   it('shows sent without claiming the account exists', async () => {
     const access = mount('forgot');
