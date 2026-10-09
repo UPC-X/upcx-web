@@ -28,13 +28,10 @@ yarn-error.log
 .history/*
 
 # Miscellaneous
-.sass-cache/
-/connect.lock
 /coverage
-/libpeerconnection.log
-testem.log
-/typings
 __screenshots__/
+hs_err_pid*.log
+replay_pid*.log
 
 # System files
 .DS_Store
