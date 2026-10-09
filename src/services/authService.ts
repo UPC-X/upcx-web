@@ -17,6 +17,8 @@ export interface AuthChallenge {
 export const currentStudent = shallowRef<Student | null>(null);
 export const verificationChallenge = shallowRef<AuthChallenge | null>(null);
 export const recoveryChallenge = shallowRef<AuthChallenge | null>(null);
+// Email of a failed sign-in, offered again if the account still needs verification.
+export const pendingVerificationEmail = ref('');
 
 function post<T>(path: string, payload: object): Promise<T> {
   return apiRequest<T>(path, { method: 'POST', body: JSON.stringify(payload) });
@@ -41,6 +43,7 @@ export function onSessionCleared(handler: () => void) {
 export function clearSession() {
   currentStudent.value = null;
   verificationChallenge.value = null;
+  pendingVerificationEmail.value = '';
   recoveryChallenge.value = null;
   sessionClearHandlers.forEach((handler) => handler());
 }

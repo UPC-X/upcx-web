@@ -1,7 +1,7 @@
 import { createApp, h, type App } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/services/apiClient';
-import { recoveryChallenge } from '@/services/authService';
+import { pendingVerificationEmail, recoveryChallenge } from '@/services/authService';
 import { useAccess, type AccessMode } from './useAccess';
 
 const mocks = vi.hoisted(() => ({
@@ -107,6 +107,17 @@ describe('W-01 access state machine', () => {
     access.clearError('password');
     expect(access.notice.value).toBe('');
   });
+  it('keeps the email of a failed sign-in to resend the verification code', async () => {
+    pendingVerificationEmail.value = '';
+    mocks.login.mockRejectedValue(new ApiError('Credenciales', 401));
+    const access = mount('login');
+    access.email.value = ' Student@UPC.edu.pe ';
+    access.password.value = 'password';
+    await access.submit();
+    expect(access.notice.value).toBe('credentials');
+    expect(pendingVerificationEmail.value).toBe('student@upc.edu.pe');
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
   it('does not turn a failed registration into success', async () => {
     mocks.register.mockRejectedValue(new ApiError('Existing', 409));
     const access = mount('register');
@@ -117,6 +128,7 @@ describe('W-01 access state machine', () => {
     await access.submit();
     expect(access.notice.value).toBe('registered');
     expect(mocks.push).not.toHaveBeenCalled();
+    expect(pendingVerificationEmail.value).toBe('student@upc.edu.pe');
   });
   it('shows sent without claiming the account exists', async () => {
     const access = mount('forgot');

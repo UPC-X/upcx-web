@@ -6,7 +6,11 @@ import Button from 'primevue/button';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AuthNotice from '@/components/auth/AuthNotice.vue';
 import AuthField from '@/components/auth/AuthField.vue';
-import { authService, verificationChallenge } from '@/services/authService';
+import {
+  authService,
+  pendingVerificationEmail,
+  verificationChallenge,
+} from '@/services/authService';
 import { ApiError } from '@/services/apiClient';
 const { t } = useI18n(),
   router = useRouter();
@@ -22,7 +26,7 @@ const remaining = computed(() =>
   ),
 );
 const code = ref(''),
-  email = ref(verificationChallenge.value?.email ?? ''),
+  email = ref(verificationChallenge.value?.email ?? pendingVerificationEmail.value),
   busy = ref(false),
   error = ref(''),
   sent = ref(false);
