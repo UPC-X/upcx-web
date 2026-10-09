@@ -89,6 +89,9 @@ export const router = createRouter({
       meta: { requiresSession: true },
     },
     { path: '/perfil', name: 'profile', component: ProfileView, meta: { requiresSession: true } },
+    { path: '/ayuda', name: 'help', component: () => import('@/views/HelpView.vue') },
+    { path: '/terminos', name: 'terms', component: () => import('@/views/TermsView.vue') },
+    { path: '/soporte', name: 'support', component: () => import('@/views/SupportView.vue') },
     { path: '/sesion/reintentar', name: 'session-error', component: SessionErrorView },
     {
       path: '/',
@@ -116,7 +119,7 @@ export const router = createRouter({
     },
     { path: '/:pathMatch(.*)*', redirect: { name: 'register' } },
   ],
-  scrollBehavior: () => ({ top: 0 }),
+  scrollBehavior: (to) => (to.hash ? { el: to.hash, top: 24 } : { top: 0 }),
 });
 
 onUnauthorized(() => {
@@ -137,7 +140,11 @@ router.beforeEach(async (to) => {
 router.afterEach((to) => {
   document.title = typeof to.meta.title === 'string' ? to.meta.title : 'UPC-X';
   void nextTick(() =>
-    (document.getElementById('page-title') ?? document.getElementById('auth-title'))?.focus({
+    (
+      document.getElementById(to.hash.slice(1)) ??
+      document.getElementById('page-title') ??
+      document.getElementById('auth-title')
+    )?.focus({
       preventScroll: true,
     }),
   );

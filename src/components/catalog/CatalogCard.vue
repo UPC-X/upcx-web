@@ -9,7 +9,7 @@ const props = defineProps<{
   hideSave?: boolean;
   production?: boolean;
   to?: RouteLocationRaw;
-  variant?: 'catalog' | 'saved';
+  variant?: 'catalog' | 'saved' | 'profile';
 }>();
 defineEmits<{ save: [] }>();
 const { t, locale } = useI18n();
@@ -33,6 +33,7 @@ const price = computed(() =>
       </RouterLink>
       <img v-else :src="listing.image.src" :alt="listing.image.alt" />
       <span
+        v-if="variant !== 'profile'"
         class="preview-available"
         :class="{ 'preview-available--reserved': listing.status === 'reserved' }"
         ><i
@@ -74,6 +75,9 @@ const price = computed(() =>
           />
         </button>
       </div>
+      <span v-if="variant === 'profile'" class="profile-listing-status">{{
+        t('market.states.' + listing.status)
+      }}</span>
       <div class="preview-card__seller">
         <span>{{ listing.seller.name }}</span
         ><span v-if="listing.seller.verified"

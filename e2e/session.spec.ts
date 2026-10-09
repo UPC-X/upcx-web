@@ -45,7 +45,10 @@ test('network failure while restoring session is retryable and does not pretend 
   await expect(page).toHaveURL(/\/sesion\/reintentar/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('No se pudo comprobar');
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: student }));
+  await page.route('**/api/students/student?*', (route) =>
+    route.fulfill({ json: { ...student, rating: 0, review_count: 0, reviews: [] } }),
+  );
   await page.getByRole('button', { name: 'Volver a intentar', exact: true }).click();
   await expect(page).toHaveURL(/\/perfil$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mi perfil');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu espacio en UPC-X.');
 });

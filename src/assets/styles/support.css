@@ -1,0 +1,71 @@
+@layer app {
+  .support-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .support-form h2 {
+    margin-bottom: 12px;
+  }
+  .support-form .auth-notice {
+    margin-top: 0;
+  }
+  .support-form > a,
+  .support-layout .information-email {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    color: var(--upcx-primary);
+  }
+  .support-form .p-textarea,
+  .support-prepared .p-textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--upcx-border);
+    font-size: 14px;
+    line-height: 1.6;
+    resize: vertical;
+  }
+  .support-form .p-textarea.p-invalid {
+    border-color: var(--upcx-primary);
+    background: #fffafa;
+  }
+  .support-form .support-actions {
+    border-top: 1px solid var(--upcx-border);
+    padding-top: 24px;
+    justify-content: end;
+  }
+  .support-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .support-actions .preview-link-button {
+    width: auto;
+  }
+  .support-actions .p-button {
+    min-height: 48px;
+  }
+  .support-prepared {
+    max-width: 920px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .support-prepared .support-primary {
+    color: white;
+    background: var(--upcx-primary);
+    border-color: var(--upcx-primary);
+  }
+  .support-prepared label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  @media (max-width: 700px) {
+    .support-actions > * {
+      flex: 1 1 140px;
+      justify-content: center;
+    }
+  }
+}

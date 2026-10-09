@@ -23,16 +23,18 @@ function queryString(query: ListingQuery) {
     if (value !== undefined && value !== '') params.set(key, String(value));
   return params.size ? '?' + params.toString() : '';
 }
-async function list(path: string, query: ListingQuery = {}, saved = false) {
-  const rows = await apiRequest<ApiListing[]>(path + queryString(query));
+async function list(path: string, query: ListingQuery = {}, saved = false, signal?: AbortSignal) {
+  const rows = await apiRequest<ApiListing[]>(path + queryString(query), { signal });
   const base = await getApiBase();
   return rows.map((row) => mapListing(row, base, saved));
 }
 const idPath = (id: string) => '/listings/' + encodeURIComponent(id);
 export const marketplaceService = {
   listings: (query: ListingQuery) => list('/listings', query),
-  favorites: (query: ListingQuery = {}) => list('/me/favorites', query, true),
-  ownListings: (query: ListingQuery = {}) => list('/me/listings', query),
+  favorites: (query: ListingQuery = {}, signal?: AbortSignal) =>
+    list('/me/favorites', query, true, signal),
+  ownListings: (query: ListingQuery = {}, signal?: AbortSignal) =>
+    list('/me/listings', query, false, signal),
   async listing(id: string, signal?: AbortSignal) {
     return mapListing(await apiRequest<ApiListing>(idPath(id), { signal }), await getApiBase());
   },

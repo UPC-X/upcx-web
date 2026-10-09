@@ -71,3 +71,9 @@ W-11 Acuerdo se abre desde una conversación en `/conversaciones/:id/acuerdo`. P
 W-12 Evidencia de pago se abre en `/conversaciones/:id/evidencias` desde el chat o el acuerdo. Permite compartir imágenes privadas y consultar su historial, sin verificar pagos. [Contrato, privacidad, archivos, pruebas y diferencias con el diseño](docs/payment-evidences-integration.md).
 
 W-13 Cierre y reseñas se abre en `/conversaciones/:id/cierre` desde el chat, acuerdo o evidencias. La entrega requiere confirmación bilateral del backend; las reseñas se habilitan después y alimentan la reputación real. [Diseño, endpoints, archivos, validación y diferencias con el backend](docs/closeout-integration.md).
+
+W-14 Perfil organiza identidad institucional, publicaciones, guardados, conversaciones, reputación y preferencias locales en `/perfil`. El cierre de sesión requiere confirmación y usa el API existente. [Endpoints, archivos, pruebas y diferencias con los diseños](docs/profile-integration.md).
+
+W-15 Ayuda y W-17 Términos y privacidad están disponibles sin sesión en `/ayuda` y `/terminos`. Incluyen preguntas frecuentes, consulta accesible de un borrador informativo y acceso al contacto externo documentado del proyecto. No registran aceptación legal ni solicitudes en el servidor. [Diseños, contenido pendiente de aprobación, archivos y validación](docs/help-terms-integration.md).
+
+W-16 Soporte está disponible sin sesión en `/soporte`, desde Ayuda y el footer compartido. Valida una consulta, prepara un correo externo para revisión y ofrece copia automática o selección manual del mensaje. No envía correos desde UPC-X ni registra tickets o recepción. [Archivos, pruebas, diferencias con W-16/W-16b y capacidades pendientes](docs/support-integration.md).
