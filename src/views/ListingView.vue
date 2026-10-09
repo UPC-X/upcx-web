@@ -1,0 +1,213 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import Button from 'primevue/button';
+import Dialog from 'primevue/dialog';
+import AppShell from '@/layouts/AppShell.vue';
+import ListingDetailContent from '@/components/catalog/ListingDetailContent.vue';
+import ListingConfirmation from '@/components/listings/ListingConfirmation.vue';
+import { marketplaceService } from '@/services/marketplaceService';
+import { currentStudent } from '@/services/authService';
+import { listingDetails } from '@/mappers/marketplace';
+import { beginEdit } from '@/features/listings/publicationState';
+import { ApiError } from '@/services/apiClient';
+import type { Listing, StudentProfile } from '@/types/marketplace';
+const props = defineProps<{ own?: boolean }>();
+const route = useRoute(),
+  router = useRouter();
+const { t, locale } = useI18n();
+const listing = ref<Listing | null>(null),
+  student = ref<StudentProfile | null>(null);
+const loading = ref(true),
+  error = ref(''),
+  actionError = ref(''),
+  sellerError = ref(false),
+  busy = ref(false),
+  withdrawing = ref(false),
+  showProfile = ref(false);
+const isOwn = computed(() => listing.value?.sellerId === currentStudent.value?.id);
+const details = computed(() =>
+  listing.value ? listingDetails(listing.value, student.value) : null,
+);
+const price = computed(() =>
+  new Intl.NumberFormat(locale.value === 'en_US' ? 'en-US' : 'es-PE', {
+    style: 'currency',
+    currency: 'PEN',
+  }).format(listing.value?.price ?? 0),
+);
+async function loadSeller() {
+  sellerError.value = false;
+  try {
+    student.value = await marketplaceService.student(listing.value!.sellerId);
+    if (listing.value) listing.value.seller.verified = true;
+  } catch {
+    sellerError.value = true;
+  }
+}
+async function load() {
+  loading.value = true;
+  error.value = '';
+  try {
+    listing.value = await marketplaceService.listing(String(route.params.id));
+    if (props.own && !isOwn.value) {
+      await router.replace({ name: 'listing', params: { id: listing.value.id } });
+      return;
+    }
+    if (!props.own && isOwn.value) {
+      await router.replace({ name: 'own-listing', params: { id: listing.value.id } });
+      return;
+    }
+    await Promise.all([
+      loadSeller(),
+      (async () => {
+        for (let offset = 0; ; offset += 100) {
+          const page = await marketplaceService.favorites({ limit: 100, offset });
+          if (page.some((item) => item.id === listing.value!.id)) {
+            listing.value!.saved = true;
+            return;
+          }
+          if (page.length < 100) return;
+        }
+      })(),
+    ]);
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : t('market.loadError');
+  } finally {
+    loading.value = false;
+  }
+}
+async function action(kind: 'save' | 'contact' | 'withdraw') {
+  if (!listing.value || busy.value) return;
+  busy.value = true;
+  actionError.value = '';
+  try {
+    if (kind === 'save') {
+      await marketplaceService.setFavorite(listing.value.id, !listing.value.saved);
+      listing.value.saved = !listing.value.saved;
+    } else if (kind === 'contact') {
+      const target = await marketplaceService.contact(listing.value.id);
+      await router.push({ name: 'conversation', params: { id: target.id } });
+    } else {
+      listing.value = await marketplaceService.withdraw(listing.value.id);
+      withdrawing.value = false;
+    }
+  } catch (e) {
+    actionError.value = e instanceof ApiError ? e.message : t('market.error');
+  } finally {
+    busy.value = false;
+  }
+}
+async function edit() {
+  if (!listing.value) return;
+  beginEdit(listing.value);
+  await router.push({ name: 'publication' });
+}
+onMounted(() => void load());
+</script>
+<template>
+  <AppShell>
+    <p class="preview-breadcrumb">
+      <RouterLink :to="{ name: 'catalog' }">{{ t('preview.marketplace') }}</RouterLink> /
+      {{ own ? t('seller.ownTitle') : t('preview.detail.breadcrumb') }}
+    </p>
+    <section class="preview-heading">
+      <h1 id="page-title" tabindex="-1">
+        {{ own ? t('seller.ownTitle') : t('preview.detail.title') }}
+      </h1>
+    </section>
+    <p v-if="loading" role="status">{{ t('market.loading') }}</p>
+    <div v-else-if="error" class="preview-empty" role="alert">
+      <p>{{ error }}</p>
+      <Button :label="t('market.retry')" @click="load" />
+    </div>
+    <template v-else-if="listing && details">
+      <p v-if="actionError" class="seller-field-error" role="alert">{{ actionError }}</p>
+      <p v-if="sellerError" role="alert">
+        {{ t('market.sellerError') }} <Button :label="t('market.retry')" @click="loadSeller" />
+      </p>
+      <ListingConfirmation
+        v-if="withdrawing"
+        :title="t('market.confirmWithdraw')"
+        :description="listing.title"
+        :cancel-label="t('market.cancel')"
+        :confirm-label="t('market.withdraw')"
+        :busy="busy"
+        @cancel="withdrawing = false"
+        @confirm="action('withdraw')"
+      />
+      <ListingDetailContent
+        v-else
+        production
+        :listing="listing"
+        :details="details"
+        :price="price"
+        :review-count="student?.reviewCount"
+        :published-label="
+          new Intl.DateTimeFormat(locale === 'en_US' ? 'en-US' : 'es-PE').format(listing.createdAt)
+        "
+        :status-label="t('market.states.' + listing.status)"
+        :status-tone="
+          listing.status === 'reserved'
+            ? 'warning'
+            : listing.status === 'available'
+              ? undefined
+              : 'neutral'
+        "
+        :profile-enabled="!!student"
+        @profile="showProfile = true"
+      >
+        <template #actions
+          ><div class="preview-detail-actions">
+            <template v-if="own"
+              ><Button
+                v-if="listing.status === 'available'"
+                :label="t('market.edit')"
+                :disabled="busy"
+                @click="edit"
+              /><Button
+                v-if="listing.status === 'available'"
+                severity="secondary"
+                :label="t('market.withdraw')"
+                :disabled="busy"
+                @click="withdrawing = true"
+              /><RouterLink class="preview-link-button" :to="{ name: 'my-listings' }">{{
+                t('market.own')
+              }}</RouterLink></template
+            >
+            <template v-else
+              ><Button
+                :label="t('market.contact')"
+                icon="pi pi-comment"
+                :disabled="busy || listing.status !== 'available'"
+                :loading="busy"
+                @click="action('contact')" /><Button
+                severity="secondary"
+                :label="t(listing.saved ? 'market.unsave' : 'market.save')"
+                :icon="listing.saved ? 'pi pi-heart-fill' : 'pi pi-heart'"
+                :disabled="busy"
+                :aria-pressed="listing.saved"
+                @click="action('save')"
+            /></template>
+          </div>
+        </template>
+      </ListingDetailContent>
+    </template>
+    <Dialog v-model:visible="showProfile" modal :header="t('market.sellerProfile')"
+      ><template v-if="student"
+        ><h2>{{ student.name }}</h2>
+        <p>
+          {{
+            student.reviewCount
+              ? '★ ' + student.rating + ' · ' + t('market.reviews', { count: student.reviewCount })
+              : t('market.noReviews')
+          }}
+        </p>
+        <article v-for="review in student.reviews" :key="review.id">
+          <h3>{{ review.reviewerName }} · {{ review.rating }}/5</h3>
+          <p>{{ review.comment }}</p>
+        </article></template
+      ></Dialog
+    >
+  </AppShell>
+</template>

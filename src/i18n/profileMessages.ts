@@ -1,0 +1,128 @@
+import { i18n } from '@/i18n';
+const es = {
+  eyebrow: 'MI CUENTA',
+  title: 'Tu espacio en UPC-X.',
+  subtitle: 'Administra tu actividad y tus preferencias.',
+  navigation: 'Opciones de mi cuenta',
+  home: 'Mi perfil',
+  publications: 'Mis publicaciones',
+  conversations: 'Mis conversaciones',
+  saved: 'Guardados',
+  reputation: 'Mi reputación',
+  preferences: 'Datos y preferencias',
+  verified: 'Correo UPC verificado',
+  community: 'Comunidad UPC',
+  name: 'Nombre',
+  email: 'Correo institucional',
+  activity: 'Tu actividad, en un solo lugar',
+  roleTitle: 'Tu rol cambia, tu cuenta no',
+  roleHelp: 'Puedes encontrar ofertas y publicar desde el mismo perfil.',
+  create: 'Crear aviso',
+  manage: 'Abrir mis publicaciones',
+  savedLink: 'Abrir Guardados',
+  all: 'Todos',
+  filter: 'Estado de mis publicaciones',
+  filterHelp:
+    'El filtro se aplica a los avisos cargados. Usa “Ver más” para consultar los siguientes.',
+  emptyOwn: 'Todavía no tienes publicaciones.',
+  emptySaved: 'Todavía no tienes avisos guardados.',
+  emptyFilter: 'No hay avisos con este estado entre los cargados.',
+  conversationsHelp:
+    'Aquí puedes consultar tus conversaciones por última actividad. No es un historial completo de transacciones.',
+  conversationContext: 'Abre una conversación para consultar su acuerdo y el estado de la entrega.',
+  emptyConversations: 'Todavía no tienes conversaciones.',
+  activityAt: 'Última actividad: {date}',
+  more: 'Ver más',
+  refresh: 'Actualizar',
+  retry: 'Reintentar',
+  loading: 'Cargando…',
+  localLanguage: 'Idioma en este navegador',
+  localHelp: 'Esta preferencia se conserva en este navegador. No se sincroniza con tu cuenta.',
+  spanish: 'Español (Latinoamérica)',
+  english: 'English (United States)',
+  readonly:
+    'El nombre y el correo son los de tu cuenta. La edición del perfil todavía no está disponible.',
+  paymentUnavailable: 'La configuración de datos de cobro todavía no está disponible.',
+  logout: 'Cerrar sesión',
+  logoutTitle: '¿Cerrar tu sesión?',
+  logoutText:
+    'Podrás volver a ingresar con tu correo y contraseña. Si tienes cambios sin guardar, vuelve y guárdalos antes de salir.',
+  logoutCancel: 'Volver',
+  logoutConfirm: 'Sí, cerrar sesión',
+  logoutError: 'No se pudo cerrar la sesión. Vuelve a intentarlo.',
+  errors: {
+    invalid: 'No se pudo cargar esta página.',
+    unauthorized: 'Tu sesión ha caducado.',
+    forbidden: 'No tienes permiso para consultar estos datos.',
+    notFound: 'No se encontraron estos datos.',
+    network: 'No se pudieron cargar los datos. Vuelve a intentarlo.',
+  },
+};
+const en: typeof es = {
+  eyebrow: 'MY ACCOUNT',
+  title: 'Your space in UPC-X.',
+  subtitle: 'Manage your activity and preferences.',
+  navigation: 'My account options',
+  home: 'My profile',
+  publications: 'My listings',
+  conversations: 'My conversations',
+  saved: 'Saved listings',
+  reputation: 'My reputation',
+  preferences: 'Details and preferences',
+  verified: 'UPC email verified',
+  community: 'UPC community',
+  name: 'Name',
+  email: 'Institutional email',
+  activity: 'Your activity, in one place',
+  roleTitle: 'Your role changes, your account stays',
+  roleHelp: 'Find offers and publish listings from the same profile.',
+  create: 'Create listing',
+  manage: 'Open my listings',
+  savedLink: 'Open Saved listings',
+  all: 'All',
+  filter: 'My listing status',
+  filterHelp: 'The filter applies to loaded listings. Use “More” to view the next ones.',
+  emptyOwn: 'You have no listings yet.',
+  emptySaved: 'You have no saved listings yet.',
+  emptyFilter: 'No loaded listings have this status.',
+  conversationsHelp:
+    'Browse your conversations by latest activity. This is not a complete transaction history.',
+  conversationContext: 'Open a conversation to view its agreement and delivery status.',
+  emptyConversations: 'You have no conversations yet.',
+  activityAt: 'Latest activity: {date}',
+  more: 'More',
+  refresh: 'Refresh',
+  retry: 'Retry',
+  loading: 'Loading…',
+  localLanguage: 'Language in this browser',
+  localHelp: 'This preference is stored in this browser. It is not synced with your account.',
+  spanish: 'Español (Latinoamérica)',
+  english: 'English (United States)',
+  readonly: 'The name and email belong to your account. Profile editing is not available yet.',
+  paymentUnavailable: 'Payment details configuration is not available yet.',
+  logout: 'Sign out',
+  logoutTitle: 'Sign out of your account?',
+  logoutText:
+    'You can sign in again with your email and password. If you have unsaved changes, go back and save them before leaving.',
+  logoutCancel: 'Go back',
+  logoutConfirm: 'Yes, sign out',
+  logoutError: 'Could not sign out. Please try again.',
+  errors: {
+    invalid: 'This page could not be loaded.',
+    unauthorized: 'Your session expired.',
+    forbidden: 'You do not have permission to view this data.',
+    notFound: 'This data could not be found.',
+    network: 'The data could not be loaded. Please try again.',
+  },
+};
+export function installProfileMessages() {
+  i18n.global.mergeLocaleMessage('es_419', { profile: es });
+  i18n.global.mergeLocaleMessage('en_US', { profile: en });
+}
+export function profileErrorKey(status: number | null) {
+  return (
+    'profile.errors.' +
+    ({ 400: 'invalid', 401: 'unauthorized', 403: 'forbidden', 404: 'notFound' }[status ?? 0] ??
+      'network')
+  );
+}

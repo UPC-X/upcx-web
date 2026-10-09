@@ -1,0 +1,143 @@
+@layer app {
+  .information-heading {
+    margin-bottom: 28px;
+  }
+  .information-heading .preview-eyebrow {
+    text-transform: uppercase;
+  }
+  .help-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 28px;
+    align-items: start;
+  }
+  .information-card {
+    min-width: 0;
+    padding: 26px;
+    border: 1px solid var(--upcx-border);
+    border-radius: 20px;
+    background: white;
+  }
+  .information-card h2 {
+    font-size: 22px;
+    line-height: 1.3;
+  }
+  .help-faq h2 {
+    margin-bottom: 16px;
+  }
+  .help-faq details {
+    border-bottom: 1px solid var(--upcx-border);
+  }
+  .help-faq summary {
+    min-height: 66px;
+    padding-block: 20px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .help-faq details p {
+    padding: 0 0 20px;
+    font-size: 13px;
+    color: var(--upcx-muted-foreground);
+  }
+  .help-support {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .help-support > p {
+    color: var(--upcx-muted-foreground);
+  }
+  .help-support h2 {
+    margin-bottom: 16px;
+  }
+  .information-email {
+    overflow-wrap: anywhere;
+  }
+  .information-muted {
+    font-size: 13px;
+  }
+  .information-card .preview-link-button {
+    width: 100%;
+    gap: 10px;
+    border: 1px solid var(--upcx-border);
+    color: var(--upcx-foreground);
+    background: white;
+  }
+  .help-support .preview-link-button--primary {
+    border-color: var(--upcx-primary);
+    color: white;
+    background: var(--upcx-primary);
+  }
+  .terms-content {
+    max-width: 920px;
+  }
+  .information-draft {
+    padding: 20px;
+    background: var(--upcx-secondary);
+    border-radius: 12px;
+  }
+  .information-draft h2 {
+    font-size: 18px;
+    margin-bottom: 12px;
+  }
+  .information-draft p {
+    font-size: 13px;
+  }
+  .terms-contents {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 20px;
+  }
+  .terms-contents a,
+  .terms-content section > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+  }
+  .terms-content section {
+    margin-top: 28px;
+    scroll-margin-top: 24px;
+  }
+  .terms-content section p {
+    margin-top: 20px;
+  }
+  .terms-content section h3 {
+    font-size: 16px;
+    margin: 24px 0 0;
+  }
+  .terms-content section > a {
+    margin: 16px 20px 0 0;
+  }
+  .terms-content > .preview-link-button {
+    margin-top: 28px;
+  }
+  .information-card a {
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 1150px) {
+    .help-layout {
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 20px;
+    }
+  }
+  @media (max-width: 700px) {
+    .information-heading h1 {
+      max-width: 20ch;
+    }
+    .help-layout {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .information-card {
+      padding: 21px;
+    }
+    .help-faq summary {
+      font-size: 14px;
+    }
+    .help-faq details p {
+      font-size: 13px;
+    }
+  }
+}

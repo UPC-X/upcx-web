@@ -3,8 +3,6 @@
 # Compiled output
 /dist
 /tmp
-/out-tsc
-/bazel-out
 
 # Node
 /node_modules
@@ -30,19 +28,18 @@ yarn-error.log
 .history/*
 
 # Miscellaneous
-/.angular/cache
-.sass-cache/
-/connect.lock
 /coverage
-/libpeerconnection.log
-testem.log
-/typings
 __screenshots__/
+hs_err_pid*.log
+replay_pid*.log
 
 # System files
 .DS_Store
 Thumbs.db
 
 .env
+.env.*
+!.env.example
+.npm-cache/
 test-results/
 playwright-report/

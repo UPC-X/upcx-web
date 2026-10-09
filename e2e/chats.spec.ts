@@ -1,0 +1,133 @@
+import { expect, test } from '@playwright/test';
+const student = { id: 'buyer', name: 'Bruno', email: 'buyer@upc.edu.pe' };
+const summary = {
+  id: 'chat',
+  listing_id: 'listing',
+  buyer_id: 'buyer',
+  title: 'Libro de cálculo',
+  seller_name: 'Ana',
+  buyer_name: 'Bruno',
+  created_at: '2026-10-08T10:00:00Z',
+  last_activity_at: '2026-10-08T10:00:00Z',
+};
+const detail = {
+  ...summary,
+  seller_id: 'seller',
+  campus: 'Villa',
+  price: 20,
+  listing_status: 'available',
+  messages: [] as object[],
+};
+const apiListing = {
+  id: 'listing',
+  seller_id: 'seller',
+  seller_name: 'Ana',
+  title: summary.title,
+  description: 'Libro',
+  campus: 'Villa',
+  price: 20,
+  category: 'Libros',
+  condition: 'Usado',
+  image_id: 'image',
+  status: 'available',
+  created_at: detail.created_at,
+};
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: student }));
+  await page.route('**/api/conversations?*', (route) => route.fulfill({ json: [summary] }));
+  await page.route('**/api/listings/listing', (route) => route.fulfill({ json: apiListing }));
+  await page.route('**/api/images/image', (route) =>
+    route.fulfill({ path: 'e2e/fixtures/local-test.png', contentType: 'image/png' }),
+  );
+});
+test('inbox error/loading/empty and retry do not fabricate conversations', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((done) => {
+    release = done;
+  });
+  let fail = true;
+  await page.route('**/api/conversations?*', async (route) => {
+    await gate;
+    await route.fulfill({ status: fail ? 503 : 200, json: fail ? { message: 'Offline' } : [] });
+  });
+  await page.goto('/chats');
+  await expect(page.getByRole('status')).toContainText('Cargando');
+  release();
+  await expect(page.getByRole('alert')).toContainText('No se pudieron cargar los datos');
+  await expect(page.getByText('Todavía no tienes conversaciones', { exact: true })).toHaveCount(0);
+  fail = false;
+  await page.getByRole('button', { name: 'Volver a intentar', exact: true }).click();
+  await expect(page.getByText('Todavía no tienes conversaciones', { exact: true })).toBeVisible();
+});
+test('send failure retains the draft, retry sends once and locale changes translate chat UI', async ({
+  page,
+}) => {
+  let messages: object[] = [],
+    attempts = 0;
+  await page.route('**/api/conversations/chat', (route) =>
+    route.fulfill({ json: { ...detail, messages } }),
+  );
+  await page.route('**/api/conversations/chat/messages', async (route) => {
+    attempts++;
+    expect(route.request().headers()['x-upcx-client']).toBe('web');
+    expect(route.request().postDataJSON()).toEqual({ content: '¿Sigue disponible?' });
+    if (attempts === 1) {
+      await route.fulfill({ status: 503, json: { message: 'Offline' } });
+      return;
+    }
+    messages = [
+      {
+        id: 'new',
+        conversation_id: 'chat',
+        sender_id: 'buyer',
+        content: '¿Sigue disponible?',
+        created_at: detail.created_at,
+      },
+    ];
+    await route.fulfill({ json: { ...detail, messages } });
+  });
+  await page.goto('/conversaciones/chat');
+  await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeDisabled();
+  await page.getByLabel('Escribe un mensaje…', { exact: true }).fill('¿Sigue disponible?');
+  await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('No se pudo confirmar el envío');
+  await expect(page.getByLabel('Escribe un mensaje…', { exact: true })).toHaveValue(
+    '¿Sigue disponible?',
+  );
+  await expect(page.locator('.chat-message')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reintentar envío', exact: true }).click();
+  await expect(page.locator('.chat-message--sent')).toContainText('¿Sigue disponible?');
+  expect(attempts).toBe(2);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Talk. Coordinate. Connect.');
+  await expect(page.getByLabel('Write a message…', { exact: true })).toBeVisible();
+});
+test('401 during conversation load sends the user to login and removes message UI', async ({
+  page,
+}) => {
+  await page.route('**/api/conversations/chat', (route) =>
+    route.fulfill({ status: 401, json: { message: 'Expired' } }),
+  );
+  await page.goto('/conversaciones/chat');
+  await expect(page).toHaveURL(/\/acceso\/iniciar-sesion$/);
+  await expect(page.getByLabel('Escribe un mensaje…', { exact: true })).toHaveCount(0);
+});
+test('conversation load error can recover, including an unavailable listing image', async ({
+  page,
+}) => {
+  let fail = true;
+  await page.route('**/api/conversations/chat', (route) =>
+    route.fulfill({ status: fail ? 503 : 200, json: fail ? { message: 'Offline' } : detail }),
+  );
+  await page.route('**/api/listings/listing', (route) =>
+    route.fulfill({ status: 404, json: { message: 'Withdrawn' } }),
+  );
+  await page.goto('/conversaciones/chat');
+  await expect(page.getByRole('alert')).toContainText('No se pudo cargar la conversación');
+  fail = false;
+  await page.getByRole('button', { name: 'Volver a intentar', exact: true }).click();
+  await expect(page.getByLabel('Escribe un mensaje…', { exact: true })).toBeVisible();
+  await expect(page.locator('.chat-context')).toContainText('Libro de cálculo');
+  await expect(page.locator('.chat-context')).toContainText('Villa');
+});

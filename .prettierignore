@@ -1,0 +1,8 @@
+.github/
+.npm-cache/
+dist/
+node_modules/
+package-lock.json
+.vscode/launch.json
+CONTRIBUTING.md
+public/config.json

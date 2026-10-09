@@ -1,0 +1,160 @@
+@layer app {
+  .closeout-panel + .chat-context {
+    align-self: start;
+  }
+  .closeout-confirmations {
+    list-style: none;
+    padding: 0;
+    margin: 32px 0 20px;
+  }
+  .closeout-confirmations li {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--upcx-border);
+  }
+  .closeout-confirmations i {
+    font-size: 20px;
+    color: var(--upcx-accent);
+  }
+  .closeout-confirmations p {
+    margin: 6px 0 0;
+    color: var(--upcx-muted-foreground);
+    font-size: 13px;
+  }
+  .closeout-info {
+    display: flex;
+    gap: 16px;
+    background: #faf0dc;
+    color: #80521c;
+    padding: 20px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .closeout-info p {
+    margin: 6px 0 0;
+  }
+  .closeout-primary {
+    width: 100%;
+    margin-top: 20px;
+    min-height: 48px;
+  }
+  .closeout-waiting {
+    padding: 16px;
+    background: var(--upcx-secondary);
+    border-radius: 10px;
+    text-align: center;
+    font-size: 13px;
+  }
+  .closeout-review-form > label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin: 20px 0 10px;
+  }
+  .closeout-review-form textarea {
+    width: 100%;
+    min-height: 130px;
+  }
+  .closeout-stars {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    gap: 4px;
+  }
+  .closeout-stars legend {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .closeout-stars label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    min-height: 48px;
+    color: var(--upcx-muted-foreground);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .closeout-stars input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+  }
+  .closeout-stars i {
+    font-size: 24px;
+    pointer-events: none;
+  }
+  .closeout-stars .closeout-star-selected {
+    color: #80521c;
+  }
+  .closeout-stars label:focus-within {
+    outline: 3px solid var(--upcx-primary);
+    outline-offset: 2px;
+  }
+  .closeout-stars:disabled label {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .closeout-review {
+    padding: 20px 0;
+    border-bottom: 1px solid var(--upcx-border);
+    font-size: 13px;
+  }
+  .closeout-review p[aria-label] {
+    color: #80521c;
+    font-size: 20px;
+  }
+  .closeout-review time {
+    color: var(--upcx-muted-foreground);
+    font-size: 12px;
+  }
+  .closeout-comment {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+  }
+  .closeout-success {
+    text-align: center;
+    padding: 24px;
+    background: #e7f3ef;
+    color: var(--upcx-accent);
+    border-radius: 16px;
+    margin-top: 24px;
+  }
+  .closeout-success > i {
+    font-size: 32px;
+  }
+  .closeout-panel .closeout-success h2 {
+    margin: 16px 0;
+  }
+  .closeout-reputation {
+    margin-top: 32px;
+    padding-top: 20px;
+    border-top: 1px solid var(--upcx-border);
+  }
+  .closeout-rating-summary {
+    color: var(--upcx-accent);
+    font-weight: 600;
+  }
+  @media (max-width: 700px) {
+    .closeout-stars {
+      gap: 0;
+    }
+    .closeout-success {
+      padding: 20px;
+    }
+    .closeout-confirmations li {
+      padding: 16px 0;
+    }
+  }
+}
