@@ -11,9 +11,16 @@ export default {
     'Create your account with your UPC institutional email and a separate UPC-X password. Do not use your university email password.',
   helpRecovery:
     'To recover access, request a code by email and enter its six digits together with your new password. The code lasts 10 minutes.',
-  termsPending:
-    'This module is under development. The final legal terms and privacy document has not been published. The design reference does not replace it; consent is not recorded on the server yet.',
-  designReference: 'View official design reference',
+  termsModalTitle: 'Terms of use and privacy',
+  termsIntro:
+    'UPC-X is a platform for UPC students, designed to facilitate buying and selling products within the university community.',
+  termsResponsibilities:
+    'Users must provide accurate information, respect other members of the community and coordinate their transactions responsibly.',
+  termsOperation:
+    'UPC-X uses institutional email to verify access to the platform. Listings, conversations, agreements and reviews facilitate interactions between students. UPC-X does not process or verify payments and does not guarantee transactions between users.',
+  termsConsultation:
+    'Read the available information about conditions of use and data handling in our Terms and privacy section.',
+  termsLink: 'Read terms and privacy',
   supportPending: 'Support will be available in a future module.',
   copyright: '© {year} RichStudent · UPC-X',
   storyLabel: 'UPC community',
