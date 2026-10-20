@@ -6,7 +6,7 @@ import { ApiError } from '@/services/apiClient';
 import type { useConversation } from '@/features/chats/useConversation';
 import type { Conversation } from '@/types/chat';
 vi.mock('@/services/dealService', () => ({
-  dealService: { propose: vi.fn(), accept: vi.fn(), cancel: vi.fn() },
+  dealService: { propose: vi.fn(), update: vi.fn(), accept: vi.fn(), cancel: vi.fn() },
 }));
 const row = () =>
   ({
@@ -54,6 +54,45 @@ function start(id = 'buyer') {
   const state = scope.run(() => useDeal(chat, id))!;
   return { state, chat };
 }
+describe('rescheduling an open agreement', () => {
+  it('prefills the agreement, then sends one update and closes the form on success', async () => {
+    const { state, chat } = start();
+    chat.conversation.value = { ...row(), deal: agreement() } as Conversation;
+    expect(state.canReschedule.value).toBe(true);
+    state.startReschedule();
+    expect(state.rescheduling.value).toBe(true);
+    expect(state.draft.campus).toBe('Villa');
+    expect(state.draft.meetingPoint).toBe('Biblioteca');
+    vi.mocked(dealService.update).mockResolvedValue({
+      ...row(),
+      deal: agreement(),
+    } as Conversation);
+    expect(await state.run('reschedule')).toBe(true);
+    expect(dealService.update).toHaveBeenCalledWith(
+      'chat',
+      expect.objectContaining({
+        price: 20,
+        campus: 'Villa',
+        meetingPoint: 'Biblioteca',
+        meetingAt: '2099-12-01T15:30:00.000Z',
+      }),
+      expect.anything(),
+    );
+    expect(state.rescheduling.value).toBe(false);
+  });
+  it('offers no reschedule once either side has confirmed', () => {
+    const { state, chat } = start();
+    chat.conversation.value = {
+      ...row(),
+      deal: { ...agreement(), status: 'agreed', buyerConfirmed: true },
+    } as Conversation;
+    expect(state.canReschedule.value).toBe(false);
+    state.startReschedule();
+    expect(state.rescheduling.value).toBe(false);
+    expect(dealService.update).not.toHaveBeenCalled();
+  });
+});
+
 describe('agreement actions', () => {
   it('validates before posting and applies the real response without optimistic state', async () => {
     const { state, chat } = start();

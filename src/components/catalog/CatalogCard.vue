@@ -29,9 +29,9 @@ const price = computed(() =>
   >
     <div class="preview-card__image">
       <RouterLink v-if="to" :to="to" tabindex="-1" aria-hidden="true">
-        <img :src="listing.image.src" alt="" />
+        <img :src="listing.image.src" alt="" loading="lazy" />
       </RouterLink>
-      <img v-else :src="listing.image.src" :alt="listing.image.alt" />
+      <img v-else :src="listing.image.src" :alt="listing.image.alt" loading="lazy" />
       <span
         v-if="variant !== 'profile'"
         class="preview-available"
@@ -48,7 +48,11 @@ const price = computed(() =>
         ><template v-else>{{ listing.title }}</template>
       </h3>
       <p class="preview-card__meta">
-        {{ t('preview.conditions.' + listing.condition) }} · {{ listing.campus }}
+        {{
+          listing.offerType === 'product'
+            ? t('preview.conditions.' + listing.condition) + ' · '
+            : ''
+        }}{{ listing.campus }}
       </p>
       <div class="preview-card__price">
         <strong>{{ price }}</strong

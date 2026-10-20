@@ -1,10 +1,15 @@
 import { shallowRef } from 'vue';
-import { apiRequest, getApiBase } from './apiClient';
+import { apiRequest, apiRequestPage, getApiBase } from './apiClient';
 import { mapListing, mapStudent } from '@/mappers/marketplace';
 import type {
   ApiCategory,
+  ApiCondition,
   ApiConversation,
+  ApiHistoryItem,
   ApiListing,
+  ApiListingType,
+  ApiSort,
+  ApiStatusChange,
   ApiStudentProfile,
   ConversationTarget,
   ListingInput,
@@ -14,6 +19,11 @@ export interface ListingQuery {
   q?: string;
   campus?: string;
   category?: ApiCategory | '';
+  type?: ApiListingType | '';
+  condition?: ApiCondition | '';
+  min_price?: number | string;
+  max_price?: number | string;
+  sort?: ApiSort;
   limit?: number;
   offset?: number;
 }
@@ -31,6 +41,24 @@ async function list(path: string, query: ListingQuery = {}, saved = false, signa
 const idPath = (id: string) => '/listings/' + encodeURIComponent(id);
 export const marketplaceService = {
   listings: (query: ListingQuery) => list('/listings', query),
+  /** One page of the catalog plus the total number of matches. */
+  async listingsPage(query: ListingQuery, signal?: AbortSignal) {
+    const page = await apiRequestPage<ApiListing[]>('/listings' + queryString(query), { signal });
+    const base = await getApiBase();
+    return { items: (page.data ?? []).map((row) => mapListing(row, base)), total: page.total };
+  },
+  async setStatus(id: string, status: ApiStatusChange) {
+    return mapListing(
+      await apiRequest<ApiListing>(idPath(id) + '/status', {
+        method: 'PUT',
+        body: JSON.stringify({ status }),
+      }),
+      await getApiBase(),
+    );
+  },
+  async history(role: 'buying' | 'selling') {
+    return apiRequest<ApiHistoryItem[]>('/me/history?role=' + role);
+  },
   favorites: (query: ListingQuery = {}, signal?: AbortSignal) =>
     list('/me/favorites', query, true, signal),
   ownListings: (query: ListingQuery = {}, signal?: AbortSignal) =>

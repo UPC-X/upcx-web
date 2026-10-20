@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onUnmounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { setLocale } from '@/i18n';
 import { installMarketplaceMessages } from '@/i18n/marketplaceMessages';
 import { currentStudent } from '@/services/authService';
+import { unreadConversations, watchUnread } from '@/features/chats/unreadStore';
 import LogoutConfirmation from '@/components/profile/LogoutConfirmation.vue';
 import { installProfileMessages } from '@/i18n/profileMessages';
 import { installHelpTermsMessages } from '@/i18n/helpTermsMessages';
@@ -30,6 +31,16 @@ const logoutVisible = ref(false);
 function requestLogout() {
   logoutVisible.value = true;
 }
+let releaseUnread: (() => void) | undefined;
+watch(
+  currentStudent,
+  (student) => {
+    releaseUnread?.();
+    releaseUnread = student ? watchUnread() : undefined;
+  },
+  { immediate: true },
+);
+onUnmounted(() => releaseUnread?.());
 const navigation = [
   { name: 'catalog', key: 'home', icon: 'pi-home' },
   { name: 'saved', key: 'saved', icon: 'pi-heart' },
@@ -76,6 +87,14 @@ function active(name: string) {
           :aria-current="active(item.name) ? 'page' : undefined"
           ><i :class="'pi ' + item.icon" aria-hidden="true" /><span>{{
             t('preview.' + item.key)
+          }}</span
+          ><span
+            v-if="item.name === 'chats' && unreadConversations > 0"
+            class="preview-nav__badge"
+            aria-hidden="true"
+            >{{ unreadConversations }}</span
+          ><span v-if="item.name === 'chats' && unreadConversations > 0" class="preview-sr-only">{{
+            t('chat.unreadCount', { count: unreadConversations })
           }}</span></RouterLink
         >
       </nav>
@@ -140,6 +159,20 @@ function active(name: string) {
 }
 .preview-footer button:disabled {
   cursor: not-allowed;
+}
+.preview-nav__badge {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--upcx-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
 }
 @media (max-width: 700px) {
   .preview-footer a {

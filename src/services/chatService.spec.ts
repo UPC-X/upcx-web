@@ -95,4 +95,11 @@ describe('real chat API contract', () => {
       expect(unauthorized).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
     },
   );
+  it('marks a conversation as read with a POST to its read path', async () => {
+    fetcher.mockResolvedValueOnce({ ok: true, json: async () => ({ message: 'read' }) });
+    await chatService.markRead('chat');
+    const [url, init] = fetcher.mock.calls[1]!;
+    expect(url).toMatch(/\/api\/conversations\/chat\/read$/);
+    expect(init.method).toBe('POST');
+  });
 });

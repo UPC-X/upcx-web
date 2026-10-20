@@ -3,11 +3,17 @@ import Button from 'primevue/button';
 import { computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { productionCategories } from '@/mappers/marketplace';
-import { campuses, categories, type CatalogFilters } from '@/features/catalog/types';
+import {
+  campuses,
+  categories,
+  type CatalogFilters,
+  type CatalogSort,
+} from '@/features/catalog/types';
 const props = defineProps<{ idPrefix: string; invalidRange: boolean; production?: boolean }>();
 const model = defineModel<CatalogFilters>({ required: true });
 const emit = defineEmits<{ apply: []; clear: [] }>();
 const { t } = useI18n();
+const sortKeys: CatalogSort[] = ['recent', 'priceLow', 'priceHigh'];
 const selectedCategory = computed({
   get: () => model.value.categories[0] ?? '',
   set: (value) => {
@@ -48,7 +54,7 @@ async function apply() {
         }}</label
       >
     </fieldset>
-    <div v-if="!production" class="preview-filter-field">
+    <div class="preview-filter-field">
       <label :for="idPrefix + '-offer'">{{ t('preview.offerType') }}</label>
       <select :id="idPrefix + '-offer'" v-model="model.offerType">
         <option value="">{{ t('preview.all') }}</option>
@@ -57,7 +63,7 @@ async function apply() {
         </option>
       </select>
     </div>
-    <div v-if="!production" class="preview-filter-field">
+    <div class="preview-filter-field">
       <label :for="idPrefix + '-condition'">{{ t('preview.condition') }}</label>
       <select :id="idPrefix + '-condition'" v-model="model.condition">
         <option value="">{{ t('preview.allConditions') }}</option>
@@ -66,7 +72,7 @@ async function apply() {
         </option>
       </select>
     </div>
-    <div v-if="!production" class="preview-price-range">
+    <div class="preview-price-range">
       <div class="preview-filter-field">
         <label :for="idPrefix + '-min'">{{ t('preview.minPrice') }}</label
         ><input
@@ -91,6 +97,14 @@ async function apply() {
           :aria-describedby="invalidRange ? idPrefix + '-range-error' : undefined"
         />
       </div>
+    </div>
+    <div v-if="production" class="preview-filter-field">
+      <label :for="idPrefix + '-sort'">{{ t('preview.sort') }}</label>
+      <select :id="idPrefix + '-sort'" v-model="model.sort">
+        <option v-for="key in sortKeys" :key="key" :value="key">
+          {{ t('preview.sorting.' + key) }}
+        </option>
+      </select>
     </div>
     <p v-if="invalidRange" :id="idPrefix + '-range-error'" class="preview-range-error" role="alert">
       {{ t('preview.rangeError') }}

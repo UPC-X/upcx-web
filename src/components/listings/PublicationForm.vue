@@ -51,7 +51,7 @@ function attrs(key: keyof ListingDraft) {
           {{ t('seller.errors.' + errors.title) }}
         </p>
       </div>
-      <div v-if="!production" class="seller-field">
+      <div class="seller-field">
         <label for="seller-offerType">{{ t('preview.offerType') }}</label
         ><select v-bind="attrs('offerType')" v-model="draft.offerType">
           <option v-for="key in ['product', 'service', 'tutoring']" :key="key" :value="key">
@@ -104,11 +104,7 @@ function attrs(key: keyof ListingDraft) {
           required
         >
           <option value="">{{ t('seller.select') }}</option>
-          <option
-            v-for="key in production ? ['new', 'used'] : ['likeNew', 'new', 'used']"
-            :key="key"
-            :value="key"
-          >
+          <option v-for="key in ['likeNew', 'new', 'used']" :key="key" :value="key">
             {{ t('preview.conditions.' + key) }}
           </option></select
         ><input
@@ -131,7 +127,7 @@ function attrs(key: keyof ListingDraft) {
           {{ t('seller.errors.' + errors.campus) }}
         </p>
       </div>
-      <div v-if="!production" class="seller-field">
+      <div v-if="draft.offerType !== 'product'" class="seller-field">
         <label for="seller-availability">{{ t('preview.detail.availability') }}</label
         ><select v-bind="attrs('availability')" v-model="draft.availability">
           <option v-for="key in ['single', 'continuous']" :key="key" :value="key">
@@ -156,7 +152,10 @@ function attrs(key: keyof ListingDraft) {
         </p>
       </div>
     </fieldset>
-    <aside v-if="!production && draft.availability === 'continuous'" class="preview-safety">
+    <aside
+      v-if="draft.offerType !== 'product' && draft.availability === 'continuous'"
+      class="preview-safety"
+    >
       <i class="pi pi-shield" aria-hidden="true" />
       <div>
         <strong>{{ t('seller.recurringTitle') }}</strong>

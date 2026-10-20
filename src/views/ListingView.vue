@@ -25,8 +25,12 @@ const loading = ref(true),
   sellerError = ref(false),
   busy = ref(false),
   withdrawing = ref(false),
+  selling = ref(false),
   showProfile = ref(false);
 const isOwn = computed(() => listing.value?.sellerId === currentStudent.value?.id);
+const isActive = computed(
+  () => listing.value?.status === 'available' || listing.value?.status === 'paused',
+);
 const details = computed(() =>
   listing.value ? listingDetails(listing.value, student.value) : null,
 );
@@ -98,6 +102,19 @@ async function action(kind: 'save' | 'contact' | 'withdraw') {
     busy.value = false;
   }
 }
+async function changeStatus(status: 'available' | 'paused' | 'sold') {
+  if (!listing.value || busy.value) return;
+  busy.value = true;
+  actionError.value = '';
+  try {
+    listing.value = await marketplaceService.setStatus(listing.value.id, status);
+    selling.value = false;
+  } catch (e) {
+    actionError.value = e instanceof ApiError ? e.message : t('market.error');
+  } finally {
+    busy.value = false;
+  }
+}
 async function edit() {
   if (!listing.value) return;
   beginEdit(listing.value);
@@ -136,6 +153,16 @@ onMounted(() => void load());
         @cancel="withdrawing = false"
         @confirm="action('withdraw')"
       />
+      <ListingConfirmation
+        v-else-if="selling"
+        :title="t('market.confirmSold')"
+        :description="listing.title"
+        :cancel-label="t('market.cancel')"
+        :confirm-label="t('market.markSold')"
+        :busy="busy"
+        @cancel="selling = false"
+        @confirm="changeStatus('sold')"
+      />
       <ListingDetailContent
         v-else
         production
@@ -161,12 +188,30 @@ onMounted(() => void load());
           ><div class="preview-detail-actions">
             <template v-if="own"
               ><Button
-                v-if="listing.status === 'available'"
+                v-if="isActive"
                 :label="t('market.edit')"
                 :disabled="busy"
                 @click="edit"
               /><Button
                 v-if="listing.status === 'available'"
+                severity="secondary"
+                :label="t('market.pause')"
+                :disabled="busy"
+                @click="changeStatus('paused')"
+              /><Button
+                v-if="listing.status === 'paused'"
+                severity="secondary"
+                :label="t('market.resume')"
+                :disabled="busy"
+                @click="changeStatus('available')"
+              /><Button
+                v-if="isActive"
+                severity="secondary"
+                :label="t('market.markSold')"
+                :disabled="busy"
+                @click="selling = true"
+              /><Button
+                v-if="isActive"
                 severity="secondary"
                 :label="t('market.withdraw')"
                 :disabled="busy"
