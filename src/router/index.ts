@@ -117,7 +117,11 @@ export const router = createRouter({
       name: 'verification-pending',
       component: VerificationPendingView,
     },
-    { path: '/:pathMatch(.*)*', redirect: { name: 'catalog' } },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('@/views/NotFoundView.vue'),
+    },
   ],
   scrollBehavior: (to) => (to.hash ? { el: to.hash, top: 24 } : { top: 0 }),
 });
@@ -159,6 +163,7 @@ router.afterEach((to) => {
     help: 'Ayuda',
     terms: 'Términos',
     support: 'Soporte',
+    'not-found': 'Página no encontrada',
   };
   const page = typeof to.meta.title === 'string' ? to.meta.title : titles[String(to.name)];
   document.title = page ? `${page} · UPC-X` : 'UPC-X';
