@@ -1,7 +1,12 @@
 import type { Campus, CatalogListing } from '@/features/catalog/types';
-export type ListingStatus = 'available' | 'reserved' | 'sold' | 'withdrawn';
+
+export type ListingStatus = 'available' | 'paused' | 'reserved' | 'sold' | 'withdrawn';
 export type ApiCategory = 'Tecnología' | 'Libros' | 'Ropa' | 'Otros';
-export type ApiCondition = 'Nuevo' | 'Usado';
+export type ApiCondition = 'Nuevo' | 'Como nuevo' | 'Usado';
+export type ApiListingType = 'product' | 'service' | 'tutoring';
+export type ApiSort = 'recent' | 'price_asc' | 'price_desc';
+export type ApiStatusChange = 'available' | 'paused' | 'sold';
+
 export interface ApiListing {
   id: string;
   seller_id: string;
@@ -11,32 +16,59 @@ export interface ApiListing {
   price: number;
   campus: Campus;
   category: ApiCategory;
-  condition: ApiCondition;
+  condition: ApiCondition | null;
+  type: ApiListingType;
+  continuous: boolean;
   image_id: string;
+  image_ids?: string[];
   status: ListingStatus;
   created_at: string;
   reserved_deal_id: string | null;
 }
+
 export interface Listing extends CatalogListing {
   sellerId: string;
   description: string;
   imageId: string;
+  gallery: { id: string; src: string }[];
+  continuous: boolean;
   status: ListingStatus;
 }
+
 export interface ListingInput {
   title: string;
   description: string;
   price: number;
   campus: Campus;
   category: ApiCategory;
-  condition: ApiCondition;
-  imageId: string;
+  condition: ApiCondition | null;
+  type: ApiListingType;
+  continuous: boolean;
+  imageIds: string[];
 }
+
+export interface ApiHistoryItem {
+  deal_id: string;
+  conversation_id: string;
+  listing_id: string;
+  title: string;
+  price: number;
+  campus: Campus;
+  meeting_at: string;
+  counterpart_name: string;
+  reviewed: boolean;
+}
+
 export interface ApiStudentProfile {
   id: string;
   name: string;
+  campus?: Campus | null;
+  career?: string | null;
+  cycle?: string | null;
   rating: number;
   review_count: number;
+  sales_count?: number;
+  rating_breakdown?: Record<string, number>;
   reviews: {
     id: string;
     reviewer_name: string;
@@ -45,6 +77,7 @@ export interface ApiStudentProfile {
     created_at: string;
   }[];
 }
+
 export interface StudentProfile {
   id: string;
   name: string;
@@ -58,6 +91,7 @@ export interface StudentProfile {
     createdAt: string;
   }[];
 }
+
 export interface ApiConversation {
   id: string;
   listing_id: string;
@@ -65,6 +99,7 @@ export interface ApiConversation {
   created_at: string;
   last_activity_at: string;
 }
+
 export interface ConversationTarget {
   id: string;
   listingId: string;

@@ -16,6 +16,7 @@ export function mapConversationSummary(row: ApiConversationSummary): Conversatio
     buyerName: row.buyer_name,
     createdAt: row.created_at,
     lastActivityAt: row.last_activity_at,
+    unreadCount: row.unread_count ?? 0,
   };
 }
 export function mapConversation(row: ApiConversationDetail): Conversation {

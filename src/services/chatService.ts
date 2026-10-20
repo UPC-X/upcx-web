@@ -19,6 +19,9 @@ export const chatService = {
       }),
     );
   },
+  async markRead(id: string) {
+    await apiRequest('/conversations/' + encodeURIComponent(id) + '/read', { method: 'POST' });
+  },
   async send(id: string, content: string, signal?: AbortSignal) {
     return mapConversation(
       await apiRequest<ApiConversationDetail>(

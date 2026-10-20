@@ -25,6 +25,7 @@ const row: Conversation = {
   listingStatus: 'reserved',
   createdAt: '2026-10-08T12:00:00Z',
   lastActivityAt: '2026-10-08T12:00:00Z',
+  unreadCount: 0,
   messages: [],
   reviews: [],
   deal: {

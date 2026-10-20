@@ -19,7 +19,11 @@ const {
   canPropose,
   canAccept,
   canCancel,
+  canReschedule,
+  rescheduling,
   ownAccepted,
+  startReschedule,
+  cancelReschedule,
   run,
 } = props.state;
 const confirm = ref(false);
@@ -64,15 +68,22 @@ function fieldError(key: keyof typeof errors.value) {
     </p>
     <h2>
       {{
-        deal
-          ? deal.status === 'agreed'
-            ? t('deal.agreedTitle')
-            : t('deal.reviewTitle')
-          : t('deal.formTitle')
+        rescheduling
+          ? t('deal.rescheduleTitle')
+          : deal
+            ? deal.status === 'agreed'
+              ? t('deal.agreedTitle')
+              : t('deal.reviewTitle')
+            : t('deal.formTitle')
       }}
     </h2>
     <p v-if="actionError !== null" class="deal-error" role="alert">{{ errorMessage }}</p>
-    <form v-if="!deal && canPropose" class="deal-form" novalidate @submit.prevent="run('propose')">
+    <form
+      v-if="(!deal && canPropose) || rescheduling"
+      class="deal-form"
+      novalidate
+      @submit.prevent="run(rescheduling ? 'reschedule' : 'propose')"
+    >
       <div class="deal-fields">
         <div>
           <label for="deal-price">{{ t('deal.price') }}</label
@@ -160,9 +171,15 @@ function fieldError(key: keyof typeof errors.value) {
           :to="{ name: 'conversation', params: { id: conversation.id } }"
           >{{ t('deal.back') }}</RouterLink
         ><Button
+          v-if="rescheduling"
+          severity="secondary"
+          :label="t('deal.keepSchedule')"
+          :disabled="blocked"
+          @click="cancelReschedule"
+        /><Button
           type="submit"
           icon="pi pi-check"
-          :label="t('deal.send')"
+          :label="t(rescheduling ? 'deal.saveReschedule' : 'deal.send')"
           :disabled="blocked"
           :loading="busy"
         />
@@ -230,6 +247,12 @@ function fieldError(key: keyof typeof errors.value) {
           :to="{ name: 'conversation', params: { id: conversation.id } }"
           >{{ t('deal.back') }}</RouterLink
         ><Button
+          v-if="canReschedule"
+          severity="secondary"
+          :label="t('deal.reschedule')"
+          :disabled="blocked"
+          @click="startReschedule"
+        /><Button
           v-if="canAccept"
           :label="t('deal.accept')"
           icon="pi pi-check"

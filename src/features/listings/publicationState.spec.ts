@@ -1,19 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  publicationDraft,
-  publicationFile,
-  publicationImageId,
+  addPublicationPhoto,
   beginEdit,
   confirmPublication,
+  makePublicationCover,
+  maxListingPhotos,
+  publicationDraft,
+  publicationFiles,
+  removePublicationPhoto,
   resetPublication,
   validatePublication,
 } from './publicationState';
 import { marketplaceService } from '@/services/marketplaceService';
 import { clearSession } from '@/services/authService';
+
 vi.mock('@/services/marketplaceService', () => ({
   pendingConversation: { value: null },
   marketplaceService: { uploadImage: vi.fn(), publish: vi.fn(), update: vi.fn() },
 }));
+
+const photo = (id: string) => ({ id, name: `${id}.png`, src: `data:image/png;base64,${id}` });
+const file = (name: string) => new File(['png'], name, { type: 'image/png' });
+
 beforeEach(() => {
   resetPublication();
   vi.clearAllMocks();
@@ -26,83 +34,128 @@ beforeEach(() => {
     condition: 'used',
     offerType: 'product',
     availability: 'single',
-    photos: [{ id: 'photo', name: 'photo.png', src: 'data:image/png;base64,' }],
+    photos: [],
   };
-  publicationFile.value = new File(['png'], 'photo.png', { type: 'image/png' });
+  addPublicationPhoto(photo('local-1'), file('local-1.png'));
 });
+
 describe('production publication draft', () => {
   it('keeps W-07/W-08 in memory and does no upload before confirmation', () => {
     expect(validatePublication(undefined, true)).toEqual({});
     expect(marketplaceService.uploadImage).not.toHaveBeenCalled();
     expect(marketplaceService.publish).not.toHaveBeenCalled();
   });
-  it('uploads image then creates only the supported payload and clears draft on success', async () => {
-    vi.mocked(marketplaceService.uploadImage).mockResolvedValue('image');
+
+  it('uploads each local photo in order, then publishes the product payload', async () => {
+    addPublicationPhoto(photo('local-2'), file('local-2.png'));
+    vi.mocked(marketplaceService.uploadImage)
+      .mockResolvedValueOnce('image-1')
+      .mockResolvedValueOnce('image-2');
     vi.mocked(marketplaceService.publish).mockResolvedValue({ id: 'created' } as never);
     expect(await confirmPublication()).toMatchObject({ id: 'created' });
+    expect(marketplaceService.uploadImage).toHaveBeenCalledTimes(2);
     expect(marketplaceService.publish).toHaveBeenCalledWith({
       title: 'Libro',
       description: 'Texto',
       price: 25.5,
       campus: 'Villa',
       category: 'Libros',
+      type: 'product',
+      continuous: false,
       condition: 'Usado',
-      imageId: 'image',
+      imageIds: ['image-1', 'image-2'],
     });
     expect(publicationDraft.value.title).toBe('');
-    expect(publicationFile.value).toBeNull();
+    expect(publicationFiles.size).toBe(0);
   });
-  it('retains the draft and uploaded image after a failed POST for a coherent retry', async () => {
-    vi.mocked(marketplaceService.uploadImage).mockResolvedValue('image');
+
+  it('keeps uploaded ids after a failed POST so a retry does not upload again', async () => {
+    vi.mocked(marketplaceService.uploadImage).mockResolvedValue('image-1');
     vi.mocked(marketplaceService.publish)
       .mockRejectedValueOnce(new Error('failed'))
       .mockResolvedValueOnce({ id: 'created' } as never);
     await expect(confirmPublication()).rejects.toThrow('failed');
     expect(publicationDraft.value.title).toBe('Libro');
-    expect(publicationImageId.value).toBe('image');
+    expect(publicationDraft.value.photos[0]!.id).toBe('image-1');
     await confirmPublication();
     expect(marketplaceService.uploadImage).toHaveBeenCalledTimes(1);
+    expect(marketplaceService.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ imageIds: ['image-1'] }),
+    );
   });
-  it('edits using the existing image without reuploading', async () => {
+
+  it('edits with the existing photo ids without reuploading', async () => {
     beginEdit({
       id: 'own',
-      imageId: 'existing',
       title: 'Libro',
       description: 'Texto',
       price: 20,
       campus: 'Villa',
       category: 'books',
+      offerType: 'product',
       condition: 'used',
-      image: { src: '/api/images/existing' },
+      continuous: false,
+      gallery: [
+        { id: 'existing', src: '/api/images/existing' },
+        { id: 'second', src: '/api/images/second' },
+      ],
     } as never);
     vi.mocked(marketplaceService.update).mockResolvedValue({ id: 'own' } as never);
     await confirmPublication();
     expect(marketplaceService.uploadImage).not.toHaveBeenCalled();
     expect(marketplaceService.update).toHaveBeenCalledWith(
       'own',
-      expect.objectContaining({ imageId: 'existing' }),
+      expect.objectContaining({ imageIds: ['existing', 'second'] }),
     );
   });
-  it.each([0, -1, 100000000, 1.234, NaN])(
-    'rejects price outside the backend contract: %s',
-    (price) => {
+
+  it('sends services and tutoring without condition, and continuous only when recurring', async () => {
+    publicationDraft.value.offerType = 'tutoring';
+    publicationDraft.value.condition = '';
+    publicationDraft.value.availability = 'continuous';
+    vi.mocked(marketplaceService.uploadImage).mockResolvedValue('image-1');
+    vi.mocked(marketplaceService.publish).mockResolvedValue({ id: 'created' } as never);
+    await confirmPublication();
+    expect(marketplaceService.publish).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'tutoring', continuous: true, condition: null }),
+    );
+  });
+
+  it('rejects an unsupported price, category or condition', () => {
+    for (const price of [0, -1, 100000000, 1.234, NaN]) {
       publicationDraft.value.price = price;
       expect(validatePublication()).toHaveProperty('price');
-    },
-  );
-  it('rejects unsupported mock categories, conditions and multiple photos', () => {
+    }
+    publicationDraft.value.price = '25.50';
     publicationDraft.value.category = 'tutoring';
-    publicationDraft.value.condition = 'likeNew';
-    publicationDraft.value.photos.push({ id: 'two', name: 'two', src: 'two' });
-    expect(validatePublication(undefined, true)).toMatchObject({
-      category: 'requiredCategory',
-      condition: 'requiredCondition',
-      photos: 'requiredPhotos',
-    });
+    publicationDraft.value.condition = 'broken' as never;
+    expect(validatePublication()).toMatchObject({ condition: 'requiredCondition' });
   });
+
+  it('caps the draft at five photos and moves the chosen photo to the cover position', () => {
+    for (let index = 2; index <= maxListingPhotos; index++)
+      addPublicationPhoto(photo(`local-${index}`), file(`local-${index}.png`));
+    addPublicationPhoto(photo('extra'), file('extra.png'));
+    expect(publicationDraft.value.photos).toHaveLength(maxListingPhotos);
+    expect(publicationFiles.has('extra')).toBe(false);
+    makePublicationCover('local-3');
+    expect(publicationDraft.value.photos.map((item) => item.id)[0]).toBe('local-3');
+    removePublicationPhoto('local-3');
+    expect(publicationFiles.has('local-3')).toBe(false);
+  });
+
+  it('rejects an empty or oversized gallery at confirmation', () => {
+    publicationDraft.value.photos = [];
+    expect(validatePublication(undefined, true)).toMatchObject({ photos: 'requiredPhotos' });
+    publicationDraft.value.photos = Array.from({ length: maxListingPhotos + 1 }, (_, i) =>
+      photo(`extra-${i}`),
+    );
+    expect(validatePublication(undefined, true)).toMatchObject({ photos: 'requiredPhotos' });
+  });
+
   it('clears publication data when the session expires', () => {
     clearSession();
     expect(publicationDraft.value.title).toBe('');
-    expect(publicationFile.value).toBeNull();
+    expect(publicationFiles.size).toBe(0);
   });
 });

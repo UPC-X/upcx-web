@@ -1,6 +1,7 @@
 import { onScopeDispose, ref, shallowRef } from 'vue';
 import { ApiError } from '@/services/apiClient';
 import { chatService } from '@/services/chatService';
+import { refreshUnread } from './unreadStore';
 import type { Conversation } from '@/types/chat';
 export const CHAT_POLL_MS = 5000;
 export const MESSAGE_LIMIT = 2000;
@@ -23,11 +24,23 @@ export function useConversation(id: string, studentId: string) {
     readController?.abort();
     generation++;
   }
+  let markedActivity = '';
+  function markRead(row: Conversation) {
+    if (!row.unreadCount || markedActivity === row.lastActivityAt) return;
+    markedActivity = row.lastActivityAt;
+    chatService
+      .markRead(row.id)
+      .then(refreshUnread)
+      .catch(() => {
+        markedActivity = '';
+      });
+  }
   function accept(row: Conversation) {
     if (row.buyerId !== studentId && row.sellerId !== studentId)
       throw new ApiError('Forbidden', 403);
     conversation.value = row;
     error.value = null;
+    markRead(row);
   }
   function fail(cause: unknown) {
     const status = cause instanceof ApiError ? cause.status : 0;
