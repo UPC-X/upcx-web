@@ -107,7 +107,14 @@ describe('W-01 access state machine', () => {
     access.clearError('password');
     expect(access.notice.value).toBe('');
   });
-  it('keeps the email of a failed sign-in to resend the verification code', async () => {
+  it('starts recovery from the email that failed, since recovery also verifies it', () => {
+    pendingVerificationEmail.value = 'student@upc.edu.pe';
+    expect(mount('forgot').email.value).toBe('student@upc.edu.pe');
+    app?.unmount();
+    host.remove();
+    expect(mount('login').email.value).toBe('');
+  });
+  it('keeps the email of a failed sign-in to offer recovery', async () => {
     pendingVerificationEmail.value = '';
     mocks.login.mockRejectedValue(new ApiError('Credenciales', 401));
     const access = mount('login');

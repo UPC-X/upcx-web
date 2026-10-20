@@ -114,6 +114,10 @@ describe('verification and restoration', () => {
       password: 'long-password',
     });
     await authService.resendVerification('student@upc.edu.pe');
+    expect(JSON.parse(fetcher.mock.calls[2]?.[1].body)).toEqual({
+      email: 'student@upc.edu.pe',
+      challengeId: 'old',
+    });
     expect(verificationChallenge.value?.challengeId).toBe('new');
     await authService.verify('123456');
     expect(JSON.parse(fetcher.mock.calls[3]?.[1].body)).toEqual({

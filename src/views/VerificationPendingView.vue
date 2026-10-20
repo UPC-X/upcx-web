@@ -98,22 +98,21 @@ async function resend() {
         :hint="t('auth.codeHint')"
       /><Button type="submit" :label="t('market.verify')" :loading="busy" :disabled="busy" />
     </form>
-    <form class="auth-form" :aria-busy="busy" @submit.prevent="resend">
-      <AuthField
-        v-if="!verificationChallenge"
-        id="verification-email"
-        v-model="email"
-        :label="t('auth.email')"
-        type="email"
-        autocomplete="email"
-        :disabled="busy"
-      /><Button
+    <!-- Without the sign-up challenge (another tab, a reload, someone else's sign-up), the code
+         that verifies the email and sets the password is the recovery code. -->
+    <form v-if="verificationChallenge" class="auth-form" :aria-busy="busy" @submit.prevent="resend">
+      <Button
         type="submit"
         severity="secondary"
         :label="remaining ? t('market.resendWait', { seconds: remaining }) : t('market.resend')"
         :disabled="busy || remaining > 0"
       />
     </form>
+    <RouterLink v-else class="auth-primary-link" :to="{ name: 'forgot' }"
+      ><i class="pi pi-arrow-right" aria-hidden="true" />{{
+        t('auth.recoverAccessLink')
+      }}</RouterLink
+    >
     <RouterLink class="auth-text-link auth-back" :to="{ name: 'login' }">{{
       t('auth.backLogin')
     }}</RouterLink>

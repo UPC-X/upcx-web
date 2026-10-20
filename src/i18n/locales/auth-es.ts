@@ -10,7 +10,7 @@ export default {
   helpDescription:
     'Crea tu cuenta con tu correo institucional UPC y una contraseña propia de UPC-X. No uses la contraseña de tu correo universitario.',
   helpRecovery:
-    'Para recuperar el acceso, solicita un código por correo e ingresa sus seis dígitos junto con tu nueva contraseña. El código dura 10 minutos.',
+    'Para recuperar el acceso, solicita un código por correo e ingresa sus seis dígitos junto con tu nueva contraseña. El código dura 10 minutos. Si tu correo aún no estaba verificado, este paso también lo verifica.',
   termsModalTitle: 'Términos de uso y privacidad',
   termsIntro:
     'UPC-X es una plataforma para estudiantes de la UPC, orientada a facilitar la compra y venta de productos dentro de la comunidad universitaria.',
@@ -66,7 +66,7 @@ export default {
   firstVisit: '¿Es tu primera vez?',
   registerLink: 'Crea tu cuenta',
   forgotLink: 'Olvidé mi contraseña',
-  resendVerificationLink: '¿Aún no verificas tu correo? Reenvía el código',
+  recoverAccessLink: 'Verifica tu correo o crea una contraseña nueva con un código',
   backLogin: 'Volver a iniciar sesión',
   recoverySentTitle: 'Código solicitado',
   recoverySent: 'Si {email} tiene una cuenta, recibirá un código temporal para continuar.',
@@ -82,7 +82,7 @@ export default {
     'Tu cuenta fue creada. Introduce el código que enviamos a tu correo para verificarla.',
   verificationMissingTitle: 'Registro pendiente',
   verificationMissing:
-    'Escribe tu correo institucional y solicita un nuevo código de verificación.',
+    'Pide un código a tu correo institucional: con él verificas tu correo y eliges tu contraseña.',
   errors: {
     nameRequired: 'Ingresa tu nombre.',
     emailRequired: 'Ingresa tu correo institucional.',
@@ -101,9 +101,9 @@ export default {
   notices: {
     credentialsTitle: 'No pudimos iniciar sesión',
     credentials:
-      'El correo o la contraseña no coinciden, o tu correo aún no está verificado. Revisa tus datos.',
+      'El correo o la contraseña no coinciden, o tu correo aún no está verificado. Si es tu correo, pide un código para entrar.',
     registeredTitle: 'Esta cuenta ya está registrada',
-    registered: 'Inicia sesión o solicita recuperar el acceso.',
+    registered: 'Inicia sesión, o pide un código a tu correo si no recuerdas la contraseña.',
     networkTitle: 'No pudimos conectar',
     network: 'Revisa tu conexión o espera unos minutos y vuelve a intentarlo.',
     rateLimitTitle: 'Espera un momento',
