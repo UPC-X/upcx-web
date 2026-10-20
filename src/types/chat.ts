@@ -6,6 +6,7 @@ export interface ApiConversationSummary extends ApiConversation {
   title: string;
   seller_name: string;
   buyer_name: string;
+  unread_count?: number;
 }
 export interface ApiMessage {
   id: string;
@@ -32,6 +33,7 @@ export interface ConversationSummary {
   buyerName: string;
   createdAt: string;
   lastActivityAt: string;
+  unreadCount: number;
 }
 export interface Message {
   id: string;

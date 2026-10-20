@@ -4,13 +4,14 @@ import { useMarketplace } from './useMarketplace';
 import { marketplaceService } from '@/services/marketplaceService';
 vi.mock('@/services/marketplaceService', () => ({
   marketplaceService: {
-    listings: vi.fn(),
+    listingsPage: vi.fn(),
     favorites: vi.fn(),
     ownListings: vi.fn(),
     setFavorite: vi.fn(),
   },
 }));
 const item = (id: string, saved = false) => ({ id, title: id, saved }) as never;
+const page = (rows: unknown[], total: number | null = null) => ({ items: rows as never[], total });
 let scope: ReturnType<typeof effectScope>;
 beforeEach(() => {
   scope = effectScope();
@@ -21,13 +22,13 @@ beforeEach(() => {
 afterEach(() => scope.stop());
 describe('real collection state', () => {
   it('sends applied backend filters and merges paginated favorite state', async () => {
-    vi.mocked(marketplaceService.listings).mockResolvedValue([item('a'), item('b')]);
+    vi.mocked(marketplaceService.listingsPage).mockResolvedValue(page([item('a'), item('b')], 2));
     vi.mocked(marketplaceService.favorites).mockResolvedValue([item('b', true)]);
     const state = scope.run(() =>
       useMarketplace('catalog', () => ({ q: 'book', campus: 'Villa', category: 'Libros' })),
     )!;
     await state.load();
-    expect(marketplaceService.listings).toHaveBeenCalledWith({
+    expect(marketplaceService.listingsPage).toHaveBeenCalledWith({
       q: 'book',
       campus: 'Villa',
       category: 'Libros',
@@ -35,36 +36,37 @@ describe('real collection state', () => {
       offset: 0,
     });
     expect(state.listings.value.map((row) => row.saved)).toEqual([false, true]);
+    expect(state.total.value).toBe(2);
   });
   it('loads subsequent pages with offset and resets offset on a new search', async () => {
-    vi.mocked(marketplaceService.listings)
-      .mockResolvedValueOnce(Array.from({ length: 24 }, (_, index) => item(String(index))))
-      .mockResolvedValueOnce([item('24')])
-      .mockResolvedValueOnce([]);
+    vi.mocked(marketplaceService.listingsPage)
+      .mockResolvedValueOnce(page(Array.from({ length: 24 }, (_, index) => item(String(index)))))
+      .mockResolvedValueOnce(page([item('24')]))
+      .mockResolvedValueOnce(page([]));
     const state = scope.run(() => useMarketplace('catalog'))!;
     await state.load();
     expect(state.more.value).toBe(true);
     await state.load(true);
     expect(state.listings.value).toHaveLength(25);
-    expect(marketplaceService.listings).toHaveBeenNthCalledWith(2, { limit: 24, offset: 24 });
+    expect(marketplaceService.listingsPage).toHaveBeenNthCalledWith(2, { limit: 24, offset: 24 });
     await state.load();
-    expect(marketplaceService.listings).toHaveBeenNthCalledWith(3, { limit: 24, offset: 0 });
+    expect(marketplaceService.listingsPage).toHaveBeenNthCalledWith(3, { limit: 24, offset: 0 });
     expect(state.more.value).toBe(false);
   });
   it('ignores an obsolete slow response after filters change', async () => {
-    let resolve!: (value: never[]) => void;
-    vi.mocked(marketplaceService.listings)
+    let resolve!: (value: ReturnType<typeof page>) => void;
+    vi.mocked(marketplaceService.listingsPage)
       .mockImplementationOnce(
         () =>
           new Promise((done) => {
             resolve = done;
           }),
       )
-      .mockResolvedValueOnce([item('new')]);
+      .mockResolvedValueOnce(page([item('new')]));
     const state = scope.run(() => useMarketplace('catalog'))!;
     const pending = state.load();
     await state.load();
-    resolve([item('old')]);
+    resolve(page([item('old')]));
     await pending;
     expect(state.listings.value[0]?.id).toBe('new');
   });
@@ -88,7 +90,7 @@ describe('real collection state', () => {
     expect(marketplaceService.setFavorite).toHaveBeenLastCalledWith('saved', true);
   });
   it('leaves favorite state unchanged after a rejected mutation', async () => {
-    vi.mocked(marketplaceService.listings).mockResolvedValue([item('a')]);
+    vi.mocked(marketplaceService.listingsPage).mockResolvedValue(page([item('a')]));
     vi.mocked(marketplaceService.setFavorite).mockRejectedValueOnce(new Error('failed'));
     const state = scope.run(() => useMarketplace('catalog'))!;
     await state.load();

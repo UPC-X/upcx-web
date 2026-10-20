@@ -4,7 +4,7 @@ import { nextTick } from 'vue';
 import AccessView from '@/views/AccessView.vue';
 import VerificationPendingView from '@/views/VerificationPendingView.vue';
 import { ApiError, onUnauthorized } from '@/services/apiClient';
-import { clearSession, restoreSession } from '@/services/authService';
+import { clearSession, currentStudent, restoreSession } from '@/services/authService';
 import MarketplaceView from '@/views/MarketplaceView.vue';
 import ListingView from '@/views/ListingView.vue';
 import PublicationView from '@/views/PublicationView.vue';
@@ -117,7 +117,11 @@ export const router = createRouter({
       name: 'verification-pending',
       component: VerificationPendingView,
     },
-    { path: '/:pathMatch(.*)*', redirect: { name: 'register' } },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('@/views/NotFoundView.vue'),
+    },
   ],
   scrollBehavior: (to) => (to.hash ? { el: to.hash, top: 24 } : { top: 0 }),
 });
@@ -127,7 +131,14 @@ onUnauthorized(() => {
   if (router.currentRoute.value.meta.requiresSession) void router.replace({ name: 'login' });
 });
 router.beforeEach(async (to) => {
-  if (!to.meta.requiresSession) return true;
+  if (!to.meta.requiresSession) {
+    // A student already signed in this tab goes to the catalog. Uses only in-memory state: access pages make no API calls.
+    const signedIn =
+      !!currentStudent.value &&
+      to.path.startsWith('/acceso/') &&
+      to.name !== 'verification-pending';
+    return signedIn ? { name: 'catalog' } : true;
+  }
   try {
     await restoreSession();
     return true;
@@ -138,7 +149,24 @@ router.beforeEach(async (to) => {
   }
 });
 router.afterEach((to) => {
-  document.title = typeof to.meta.title === 'string' ? to.meta.title : 'UPC-X';
+  const titles: Record<string, string> = {
+    catalog: 'Inicio',
+    saved: 'Guardados',
+    chats: 'Chats',
+    publication: 'Publicar',
+    profile: 'Perfil',
+    login: 'Iniciar sesión',
+    register: 'Crear cuenta',
+    forgot: 'Recuperar acceso',
+    reset: 'Restablecer contraseña',
+    'verification-pending': 'Verificación',
+    help: 'Ayuda',
+    terms: 'Términos',
+    support: 'Soporte',
+    'not-found': 'Página no encontrada',
+  };
+  const page = typeof to.meta.title === 'string' ? to.meta.title : titles[String(to.name)];
+  document.title = page ? `${page} · UPC-X` : 'UPC-X';
   void nextTick(() =>
     (
       document.getElementById(to.hash.slice(1)) ??

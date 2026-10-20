@@ -104,4 +104,18 @@ describe('real deal contract', () => {
       await expect(dealService.accept('chat')).rejects.toEqual(new ApiError('Rejected', status));
     },
   );
+  it('reschedules with a PUT to the same deal path', async () => {
+    fetcher.mockResolvedValueOnce(ok(detail));
+    const input = {
+      price: 15,
+      campus: 'Villa' as const,
+      meetingPoint: 'Biblioteca',
+      meetingAt: '2099-12-01T15:30:00.000Z',
+    };
+    await dealService.update('chat', input);
+    const [url, init] = fetcher.mock.calls[1]!;
+    expect(url).toMatch(/\/api\/conversations\/chat\/deal$/);
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body)).toEqual(input);
+  });
 });

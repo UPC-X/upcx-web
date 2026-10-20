@@ -8,6 +8,7 @@ export function useMarketplace(mode: CollectionMode, query: () => ListingQuery =
     error = ref(false),
     actionError = ref(false);
   const more = ref(false),
+    total = ref<number | null>(null),
     saving = ref(new Set<string>()),
     removed = ref<Listing | null>(null);
   let version = 0,
@@ -26,6 +27,15 @@ export function useMarketplace(mode: CollectionMode, query: () => ListingQuery =
       if (page.length < 100) return ids;
     }
   }
+  async function fetchPage(start: number) {
+    if (mode === 'saved') {
+      return { items: await marketplaceService.favorites({ limit, offset: start }), total: null };
+    }
+    if (mode === 'own') {
+      return { items: await marketplaceService.ownListings({ limit, offset: start }), total: null };
+    }
+    return marketplaceService.listingsPage({ ...query(), limit, offset: start });
+  }
   async function load(append = false) {
     const request = ++version;
     const start = append ? offset : 0;
@@ -36,25 +46,23 @@ export function useMarketplace(mode: CollectionMode, query: () => ListingQuery =
       more.value = false;
     }
     try {
-      const [page, favorites] = await Promise.all([
-        mode === 'saved'
-          ? marketplaceService.favorites({ limit, offset: start })
-          : mode === 'own'
-            ? marketplaceService.ownListings({ limit, offset: start })
-            : marketplaceService.listings({ ...query(), limit, offset: start }),
+      const [result, favorites] = await Promise.all([
+        fetchPage(start),
         mode === 'catalog' ? favoriteIds() : Promise.resolve(new Set<string>()),
       ]);
       if (request !== version || disposed) return;
-      const result =
+      const page = result.items;
+      total.value = result.total;
+      const rows =
         mode === 'catalog'
           ? page.map((item) => ({ ...item, saved: favorites.has(item.id) }))
           : page;
       listings.value = append
         ? [
             ...listings.value,
-            ...result.filter((item) => !listings.value.some((previous) => previous.id === item.id)),
+            ...rows.filter((item) => !listings.value.some((previous) => previous.id === item.id)),
           ]
-        : result;
+        : rows;
       offset = start + page.length;
       more.value = page.length === limit;
     } catch {
@@ -100,5 +108,17 @@ export function useMarketplace(mode: CollectionMode, query: () => ListingQuery =
       saving.value.delete(item.id);
     }
   }
-  return { listings, loading, error, actionError, more, saving, removed, load, toggleSaved, undo };
+  return {
+    listings,
+    loading,
+    error,
+    actionError,
+    more,
+    total,
+    saving,
+    removed,
+    load,
+    toggleSaved,
+    undo,
+  };
 }

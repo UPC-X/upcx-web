@@ -17,6 +17,7 @@ const row = (ids: string[] = []): Conversation => ({
   title: 'Libro',
   createdAt: '2026-10-08T10:00:00Z',
   lastActivityAt: '2026-10-08T10:00:00Z',
+  unreadCount: 0,
   campus: 'Villa',
   price: 12,
   listingStatus: 'available',

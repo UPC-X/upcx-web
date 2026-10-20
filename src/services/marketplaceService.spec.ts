@@ -74,7 +74,9 @@ describe('real marketplace contract', () => {
       campus: 'Villa' as const,
       category: 'Libros' as const,
       condition: 'Usado' as const,
-      imageId,
+      type: 'product' as const,
+      continuous: false,
+      imageIds: [imageId],
     };
     await marketplaceService.publish(input);
     expect(JSON.parse(fetcher.mock.calls[2]![1].body)).toEqual(input);
@@ -82,6 +84,53 @@ describe('real marketplace contract', () => {
       expect(call[1].credentials).toBe('include');
       expect(new Headers(call[1].headers).get('X-UPCX-Client')).toBe('web');
     }
+  });
+  it('sends catalog filters as query parameters and reads X-Total-Count', async () => {
+    fetcher.mockResolvedValueOnce({
+      ok: true,
+      json: async () => [row],
+      headers: new Headers({ 'X-Total-Count': '42' }),
+    });
+    const page = await marketplaceService.listingsPage({
+      q: 'libro',
+      campus: 'Villa',
+      category: 'Libros',
+      type: 'product',
+      condition: 'Como nuevo',
+      min_price: 0,
+      max_price: 80,
+      sort: 'price_desc',
+      limit: 24,
+      offset: 0,
+    });
+    const url = new URL(fetcher.mock.calls[1]![0] as string);
+    expect(url.pathname).toBe('/api/listings');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      q: 'libro',
+      campus: 'Villa',
+      category: 'Libros',
+      type: 'product',
+      condition: 'Como nuevo',
+      min_price: '0',
+      max_price: '80',
+      sort: 'price_desc',
+      limit: '24',
+      offset: '0',
+    });
+    expect(page.total).toBe(42);
+    expect(page.items[0]!.id).toBe('listing');
+  });
+  it('reports no total when the server does not send X-Total-Count', async () => {
+    fetcher.mockResolvedValueOnce(ok([row]));
+    expect((await marketplaceService.listingsPage({ limit: 24, offset: 0 })).total).toBeNull();
+  });
+  it('changes listing status with a PUT to the status path', async () => {
+    fetcher.mockResolvedValueOnce(ok(row));
+    await marketplaceService.setStatus('listing', 'paused');
+    const call = fetcher.mock.calls[1]!;
+    expect(call[0]).toBe('https://api.example.test/api/listings/listing/status');
+    expect(call[1].method).toBe('PUT');
+    expect(JSON.parse(call[1].body)).toEqual({ status: 'paused' });
   });
   it('uses full PUT payload to edit and DELETE to withdraw', async () => {
     fetcher.mockResolvedValue(ok(row));
@@ -92,7 +141,9 @@ describe('real marketplace contract', () => {
       campus: 'Villa' as const,
       category: 'Libros' as const,
       condition: 'Usado' as const,
-      imageId: 'image',
+      type: 'product' as const,
+      continuous: false,
+      imageIds: ['image'],
     };
     await marketplaceService.update('listing', input);
     await marketplaceService.withdraw('listing');
@@ -126,6 +177,70 @@ describe('real marketplace contract', () => {
       path: '/conversaciones/conversation',
     });
     expect(fetcher.mock.calls[1]![0]).toContain('/listings/listing/contact');
+  });
+  it('loads completed history by role with page parameters and maps each deal', async () => {
+    fetcher.mockResolvedValueOnce(
+      ok([
+        {
+          deal_id: 'deal',
+          conversation_id: 'conversation',
+          listing_id: 'listing',
+          title: 'Libro',
+          price: 12.5,
+          campus: 'Villa',
+          meeting_at: '2026-10-07T12:00:00Z',
+          counterpart_name: 'Buyer',
+          reviewed: false,
+        },
+      ]),
+    );
+    const rows = await marketplaceService.history('selling', { limit: 20, offset: 40 });
+    const url = new URL(fetcher.mock.calls[1]![0] as string);
+    expect(url.pathname).toBe('/api/me/history');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      role: 'selling',
+      limit: '20',
+      offset: '40',
+    });
+    expect(rows).toEqual([
+      {
+        id: 'deal',
+        conversationId: 'conversation',
+        listingId: 'listing',
+        title: 'Libro',
+        price: 12.5,
+        campus: 'Villa',
+        meetingAt: '2026-10-07T12:00:00Z',
+        counterpartName: 'Buyer',
+        reviewed: false,
+      },
+    ]);
+  });
+  it('maps sales and the full rating distribution from the public profile', async () => {
+    fetcher.mockResolvedValueOnce(
+      ok({
+        id: 'seller',
+        name: 'Seller',
+        rating: 4,
+        review_count: 4,
+        sales_count: 3,
+        rating_breakdown: { '1': 0, '2': 0, '3': 1, '4': 1, '5': 2 },
+        reviews: [],
+      }),
+    );
+    expect(await marketplaceService.student('seller')).toMatchObject({
+      salesCount: 3,
+      ratingBreakdown: { 1: 0, 2: 0, 3: 1, 4: 1, 5: 2 },
+    });
+  });
+  it('defaults sales and rating distribution when the server omits them', async () => {
+    fetcher.mockResolvedValueOnce(
+      ok({ id: 'seller', name: 'Seller', rating: 0, review_count: 0, reviews: [] }),
+    );
+    expect(await marketplaceService.student('seller')).toMatchObject({
+      salesCount: 0,
+      ratingBreakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    });
   });
   it('notifies session expiry on a protected API 401', async () => {
     const expired = vi.fn();

@@ -9,7 +9,7 @@ import AppShell from '@/layouts/AppShell.vue';
 import CatalogFilters from '@/components/catalog/CatalogFilters.vue';
 import CatalogCard from '@/components/catalog/CatalogCard.vue';
 import { emptyFilters } from '@/features/catalog/types';
-import { apiCategory } from '@/mappers/marketplace';
+import { apiCategory, apiCondition, apiSort } from '@/mappers/marketplace';
 import { currentStudent } from '@/services/authService';
 import { useMarketplace, type CollectionMode } from '@/features/catalog/useMarketplace';
 const props = withDefaults(defineProps<{ mode?: CollectionMode }>(), { mode: 'catalog' });
@@ -19,12 +19,31 @@ const query = ref(''),
   mobileFilters = ref(false);
 const draft = reactive(emptyFilters()),
   applied = ref(emptyFilters());
-const { listings, loading, error, actionError, more, saving, removed, load, toggleSaved, undo } =
-  useMarketplace(props.mode, () => ({
-    q: appliedQuery.value,
-    campus: applied.value.campus,
-    category: applied.value.categories[0] ? apiCategory(applied.value.categories[0]) : '',
-  }));
+const invalidRange = computed(
+  () => draft.maxPrice !== '' && Number(draft.minPrice) > Number(draft.maxPrice),
+);
+const {
+  listings,
+  loading,
+  error,
+  actionError,
+  more,
+  total,
+  saving,
+  removed,
+  load,
+  toggleSaved,
+  undo,
+} = useMarketplace(props.mode, () => ({
+  q: appliedQuery.value,
+  campus: applied.value.campus,
+  category: applied.value.categories[0] ? apiCategory(applied.value.categories[0]) : '',
+  type: applied.value.offerType,
+  condition: apiCondition(applied.value.condition),
+  min_price: applied.value.minPrice,
+  max_price: applied.value.maxPrice,
+  sort: apiSort(applied.value.sort),
+}));
 const title = computed(() =>
   props.mode === 'saved'
     ? t('preview.savedPage.title')
@@ -37,6 +56,7 @@ function search() {
   void load();
 }
 function apply() {
+  if (invalidRange.value) return;
   applied.value = { ...draft, categories: [...draft.categories] };
   mobileFilters.value = false;
   void load();
@@ -67,7 +87,7 @@ onMounted(() => void load());
           v-model="draft"
           production
           id-prefix="desktop"
-          :invalid-range="false"
+          :invalid-range="invalidRange"
           @apply="apply"
           @clear="clear"
         />
@@ -132,7 +152,7 @@ onMounted(() => void load());
         <template v-if="listings.length"
           ><div class="preview-results-heading">
             <h2>{{ mode === 'catalog' ? t('preview.recent') : title }}</h2>
-            <p role="status">{{ t('market.count', { count: listings.length }) }}</p>
+            <p role="status">{{ t('market.count', { count: total ?? listings.length }) }}</p>
           </div>
           <div class="preview-card-grid">
             <CatalogCard
@@ -160,7 +180,7 @@ onMounted(() => void load());
         v-model="draft"
         production
         id-prefix="mobile"
-        :invalid-range="false"
+        :invalid-range="invalidRange"
         @apply="apply"
         @clear="clear"
     /></Dialog>

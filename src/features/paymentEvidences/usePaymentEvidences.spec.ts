@@ -39,6 +39,7 @@ const row: Conversation = {
   listingStatus: 'reserved',
   createdAt: receipt.createdAt,
   lastActivityAt: receipt.createdAt,
+  unreadCount: 0,
   reviews: [],
   messages: [],
   deal: {

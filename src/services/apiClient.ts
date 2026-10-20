@@ -68,6 +68,18 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await request(path, init)).json().catch(() => undefined) as Promise<T>;
 }
+
+/** Like apiRequest, plus the X-Total-Count header that list endpoints send. */
+export async function apiRequestPage<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<{ data: T; total: number | null }> {
+  const response = await request(path, init);
+  const data = (await response.json().catch(() => undefined)) as T;
+  const header = response.headers?.get('X-Total-Count');
+  const total = header == null ? Number.NaN : Number(header);
+  return { data, total: Number.isFinite(total) ? total : null };
+}
 export async function apiImageRequest(path: string, signal?: AbortSignal): Promise<Blob> {
   const response = await request(path, { signal, cache: 'no-store' });
   const blob = await response.blob();

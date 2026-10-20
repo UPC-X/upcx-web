@@ -237,6 +237,9 @@ onMounted(() => {
               <strong>{{ participantName(row, studentId) }}</strong>
               <p>{{ row.title }}</p>
               <small>{{ t('chat.activity', { date: activity(row.lastActivityAt) }) }}</small>
+              <span v-if="row.unreadCount > 0" class="preview-trust-badge">{{
+                t('chat.unreadCount', { count: row.unreadCount })
+              }}</span>
             </div>
           </RouterLink>
         </nav>

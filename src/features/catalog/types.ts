@@ -19,7 +19,7 @@ export interface CatalogListing {
   seller: { name: string; verified: boolean };
   image: { src: string; alt: string };
   saved: boolean;
-  status?: 'available' | 'reserved' | 'sold' | 'withdrawn';
+  status?: 'available' | 'paused' | 'reserved' | 'sold' | 'withdrawn';
 }
 export interface CatalogFilters {
   campus: Campus | '';
@@ -28,6 +28,7 @@ export interface CatalogFilters {
   condition: Condition | '';
   minPrice: string | number;
   maxPrice: string | number;
+  sort?: CatalogSort;
 }
 export interface ListingDetails {
   seller: {
@@ -48,5 +49,13 @@ export interface CatalogSource {
   setSaved(id: string, saved: boolean): Promise<void>;
 }
 export function emptyFilters(): CatalogFilters {
-  return { campus: '', categories: [], offerType: '', condition: '', minPrice: '0', maxPrice: '' };
+  return {
+    campus: '',
+    categories: [],
+    offerType: '',
+    condition: '',
+    minPrice: '0',
+    maxPrice: '',
+    sort: 'recent',
+  };
 }

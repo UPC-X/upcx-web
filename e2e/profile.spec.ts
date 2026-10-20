@@ -65,7 +65,7 @@ test.beforeEach(async ({ page }) => {
   );
   await page.route('**/api/conversations?*', (route) => route.fulfill({ json: [] }));
 });
-test('W14 identity, local language persistence and no fabricated editable account/payment fields', async ({
+test('W14 identity, account form, local language persistence and no mutations before saving', async ({
   page,
 }) => {
   const mutations: string[] = [];
@@ -83,12 +83,11 @@ test('W14 identity, local language persistence and no fabricated editable accoun
     .getByRole('navigation', { name: 'Opciones de mi cuenta' })
     .getByRole('link', { name: 'Datos y preferencias', exact: true })
     .click();
+  await expect(page.getByLabel('Nombre', { exact: true })).toHaveValue(student.name);
+  await expect(page.getByLabel('Teléfono para cobros', { exact: true })).toHaveValue('');
   await expect(
-    page.getByText('La configuración de datos de cobro todavía no está disponible.', {
-      exact: true,
-    }),
+    page.getByText('Tu correo institucional no se puede cambiar.', { exact: true }),
   ).toBeVisible();
-  await expect(page.locator('input')).toHaveCount(0);
   await page.getByLabel('Idioma en este navegador', { exact: true }).selectOption('en_US');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your space in UPC-X.');
   await expect(
@@ -102,6 +101,110 @@ test('W14 identity, local language persistence and no fabricated editable accoun
   expect(mutations).toEqual([]);
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['upcx-locale']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+test('W14 account form validates locally and saves only the real profile contract', async ({
+  page,
+}) => {
+  const bodies: unknown[] = [];
+  let rejectSave = false;
+  await page.route('**/api/me/profile', (route) => {
+    bodies.push(route.request().postDataJSON());
+    if (rejectSave) return route.fulfill({ status: 500, json: { message: 'Error' } });
+    return route.fulfill({
+      json: {
+        ...student,
+        campus: 'Villa',
+        career: 'Ingeniería de Sistemas',
+        cycle: '6',
+        language: 'es',
+        payment_phone: '+51 987 654 321',
+      },
+    });
+  });
+  await page.goto('/perfil?section=preferencias');
+  await page.getByLabel('Teléfono para cobros', { exact: true }).fill('abc');
+  await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect(
+    page.getByText('Usa de 6 a 20 dígitos, espacios o +.', { exact: true }),
+  ).toBeVisible();
+  expect(bodies).toEqual([]);
+  await page.getByLabel('Teléfono para cobros', { exact: true }).fill('+51 987 654 321');
+  await page.getByLabel('Campus', { exact: true }).selectOption('Villa');
+  await page.getByLabel('Carrera', { exact: true }).fill('Ingeniería de Sistemas');
+  await page.getByLabel('Ciclo', { exact: true }).fill('6');
+  await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect(page.getByText('Cambios guardados.', { exact: true })).toBeVisible();
+  expect(bodies).toEqual([
+    {
+      name: student.name,
+      campus: 'Villa',
+      career: 'Ingeniería de Sistemas',
+      cycle: '6',
+      language: 'es',
+      paymentPhone: '+51 987 654 321',
+    },
+  ]);
+  rejectSave = true;
+  await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect(
+    page.getByText('No se pudieron guardar los cambios. Vuelve a intentarlo.', { exact: true }),
+  ).toBeVisible();
+});
+test('W14 history separates completed purchases and sales and pages each role', async ({
+  page,
+}) => {
+  const deals = (role: string) =>
+    Array.from({ length: 21 }, (_, i) => ({
+      deal_id: role + '-' + i,
+      conversation_id: 'conversation-' + role + '-' + i,
+      listing_id: 'listing-' + i,
+      title: role + ' ' + i,
+      price: 20,
+      campus: 'Villa',
+      meeting_at: '2026-10-08T12:00:00Z',
+      counterpart_name: 'Contraparte',
+      reviewed: role === 'buying' && i === 0,
+    }));
+  await page.route('**/api/me/history?*', (route) => {
+    const role = new URL(route.request().url()).searchParams.get('role') ?? 'buying';
+    return route.fulfill({ json: pagination(route.request().url(), deals(role)) });
+  });
+  await page.goto('/perfil?section=historial');
+  await expect(page.getByRole('button', { name: 'Compras', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.profile-conversations li')).toHaveCount(20);
+  await expect(page.getByText('Reseña enviada', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Ver más', exact: true }).click();
+  await expect(page.locator('.profile-conversations li')).toHaveCount(21);
+  await page.getByRole('button', { name: 'Ventas', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Ventas', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.profile-conversations li')).toHaveCount(20);
+  await expect(page.getByText('Reseña enviada', { exact: true })).toHaveCount(0);
+});
+test('W14 reputation shows completed sales and the rating distribution', async ({ page }) => {
+  await page.route('**/api/students/owner?*', (route) =>
+    route.fulfill({
+      json: {
+        ...student,
+        rating: 4,
+        review_count: 4,
+        sales_count: 3,
+        rating_breakdown: { '1': 0, '2': 0, '3': 1, '4': 1, '5': 2 },
+        reviews: [],
+      },
+    }),
+  );
+  await page.goto('/perfil?section=reputacion');
+  await expect(page.getByText('Ventas completadas: 3', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Distribución de calificaciones', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.closeout-breakdown li')).toHaveCount(5);
 });
 test('W14 own listings reuse marketplace cards, show all four real states and paginate filtered loaded rows', async ({
   page,
@@ -250,6 +353,9 @@ test('W14 logout cancel, server failure, duplicate guard, success and protected 
   await nav.getByRole('link', { name: 'Mi perfil', exact: true }).click();
   await openAccountMenu(page);
   await nav.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }),
+  ).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Volver', exact: true }).click();
   expect(posts).toBe(0);
   await expect(page.locator('.profile-identity')).toContainText(student.email);

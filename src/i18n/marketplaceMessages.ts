@@ -33,6 +33,10 @@ const es = {
   edit: 'Editar aviso',
   withdraw: 'Retirar aviso',
   confirmWithdraw: '¿Quieres retirar este aviso?',
+  pause: 'Pausar',
+  resume: 'Reactivar',
+  markSold: 'Marcar como vendido',
+  confirmSold: '¿Quieres marcar este aviso como vendido? No se puede deshacer.',
   cancel: 'Cancelar',
   profile: 'Mi perfil',
   sellerProfile: 'Perfil del vendedor',
@@ -46,6 +50,7 @@ const es = {
   invalidLength: 'Revisa la longitud del título o la descripción.',
   states: {
     available: 'Disponible',
+    paused: 'Pausado',
     reserved: 'Reservado',
     sold: 'Vendido',
     withdrawn: 'Retirado',
@@ -81,6 +86,10 @@ const en = {
   edit: 'Edit listing',
   withdraw: 'Withdraw listing',
   confirmWithdraw: 'Withdraw this listing?',
+  pause: 'Pause',
+  resume: 'Resume',
+  markSold: 'Mark as sold',
+  confirmSold: 'Mark this listing as sold? This cannot be undone.',
   cancel: 'Cancel',
   profile: 'My profile',
   sellerProfile: 'Seller profile',
@@ -92,7 +101,13 @@ const en = {
   image: 'Listing image',
   priceError: 'Enter a price from S/ 0.01 to S/ 99,999,999.99 with up to two decimal places.',
   invalidLength: 'Check the title or description length.',
-  states: { available: 'Available', reserved: 'Reserved', sold: 'Sold', withdrawn: 'Withdrawn' },
+  states: {
+    available: 'Available',
+    paused: 'Paused',
+    reserved: 'Reserved',
+    sold: 'Sold',
+    withdrawn: 'Withdrawn',
+  },
 };
 export function installMarketplaceMessages() {
   installPreviewMessages();

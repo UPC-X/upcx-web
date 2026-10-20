@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'primevue/button';
 import type { ListingPhoto } from '@/features/listings/types';
 import { validPhotoFile } from '@/features/listings/validation';
 import PublicationSteps from './PublicationSteps.vue';
-const props = defineProps<{ photos: ListingPhoto[]; missing: boolean; single?: boolean }>();
+const props = withDefaults(
+  defineProps<{ photos: ListingPhoto[]; missing: boolean; limit?: number }>(),
+  { limit: 5 },
+);
+const full = computed(() => props.photos.length >= props.limit);
 const emit = defineEmits<{
   add: [photos: ListingPhoto[]];
-  file: [file: File];
+  file: [photo: ListingPhoto, file: File];
   remove: [id: string];
   cover: [id: string];
   back: [];
@@ -32,7 +36,8 @@ async function readPhoto(file: File): Promise<string> {
 }
 async function selectFiles(event: Event) {
   const input = event.target as HTMLInputElement;
-  const files = [...(input.files ?? [])].slice(0, props.single ? 1 : undefined);
+  const room = Math.max(props.limit - props.photos.length, 0);
+  const files = [...(input.files ?? [])].slice(0, room);
   if (!files.length || busy.value) return;
   busy.value = true;
   error.value = false;
@@ -40,8 +45,9 @@ async function selectFiles(event: Event) {
   for (const file of files) {
     try {
       if (!(await validPhotoFile(file))) throw new Error('Invalid image');
-      accepted.push({ id: crypto.randomUUID(), src: await readPhoto(file), name: file.name });
-      if (props.single) emit('file', file);
+      const photo = { id: crypto.randomUUID(), src: await readPhoto(file), name: file.name };
+      accepted.push(photo);
+      emit('file', photo, file);
     } catch {
       error.value = true;
     }
@@ -65,7 +71,7 @@ async function cover(id: string) {
   <section class="seller-panel" :aria-busy="busy">
     <PublicationSteps :step="2" />
     <h2>{{ t('seller.photos.title') }}</h2>
-    <p class="seller-photo-intro">{{ t(single ? 'market.oneImage' : 'seller.photos.intro') }}</p>
+    <p class="seller-photo-intro">{{ t('seller.photos.intro') }}</p>
     <aside v-if="error" class="seller-error" role="alert">
       <i class="pi pi-exclamation-triangle" aria-hidden="true" />
       <div>
@@ -98,18 +104,16 @@ async function cover(id: string) {
       </div>
       <div class="seller-upload">
         <label for="seller-photos"
-          ><i class="pi pi-upload" aria-hidden="true" /><span>{{
-            t(single ? 'market.chooseImage' : 'seller.photos.add')
-          }}</span
+          ><i class="pi pi-upload" aria-hidden="true" /><span>{{ t('seller.photos.add') }}</span
           ><small id="seller-photo-help">{{ t('seller.photos.limits') }}</small></label
         ><input
           id="seller-photos"
           ref="fileInput"
           type="file"
           accept="image/jpeg,image/png"
-          :multiple="!single"
-          :disabled="busy"
-          :aria-label="t(single ? 'market.chooseImage' : 'seller.photos.choose')"
+          multiple
+          :disabled="busy || full"
+          :aria-label="t('seller.photos.choose')"
           :aria-invalid="error || missing"
           :aria-describedby="
             error
@@ -123,6 +127,7 @@ async function cover(id: string) {
       </div>
     </div>
     <p v-if="busy" role="status">{{ t('seller.photos.reading') }}</p>
+    <p v-else-if="full" role="status">{{ t('seller.photos.full', { count: limit }) }}</p>
     <p v-if="missing" id="seller-photo-missing" class="seller-field-error" role="alert">
       {{ t('seller.errors.requiredPhotos') }}
     </p>

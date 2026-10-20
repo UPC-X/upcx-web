@@ -10,16 +10,16 @@ import ListingReferenceCard from '@/components/catalog/ListingReferenceCard.vue'
 import {
   publicationDraft as draft,
   publicationStep as step,
-  publicationFile,
-  publicationImageId,
   editingListingId,
   publishing,
-  selectPublicationFile,
+  addPublicationPhoto,
+  makePublicationCover,
+  removePublicationPhoto,
   validatePublication,
   resetPublication,
 } from '@/features/listings/publicationState';
 import { usePublicationPresentation } from '@/features/listings/usePublicationPresentation';
-import type { DraftErrors, ListingPhoto } from '@/features/listings/types';
+import type { DraftErrors } from '@/features/listings/types';
 const { t } = useI18n(),
   router = useRouter();
 const errors = ref<DraftErrors>({});
@@ -44,14 +44,6 @@ async function preview() {
   }
   await router.push({ name: 'publication-review' });
 }
-function photos(items: ListingPhoto[]) {
-  draft.value.photos = items.slice(0, 1);
-}
-function remove() {
-  draft.value.photos = [];
-  publicationFile.value = null;
-  publicationImageId.value = '';
-}
 async function cancel() {
   const id = editingListingId.value;
   resetPublication();
@@ -65,7 +57,6 @@ async function cancel() {
       <h1 id="page-title" tabindex="-1">
         {{ t(editingListingId ? 'market.edit' : 'seller.publish') }}
       </h1>
-      <p>{{ t('market.oneImage') }}</p>
     </section>
     <div class="seller-form-grid">
       <PublicationForm
@@ -79,13 +70,11 @@ async function cancel() {
         @cancel="cancel"
       /><PublicationPhotos
         v-else
-        single
         :photos="draft.photos"
         :missing="!!errors.photos"
-        @file="selectPublicationFile"
-        @add="photos"
-        @remove="remove"
-        @cover="() => {}"
+        @file="addPublicationPhoto"
+        @remove="removePublicationPhoto"
+        @cover="makePublicationCover"
         @back="step = 1"
         @preview="preview"
       /><ListingReferenceCard

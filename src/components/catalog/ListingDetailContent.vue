@@ -66,7 +66,7 @@ const { t } = useI18n();
       </p>
       <strong class="preview-detail-price">{{ price }}</strong>
       <dl class="preview-detail-facts">
-        <div>
+        <div v-if="listing.offerType === 'product' || conditionLabel">
           <dt>{{ t('preview.condition') }}</dt>
           <dd>{{ conditionLabel ?? t('preview.conditions.' + listing.condition) }}</dd>
         </div>

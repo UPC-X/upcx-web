@@ -4,12 +4,20 @@ import { useI18n } from 'vue-i18n';
 import Button from 'primevue/button';
 import { useStudentReputation } from '@/features/closeout/useStudentReputation';
 import { closeoutErrorKey } from '@/i18n/closeoutMessages';
-const props = withDefaults(defineProps<{ id: string; revision?: string }>(), { revision: '' });
+const props = withDefaults(
+  defineProps<{ id: string; revision?: string; showBreakdown?: boolean }>(),
+  { revision: '', showBreakdown: false },
+);
 const { t, locale } = useI18n();
 const { profile, loading, error, more, load } = useStudentReputation(
   computed(() => props.id),
   computed(() => props.revision),
 );
+// Share of the received reviews that gave each star count, for the distribution bars.
+function share(stars: number) {
+  const total = profile.value?.reviewCount ?? 0;
+  return total ? ((profile.value?.ratingBreakdown[stars] ?? 0) / total) * 100 : 0;
+}
 function date(value: string) {
   return new Intl.DateTimeFormat(locale.value === 'en_US' ? 'en-US' : 'es-PE', {
     dateStyle: 'long',
@@ -49,6 +57,21 @@ function date(value: string) {
             : t('closeout.noReputation')
         }}
       </p>
+      <template v-if="showBreakdown">
+        <p class="closeout-sales">{{ t('closeout.salesCount', { count: profile.salesCount }) }}</p>
+        <section v-if="profile.reviewCount" class="closeout-breakdown">
+          <h3>{{ t('closeout.breakdown') }}</h3>
+          <ul>
+            <li v-for="stars in [5, 4, 3, 2, 1]" :key="stars">
+              <span>{{ '★ ' + stars }}</span>
+              <span class="closeout-breakdown-bar" aria-hidden="true"
+                ><span :style="{ '--share': share(stars) + '%' }"
+              /></span>
+              <span>{{ profile.ratingBreakdown[stars] ?? 0 }}</span>
+            </li>
+          </ul>
+        </section>
+      </template>
       <article v-for="review in profile.reviews" :key="review.id" class="closeout-review">
         <strong>{{ t('closeout.reviewBy', { name: review.reviewerName }) }}</strong>
         <p :aria-label="t('closeout.stars', { count: review.rating })">

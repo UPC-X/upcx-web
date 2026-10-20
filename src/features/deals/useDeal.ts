@@ -14,7 +14,8 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
   });
   const errors = ref<DealErrors>({}),
     actionError = ref<number | null>(null),
-    busy = ref(false);
+    busy = ref(false),
+    rescheduling = ref(false);
   let disposed = false;
   const deal = computed(() => chat.conversation.value?.deal ?? null);
   const member = computed(() => {
@@ -41,6 +42,14 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
   const canCancel = computed(
     () => member.value && ['proposed', 'agreed'].includes(deal.value?.status ?? ''),
   );
+  // The API accepts a new time or place only while the deal is open and nobody has confirmed it.
+  const canReschedule = computed(
+    () =>
+      member.value &&
+      ['proposed', 'agreed'].includes(deal.value?.status ?? '') &&
+      !deal.value?.buyerConfirmed &&
+      !deal.value?.sellerConfirmed,
+  );
   const blocked = computed(() => busy.value || chat.sending.value || chat.mutating.value);
   watch(
     () => chat.conversation.value?.listingId,
@@ -53,17 +62,35 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
     },
     { immediate: true },
   );
-  async function run(action: 'propose' | 'accept' | 'cancel') {
+  function startReschedule() {
+    const current = deal.value;
+    if (!current || !canReschedule.value) return;
+    const at = new Date(current.meetingAt);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    draft.price = String(current.price);
+    draft.campus = current.campus;
+    draft.meetingPoint = current.meetingPoint;
+    draft.date = [at.getFullYear(), pad(at.getMonth() + 1), pad(at.getDate())].join('-');
+    draft.time = [pad(at.getHours()), pad(at.getMinutes())].join(':');
+    errors.value = {};
+    actionError.value = null;
+    rescheduling.value = true;
+  }
+  function cancelReschedule() {
+    rescheduling.value = false;
+    errors.value = {};
+    actionError.value = null;
+  }
+  async function run(action: 'propose' | 'reschedule' | 'accept' | 'cancel') {
     if (disposed || blocked.value || !chat.conversation.value) return false;
-    if (
-      !(action === 'propose'
-        ? canPropose.value
-        : action === 'accept'
-          ? canAccept.value
-          : canCancel.value)
-    )
-      return false;
-    if (action === 'propose') {
+    const allowed = {
+      propose: canPropose.value,
+      reschedule: canReschedule.value,
+      accept: canAccept.value,
+      cancel: canCancel.value,
+    }[action];
+    if (!allowed) return false;
+    if (action === 'propose' || action === 'reschedule') {
       errors.value = validateDeal(draft, chat.conversation.value.campus);
       if (Object.keys(errors.value).length) return false;
     }
@@ -74,8 +101,11 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
       const row = await chat.mutate((signal) =>
         action === 'propose'
           ? dealService.propose(id, dealInput(draft), signal)
-          : dealService[action](id, signal),
+          : action === 'reschedule'
+            ? dealService.update(id, dealInput(draft), signal)
+            : dealService[action](id, signal),
       );
+      if (action === 'reschedule' && row && !disposed) rescheduling.value = false;
       return !!row && !disposed;
     } catch (cause) {
       if (!disposed) {
@@ -101,7 +131,11 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
     canPropose,
     canAccept,
     canCancel,
+    canReschedule,
+    rescheduling,
     ownAccepted,
+    startReschedule,
+    cancelReschedule,
     run,
   };
 }
