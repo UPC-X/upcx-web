@@ -56,9 +56,11 @@ const layout = ref<InstanceType<typeof AuthLayout> | null>(null);
     />
     <RouterLink
       v-if="notice === 'credentials' || notice === 'registered'"
-      class="auth-text-link"
-      :to="{ name: 'verification-pending' }"
-      >{{ t('auth.resendVerificationLink') }}</RouterLink
+      class="auth-primary-link"
+      :to="{ name: 'forgot' }"
+      ><i class="pi pi-arrow-right" aria-hidden="true" />{{
+        t('auth.recoverAccessLink')
+      }}</RouterLink
     >
 
     <template v-if="state === 'sent'">
