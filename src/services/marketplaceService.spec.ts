@@ -178,6 +178,70 @@ describe('real marketplace contract', () => {
     });
     expect(fetcher.mock.calls[1]![0]).toContain('/listings/listing/contact');
   });
+  it('loads completed history by role with page parameters and maps each deal', async () => {
+    fetcher.mockResolvedValueOnce(
+      ok([
+        {
+          deal_id: 'deal',
+          conversation_id: 'conversation',
+          listing_id: 'listing',
+          title: 'Libro',
+          price: 12.5,
+          campus: 'Villa',
+          meeting_at: '2026-10-07T12:00:00Z',
+          counterpart_name: 'Buyer',
+          reviewed: false,
+        },
+      ]),
+    );
+    const rows = await marketplaceService.history('selling', { limit: 20, offset: 40 });
+    const url = new URL(fetcher.mock.calls[1]![0] as string);
+    expect(url.pathname).toBe('/api/me/history');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      role: 'selling',
+      limit: '20',
+      offset: '40',
+    });
+    expect(rows).toEqual([
+      {
+        id: 'deal',
+        conversationId: 'conversation',
+        listingId: 'listing',
+        title: 'Libro',
+        price: 12.5,
+        campus: 'Villa',
+        meetingAt: '2026-10-07T12:00:00Z',
+        counterpartName: 'Buyer',
+        reviewed: false,
+      },
+    ]);
+  });
+  it('maps sales and the full rating distribution from the public profile', async () => {
+    fetcher.mockResolvedValueOnce(
+      ok({
+        id: 'seller',
+        name: 'Seller',
+        rating: 4,
+        review_count: 4,
+        sales_count: 3,
+        rating_breakdown: { '1': 0, '2': 0, '3': 1, '4': 1, '5': 2 },
+        reviews: [],
+      }),
+    );
+    expect(await marketplaceService.student('seller')).toMatchObject({
+      salesCount: 3,
+      ratingBreakdown: { 1: 0, 2: 0, 3: 1, 4: 1, 5: 2 },
+    });
+  });
+  it('defaults sales and rating distribution when the server omits them', async () => {
+    fetcher.mockResolvedValueOnce(
+      ok({ id: 'seller', name: 'Seller', rating: 0, review_count: 0, reviews: [] }),
+    );
+    expect(await marketplaceService.student('seller')).toMatchObject({
+      salesCount: 0,
+      ratingBreakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    });
+  });
   it('notifies session expiry on a protected API 401', async () => {
     const expired = vi.fn();
     onUnauthorized(expired);

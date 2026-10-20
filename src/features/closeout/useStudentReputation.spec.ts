@@ -10,6 +10,8 @@ const profile: StudentProfile = {
   name: 'Ana',
   rating: 4.5,
   reviewCount: 21,
+  salesCount: 0,
+  ratingBreakdown: {},
   reviews: Array.from({ length: 20 }, (_, i) => ({
     id: String(i),
     reviewerName: 'Bruno',

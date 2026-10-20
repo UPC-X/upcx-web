@@ -8,6 +8,8 @@ import { setLocale } from '@/i18n';
 import StudentReputation from '@/components/closeout/StudentReputation.vue';
 import ProfileListings from '@/components/profile/ProfileListings.vue';
 import ProfileConversations from '@/components/profile/ProfileConversations.vue';
+import ProfileHistory from '@/components/profile/ProfileHistory.vue';
+import ProfileAccountForm from '@/components/profile/ProfileAccountForm.vue';
 import { installCloseoutMessages } from '@/i18n/closeoutMessages';
 import { installProfileMessages } from '@/i18n/profileMessages';
 import '@/assets/styles/closeout.css';
@@ -31,6 +33,7 @@ const sections = [
   { id: '', key: 'home', icon: 'pi-user' },
   { id: 'publicaciones', key: 'publications', icon: 'pi-shopping-bag' },
   { id: 'conversaciones', key: 'conversations', icon: 'pi-comment' },
+  { id: 'historial', key: 'history', icon: 'pi-clock' },
   { id: 'guardados', key: 'saved', icon: 'pi-heart' },
   { id: 'reputacion', key: 'reputation', icon: 'pi-star' },
   { id: 'preferencias', key: 'preferences', icon: 'pi-pencil' },
@@ -109,7 +112,7 @@ function language(event: Event) {
             <h2>{{ t('profile.activity') }}</h2>
             <div class="profile-shortcuts">
               <RouterLink
-                v-for="item in sections.slice(1, 5)"
+                v-for="item in sections.slice(1, 6)"
                 :key="item.id"
                 class="preview-link-button"
                 :to="{ name: 'profile', query: { section: item.id } }"
@@ -135,25 +138,26 @@ function language(event: Event) {
           :mode="section.id === 'publicaciones' ? 'own' : 'saved'"
         />
         <ProfileConversations v-if="section.id === 'conversaciones'" />
+        <ProfileHistory v-if="section.id === 'historial'" />
         <section
           v-if="section.id === '' || section.id === 'reputacion'"
           class="profile-card profile-reputation"
         >
-          <StudentReputation :id="currentStudent.id" />
+          <StudentReputation
+            :id="currentStudent.id"
+            :show-breakdown="section.id === 'reputacion'"
+          />
         </section>
         <section v-if="section.id === 'preferencias'" class="profile-card">
           <h2>{{ t('profile.preferences') }}</h2>
           <dl class="profile-account-details">
             <div>
-              <dt>{{ t('profile.name') }}</dt>
-              <dd>{{ currentStudent.name }}</dd>
-            </div>
-            <div>
               <dt>{{ t('profile.email') }}</dt>
               <dd class="profile-email">{{ currentStudent.email }}</dd>
             </div>
           </dl>
-          <p class="profile-muted">{{ t('profile.readonly') }}</p>
+          <p class="profile-muted">{{ t('profile.emailHelp') }}</p>
+          <ProfileAccountForm />
           <label class="profile-language-label" for="profile-language">{{
             t('profile.localLanguage')
           }}</label>
@@ -167,7 +171,6 @@ function language(event: Event) {
             <option value="en_US">{{ t('profile.english') }}</option>
           </select>
           <p id="profile-language-help" class="profile-muted">{{ t('profile.localHelp') }}</p>
-          <p class="profile-muted">{{ t('profile.paymentUnavailable') }}</p>
         </section>
       </div>
     </div>

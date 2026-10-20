@@ -1,10 +1,13 @@
 import type {
   ApiCategory,
   ApiCondition,
+  ApiHistoryItem,
   ApiListing,
   ApiSort,
   ApiStudentProfile,
+  HistoryRow,
   Listing,
+  RatingBreakdown,
   StudentProfile,
 } from '@/types/marketplace';
 import type { CatalogSort, Condition, ListingDetails } from '@/features/catalog/types';
@@ -68,6 +71,8 @@ export function mapStudent(row: ApiStudentProfile): StudentProfile {
     name: row.name,
     rating: Number(row.rating),
     reviewCount: Number(row.review_count),
+    salesCount: Number(row.sales_count ?? 0),
+    ratingBreakdown: ratingBreakdown(row.rating_breakdown),
     reviews: row.reviews.map((review) => ({
       id: review.id,
       reviewerName: review.reviewer_name,
@@ -75,6 +80,24 @@ export function mapStudent(row: ApiStudentProfile): StudentProfile {
       comment: review.comment,
       createdAt: review.created_at,
     })),
+  };
+}
+function ratingBreakdown(raw: Record<string, number> = {}): RatingBreakdown {
+  const breakdown: RatingBreakdown = {};
+  for (const stars of [1, 2, 3, 4, 5]) breakdown[stars] = Number(raw[String(stars)] ?? 0);
+  return breakdown;
+}
+export function mapHistory(row: ApiHistoryItem): HistoryRow {
+  return {
+    id: row.deal_id,
+    conversationId: row.conversation_id,
+    listingId: row.listing_id,
+    title: row.title,
+    price: Number(row.price),
+    campus: row.campus,
+    meetingAt: row.meeting_at,
+    counterpartName: row.counterpart_name,
+    reviewed: row.reviewed,
   };
 }
 export function listingDetails(listing: Listing, student?: StudentProfile | null): ListingDetails {
