@@ -59,6 +59,18 @@ export interface ApiHistoryItem {
   reviewed: boolean;
 }
 
+export interface HistoryRow {
+  id: string;
+  conversationId: string;
+  listingId: string;
+  title: string;
+  price: number;
+  campus: Campus;
+  meetingAt: string;
+  counterpartName: string;
+  reviewed: boolean;
+}
+
 export interface ApiStudentProfile {
   id: string;
   name: string;
@@ -78,11 +90,15 @@ export interface ApiStudentProfile {
   }[];
 }
 
+export type RatingBreakdown = Record<number, number>;
+
 export interface StudentProfile {
   id: string;
   name: string;
   rating: number;
   reviewCount: number;
+  salesCount: number;
+  ratingBreakdown: RatingBreakdown;
   reviews: {
     id: string;
     reviewerName: string;

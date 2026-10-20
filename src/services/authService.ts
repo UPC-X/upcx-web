@@ -1,10 +1,25 @@
 import { ref, shallowRef } from 'vue';
+import type { Campus } from '@/features/catalog/types';
 import { ApiError, apiRequest } from '@/services/apiClient';
 
 export interface Student {
   id: string;
   email: string;
   name: string;
+  campus?: Campus | null;
+  career?: string | null;
+  cycle?: string | null;
+  language?: 'es' | 'en';
+  payment_phone?: string | null;
+}
+/** Editable fields of the signed-in student; the email is not editable. */
+export interface ProfileInput {
+  name: string;
+  campus: Campus | null;
+  career: string | null;
+  cycle: string | null;
+  language: 'es' | 'en';
+  paymentPhone: string | null;
 }
 export interface AuthChallenge {
   challengeId: string;
@@ -106,5 +121,12 @@ export const authService = {
       throw new ApiError('Recovery challenge expired', 410);
     await post('/auth/reset', { challengeId: active.challengeId, code, password });
     recoveryChallenge.value = null;
+  },
+  /** Saves the profile and keeps the session student in sync with the server response. */
+  async updateProfile(input: ProfileInput) {
+    currentStudent.value = await apiRequest<Student>('/me/profile', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
   },
 };

@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue';
 import { apiRequest, apiRequestPage, getApiBase } from './apiClient';
-import { mapListing, mapStudent } from '@/mappers/marketplace';
+import { mapHistory, mapListing, mapStudent } from '@/mappers/marketplace';
 import type {
   ApiCategory,
   ApiCondition,
@@ -56,8 +56,17 @@ export const marketplaceService = {
       await getApiBase(),
     );
   },
-  async history(role: 'buying' | 'selling') {
-    return apiRequest<ApiHistoryItem[]>('/me/history?role=' + role);
+  /** Completed agreements of the signed-in student, newest first. */
+  async history(
+    role: 'buying' | 'selling',
+    page: { limit?: number; offset?: number } = {},
+    signal?: AbortSignal,
+  ) {
+    const params = new URLSearchParams({ role });
+    if (page.limit !== undefined) params.set('limit', String(page.limit));
+    if (page.offset !== undefined) params.set('offset', String(page.offset));
+    const rows = await apiRequest<ApiHistoryItem[]>('/me/history?' + params, { signal });
+    return rows.map(mapHistory);
   },
   favorites: (query: ListingQuery = {}, signal?: AbortSignal) =>
     list('/me/favorites', query, true, signal),
