@@ -353,6 +353,9 @@ test('W14 logout cancel, server failure, duplicate guard, success and protected 
   await nav.getByRole('link', { name: 'Mi perfil', exact: true }).click();
   await openAccountMenu(page);
   await nav.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }),
+  ).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Volver', exact: true }).click();
   expect(posts).toBe(0);
   await expect(page.locator('.profile-identity')).toContainText(student.email);

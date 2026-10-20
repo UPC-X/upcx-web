@@ -207,7 +207,7 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
     await b.goto('/avisos/' + listingId);
     await b.getByRole('button', { name: 'Ver perfil', exact: true }).click();
     await expect(b.getByRole('dialog')).toContainText(secondReview.comment);
-    await b.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+    await b.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).last().click();
     expect((await outsider.request.post(confirmEndpoint, { headers })).status()).toBe(401);
     expect(
       (await outsider.request.post(reviewsEndpoint, { headers, data: firstReview })).status(),
