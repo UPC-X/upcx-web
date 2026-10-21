@@ -21,6 +21,8 @@ const es = {
   proposed: 'Primero ambos deben aceptar el encuentro.',
   cancelled:
     'Este acuerdo se canceló. El chat y las evidencias existentes se conservan; no permite confirmar entregas ni publicar reseñas.',
+  expired:
+    'UPC-X canceló este acuerdo porque nadie confirmó la entrega en los siete días posteriores al encuentro. El chat y las evidencias existentes se conservan; no permite confirmar entregas ni publicar reseñas.',
   noShow:
     'Este acuerdo se cerró por inasistencia. El chat y las evidencias existentes se conservan; no permite confirmar entregas ni publicar reseñas.',
   noDeal: 'Esta conversación todavía no tiene un acuerdo.',
@@ -84,6 +86,8 @@ const en = {
   proposed: 'Both people must accept the meeting first.',
   cancelled:
     'This agreement was cancelled. The chat and existing evidence are preserved; delivery confirmations and reviews are unavailable.',
+  expired:
+    'UPC-X cancelled this agreement because nobody confirmed the delivery within seven days of the meeting. The chat and existing evidence are preserved; delivery confirmations and reviews are unavailable.',
   noShow:
     'This agreement closed after a no-show. The chat and existing evidence are preserved; delivery confirmations and reviews are unavailable.',
   noDeal: 'This conversation does not have an agreement yet.',

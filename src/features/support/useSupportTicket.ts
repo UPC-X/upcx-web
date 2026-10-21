@@ -9,7 +9,8 @@ export function validateTicket(subject: string, body: string) {
   const trimmedSubject = subject.trim();
   const trimmedBody = body.trim();
   if (!trimmedSubject) errors.subject = 'support.errors.required';
-  else if (subject.length > TICKET_LIMITS.subject) errors.subject = 'support.errors.ticketSubjectLength';
+  else if (subject.length > TICKET_LIMITS.subject)
+    errors.subject = 'support.errors.ticketSubjectLength';
   else if (/[\r\n\x00-\x1f\x7f]/.test(subject)) errors.subject = 'support.errors.singleLine';
   if (!trimmedBody) errors.body = 'support.errors.required';
   else if (body.length > TICKET_LIMITS.body) errors.body = 'support.errors.descriptionLength';
@@ -29,7 +30,8 @@ export function useSupportTicket() {
     const result = validateTicket(subject.value, body.value);
     errors.value = result.errors;
     failed.value = false;
-    if (result.errors.subject || result.errors.body) return result.errors.subject ? 'subject' : 'body';
+    if (result.errors.subject || result.errors.body)
+      return result.errors.subject ? 'subject' : 'body';
     submitting.value = true;
     try {
       receipt.value = await supportService.create(result.subject, result.body);

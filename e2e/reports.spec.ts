@@ -44,12 +44,16 @@ test('a student reports someone else listing and the owner sees the review flag'
   await expect(page.getByText('report-1', { exact: false })).toBeVisible();
 
   await page.route('**/api/auth/me', (route) =>
-    route.fulfill({ json: { id: 'seller', name: 'Vendedor ficticio', email: 'seller@upc.edu.pe' } }),
+    route.fulfill({
+      json: { id: 'seller', name: 'Vendedor ficticio', email: 'seller@upc.edu.pe' },
+    }),
   );
   await page.route('**/api/listings/listing', (route) =>
     route.fulfill({ json: { ...listing, under_review: true } }),
   );
   await page.goto('/mis-avisos/listing');
-  await expect(page.getByText('Este aviso está en revisión. Sigue visible y disponible.')).toBeVisible();
+  await expect(
+    page.getByText('Este aviso está en revisión. Sigue visible y disponible.'),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reportar aviso', exact: true })).toHaveCount(0);
 });

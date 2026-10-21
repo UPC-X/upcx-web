@@ -181,4 +181,36 @@ describe('real deal contract', () => {
     expect(init.method).toBe('PUT');
     expect(JSON.parse(init.body)).toEqual({ ...input, dealId: 'deal' });
   });
+  it('keeps the missing actor of the step the system took when a deal expired', async () => {
+    const expired = {
+      ...record,
+      id: 'expired',
+      status: 'cancelled',
+      events: [
+        {
+          id: 'expiry',
+          deal_id: 'expired',
+          actor_id: null,
+          type: 'expired',
+          reason: null,
+          created_at: '2026-10-15T15:30:00Z',
+        },
+      ],
+    };
+    fetcher.mockResolvedValueOnce(
+      ok({ ...detail, deal: expired, deal_history: [expired, closed] }),
+    );
+    const row = await dealService.cancel('chat', 'expired', '');
+    expect(row.deal?.status).toBe('cancelled');
+    expect(row.deal?.events).toEqual([
+      {
+        id: 'expiry',
+        dealId: 'expired',
+        actorId: null,
+        type: 'expired',
+        reason: null,
+        createdAt: '2026-10-15T15:30:00Z',
+      },
+    ]);
+  });
 });

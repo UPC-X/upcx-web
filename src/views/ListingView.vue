@@ -87,11 +87,9 @@ async function sendReport() {
   busy.value = true;
   reportError.value = '';
   try {
-    reportId.value = (await marketplaceService.report(
-      listing.value.id,
-      reportReason.value,
-      reportDetail.value,
-    )).id;
+    reportId.value = (
+      await marketplaceService.report(listing.value.id, reportReason.value, reportDetail.value)
+    ).id;
   } catch (e) {
     reportError.value = e instanceof ApiError ? e.message : t('market.error');
   } finally {
@@ -207,7 +205,9 @@ onMounted(() => void load());
         @profile="showProfile = true"
       >
         <template v-if="listing.underReview" #badges>
-          <span class="preview-trust-badge listing-status--neutral">{{ t('market.underReview') }}</span>
+          <span class="preview-trust-badge listing-status--neutral">{{
+            t('market.underReview')
+          }}</span>
         </template>
         <template #actions
           ><div class="preview-detail-actions">
@@ -266,8 +266,7 @@ onMounted(() => void load());
                 :icon="listing.saved ? 'pi pi-heart-fill' : 'pi pi-heart'"
                 :disabled="busy"
                 :aria-pressed="listing.saved"
-                @click="action('save')"
-              /><Button
+                @click="action('save')" /><Button
                 v-if="listing.status !== 'withdrawn'"
                 severity="secondary"
                 :label="t('market.report')"
