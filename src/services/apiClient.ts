@@ -1,3 +1,5 @@
+import { acceptLanguage } from '@/i18n';
+
 interface RuntimeConfig {
   apiBase: string;
 }
@@ -43,6 +45,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   const { apiBase } = await loadRuntimeConfig();
   const headers = new Headers(init.headers);
   headers.set('X-UPCX-Client', 'web');
+  headers.set('Accept-Language', acceptLanguage());
 
   if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');

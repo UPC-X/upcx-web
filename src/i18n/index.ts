@@ -30,6 +30,11 @@ watch(
   { immediate: true },
 );
 
+/** Language tag the API understands. Spanish stays the app default. */
+export function acceptLanguage() {
+  return i18n.global.locale.value === 'en_US' ? 'en-US' : 'es-419';
+}
+
 export function setLocale(locale: AppLocale | LegacyLocale) {
   const next: AppLocale = locale === 'en' || locale === 'en_US' ? 'en_US' : 'es_419';
   i18n.global.locale.value = next;

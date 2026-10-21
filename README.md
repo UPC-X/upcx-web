@@ -6,7 +6,7 @@ Aplicación web de UPC-X: marketplace para estudiantes UPC verificados con corre
 
 - Vue 3 y Vite; Vue Router 5 en modo historial
 - PrimeVue 4.5.5 con el tema UPC-X. `primevue`, `@primeuix/themes` (1.2.2) y `primeicons` (7.0.0) están fijados a versiones exactas de licencia MIT para evitar el aviso de licencia; no subirlos sin revisarla.
-- vue-i18n (`es_419` por defecto, `en_US`)
+- vue-i18n (`es_419` por defecto, `en_US`). Cada petición envía `Accept-Language` (`es-419` o `en-US`) según el idioma de la app.
 - Vitest (unitarias) y Playwright (e2e)
 
 ## Requisitos
