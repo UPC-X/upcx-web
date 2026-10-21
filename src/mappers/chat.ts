@@ -5,6 +5,8 @@ import type {
   ApiConversationDetail,
   ConversationSummary,
   Conversation,
+  ApiMessage,
+  Message,
 } from '@/types/chat';
 export function mapConversationSummary(row: ApiConversationSummary): ConversationSummary {
   return {
@@ -30,12 +32,17 @@ export function mapConversation(row: ApiConversationDetail): Conversation {
     deal: row.deal ? mapDeal(row.deal) : null,
     dealHistory: (row.deal_history ?? []).map(mapDeal),
     reviews: (row.reviews ?? []).map(mapReview),
-    messages: row.messages.map((message) => ({
-      id: message.id,
-      conversationId: message.conversation_id,
-      senderId: message.sender_id,
-      content: message.content,
-      createdAt: message.created_at,
-    })),
+    messages: (row.messages ?? []).map(mapMessage),
+  };
+}
+
+export function mapMessage(row: ApiMessage): Message {
+  return {
+    id: row.id,
+    conversationId: row.conversation_id,
+    senderId: row.sender_id,
+    content: row.content,
+    createdAt: row.created_at,
+    ...(row.client_id ? { clientId: row.client_id } : {}),
   };
 }

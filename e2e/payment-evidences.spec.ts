@@ -1,3 +1,4 @@
+import { mockCommunication } from './helpers/communication';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -81,10 +82,13 @@ function fields(body: string) {
 const card = (page: import('@playwright/test').Page, text: string) =>
   page.getByRole('article').filter({ hasText: text });
 test.beforeEach(async ({ page }) => {
+  await mockCommunication(page);
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { id: 'buyer', name: 'Bruno', email: 'b@upc.edu.pe' } }),
   );
-  await page.route('**/api/conversations/chat', (route) => route.fulfill({ json: detail }));
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: detail }),
+  );
   await page.route('**/api/listings/listing', (route) => route.fulfill({ json: listing }));
   await page.route('**/api/conversations/chat/payment-evidences', (route) =>
     route.fulfill({ json: [] }),
@@ -300,7 +304,7 @@ test('W12 declared details the API would reject are not sent', async ({ page }) 
 for (const state of ['proposed', 'cancelled', 'completed', 'no_show'])
   test('W12 read-only ' + state, async ({ page }) => {
     const current = { ...deal, status: state, holds_reservation: state === 'proposed' };
-    await page.route('**/api/conversations/chat', (route) =>
+    await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
       route.fulfill({
         json: {
           ...detail,
@@ -324,7 +328,7 @@ test('W12 an agreed single item whose deal does not hold the reservation takes n
   page,
 }) => {
   const current = { ...deal, holds_reservation: false };
-  await page.route('**/api/conversations/chat', (route) =>
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
     route.fulfill({ json: { ...detail, deal: current, deal_history: [current] } }),
   );
   await page.goto('/conversaciones/chat/evidencias');
@@ -346,7 +350,7 @@ test('W12 a past deal shows only its receipts and links back to the current one'
     meeting_at: '2026-10-01T15:00:00Z',
   };
   const current = { ...deal, id: 'next', holds_reservation: false };
-  await page.route('**/api/conversations/chat', (route) =>
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
     route.fulfill({
       json: {
         ...detail,

@@ -1,3 +1,4 @@
+import { mockCommunication } from './helpers/communication';
 import { expect, test } from '@playwright/test';
 const deal = {
   id: 'deal',
@@ -55,11 +56,14 @@ const delivered = { ...deal, status: 'completed', buyer_confirmed: true, seller_
 const complete = withDeal(delivered, { listing_status: 'sold' });
 const reviewed = withDeal({ ...delivered, reviews: [review] }, { listing_status: 'sold' });
 test.beforeEach(async ({ page }) => {
+  await mockCommunication(page);
   await page.route('**/api/conversations?*', (route) => route.fulfill({ json: [detail] }));
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { id: 'buyer', name: 'Bruno', email: 'b@upc.edu.pe' } }),
   );
-  await page.route('**/api/conversations/chat', (route) => route.fulfill({ json: detail }));
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: detail }),
+  );
   await page.route('**/api/listings/listing', (route) =>
     route.fulfill({ status: 404, json: { message: 'Not found' } }),
   );
@@ -81,7 +85,9 @@ test('W13 confirm dialog, duplicate guard, one-party pending, polling and review
   let current: object = detail,
     confirms = 0,
     reviews = 0;
-  await page.route('**/api/conversations/chat', (route) => route.fulfill({ json: current }));
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: current }),
+  );
   await page.route('**/api/conversations/chat/deal/confirm', async (route) => {
     confirms++;
     expect(route.request().headers()['x-upcx-client']).toBe('web');
@@ -164,7 +170,7 @@ const inactive = {
 };
 for (const [state, text] of Object.entries(inactive))
   test('W13 inactive ' + state, async ({ page }) => {
-    await page.route('**/api/conversations/chat', (route) =>
+    await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
       route.fulfill({
         json: withDeal(
           { ...deal, status: state, holds_reservation: false },
@@ -180,7 +186,7 @@ for (const [state, text] of Object.entries(inactive))
     await expect(page.getByRole('button', { name: 'Enviar reseña', exact: true })).toHaveCount(0);
   });
 test('W13 a continuous offer closes a purchase without reserving the listing', async ({ page }) => {
-  await page.route('**/api/conversations/chat', (route) =>
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
     route.fulfill({
       json: withDeal(
         { ...deal, holds_reservation: false },
@@ -196,7 +202,9 @@ test('W13 review failure retains draft; duplicate conflict refreshes and disable
 }) => {
   let current: object = complete,
     posts = 0;
-  await page.route('**/api/conversations/chat', (route) => route.fulfill({ json: current }));
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: current }),
+  );
   await page.route('**/api/conversations/chat/reviews', (route) => {
     posts++;
     if (posts === 1) return route.fulfill({ status: 400, json: { message: 'Invalid' } });
@@ -230,7 +238,9 @@ test('W13 reviews an earlier purchase of a continuous offer while a new one is c
   const offer = { listing_status: 'available', continuous: true };
   let current: object = withDeal(next, offer, [old]),
     body: unknown;
-  await page.route('**/api/conversations/chat', (route) => route.fulfill({ json: current }));
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: current }),
+  );
   await page.route('**/api/conversations/chat/reviews', async (route) => {
     body = route.request().postDataJSON();
     const stars = { ...review, id: 'stars', deal_id: 'old', rating: 4, comment: null };
@@ -255,7 +265,9 @@ test('W13 reviews an earlier purchase of a continuous offer while a new one is c
 for (const status of [400, 401, 403, 404, 409])
   test('W13 confirmation error ' + status, async ({ page }) => {
     let current: object = detail;
-    await page.route('**/api/conversations/chat', (route) => route.fulfill({ json: current }));
+    await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+      route.fulfill({ json: current }),
+    );
     await page.route('**/api/conversations/chat/deal/confirm', (route) => {
       if (status === 409) current = withDeal({ ...deal, status: 'cancelled' });
       return route.fulfill({ status, json: { message: 'Rejected' } });

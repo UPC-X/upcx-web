@@ -59,6 +59,9 @@ function date(value: string) {
       </p>
       <template v-if="showBreakdown">
         <p class="closeout-sales">{{ t('closeout.salesCount', { count: profile.salesCount }) }}</p>
+        <p class="closeout-sales">
+          {{ t('market.activeListingsCount', { count: profile.activeListingsCount ?? 0 }) }}
+        </p>
         <p v-if="profile.noShowDeclarations" class="closeout-sales">
           {{ t('closeout.noShows', { count: profile.noShowDeclarations }) }}
         </p>

@@ -37,7 +37,7 @@ El e2e necesita Chromium: `npx playwright install chromium`. La suite simulada c
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.4.0 de `upcx-api`. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
+Requiere el contrato 0.5.0 de `upcx-api`. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code`, que `src/i18n/apiErrorMessages.ts` traduce en es y en.
@@ -46,6 +46,15 @@ Requiere el contrato 0.4.0 de `upcx-api`. La API decide las reglas; la web las m
 - El historial de acuerdos está en `/conversaciones/:id/acuerdo`. `?acuerdo=<id>` en `/cierre` o `/evidencias` abre un acuerdo anterior para reseñarlo o leer sus comprobantes.
 - Comprobantes: imagen con medio, importe y referencia (1 a 4 caracteres) opcionales. La contraparte confirma la recepción o reporta una discrepancia con nota opcional; el autor la corrige con un comprobante nuevo. UPC-X no verifica pagos.
 - Reseñas: una por participante y acuerdo completado, de 1 a 5 estrellas y comentario opcional de hasta 1000 caracteres. La reputación cuenta la más reciente de cada autor.
+
+## Notificaciones y comunicación
+
+- `/notificaciones` muestra propuestas, cambios, cancelaciones, inasistencias, comprobantes, cierres y reseñas. Se puede filtrar por sin leer, abrir el acuerdo correspondiente y marcar una o todas como leídas.
+- Las insignias de Chats y Alertas consultan `/me/summary`: sus totales son exactos aunque solo se haya cargado una página. Se actualizan cada 30 segundos, al recuperar el foco y al marcar mensajes o notificaciones como leídos.
+- El chat carga el detalle al abrirse. Cada 5 segundos refresca las condiciones sin mensajes y descarga únicamente los nuevos, con cursor estable. Los reintentos de un mismo mensaje conservan `clientId` para evitar duplicados.
+- El catálogo y el detalle usan `is_favorite` sin descargar todos los favoritos. Mis avisos, Guardados y conversaciones usan `X-Total-Count`; el perfil filtra por estado en la API y el buzón ofrece solo sin leer.
+- Los avisos vendidos o retirados se pueden republicar: se revisa un borrador precargado y se crea otro aviso con las mismas imágenes. Se admite precio 0 en publicación, edición y coordinación.
+- El detalle del vendedor muestra las ventas y los avisos activos exactos de su perfil público.
 
 ## Sesión
 
@@ -57,6 +66,7 @@ La sesión es la cookie HttpOnly `upcx_session` emitida por la API. Las peticion
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Acceso         | `/acceso/registro`, `/acceso/iniciar-sesion`, `/acceso/verificacion`, `/acceso/recuperar`, `/acceso/restablecer`                                                         |
 | Marketplace    | `/inicio`, `/guardados`, `/avisos/:id`, `/publicar`, `/publicar/previsualizacion`, `/mis-avisos`, `/mis-avisos/:id`                                                      |
+| Notificaciones | `/notificaciones`                                                                                                                                                        |
 | Conversaciones | `/chats`, `/conversaciones/:id`, `/conversaciones/:id/acuerdo`, `/conversaciones/:id/evidencias`, `/conversaciones/:id/cierre` (las dos últimas aceptan `?acuerdo=<id>`) |
 | Cuenta y ayuda | `/perfil`, `/ayuda`, `/terminos`, `/soporte`                                                                                                                             |
 

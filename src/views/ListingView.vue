@@ -10,7 +10,7 @@ import ListingConfirmation from '@/components/listings/ListingConfirmation.vue';
 import { marketplaceService } from '@/services/marketplaceService';
 import { currentStudent } from '@/services/authService';
 import { listingDetails } from '@/mappers/marketplace';
-import { beginEdit } from '@/features/listings/publicationState';
+import { beginEdit, beginRepublish } from '@/features/listings/publicationState';
 import { ApiError } from '@/services/apiClient';
 import type { Listing, StudentProfile } from '@/types/marketplace';
 const props = defineProps<{ own?: boolean }>();
@@ -62,19 +62,7 @@ async function load() {
       await router.replace({ name: 'own-listing', params: { id: listing.value.id } });
       return;
     }
-    await Promise.all([
-      loadSeller(),
-      (async () => {
-        for (let offset = 0; ; offset += 100) {
-          const page = await marketplaceService.favorites({ limit: 100, offset });
-          if (page.some((item) => item.id === listing.value!.id)) {
-            listing.value!.saved = true;
-            return;
-          }
-          if (page.length < 100) return;
-        }
-      })(),
-    ]);
+    await loadSeller();
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : t('market.loadError');
   } finally {
@@ -118,6 +106,11 @@ async function changeStatus(status: 'available' | 'paused' | 'sold') {
 async function edit() {
   if (!listing.value) return;
   beginEdit(listing.value);
+  await router.push({ name: 'publication' });
+}
+async function republish() {
+  if (!listing.value || !isOwn.value) return;
+  beginRepublish(listing.value);
   await router.push({ name: 'publication' });
 }
 onMounted(() => void load());
@@ -188,6 +181,11 @@ onMounted(() => void load());
           ><div class="preview-detail-actions">
             <template v-if="own"
               ><Button
+                v-if="['sold', 'withdrawn'].includes(listing.status)"
+                :label="t('seller.republish')"
+                :disabled="busy"
+                @click="republish"
+              /><Button
                 v-if="isActive"
                 :label="t('market.edit')"
                 :disabled="busy"
@@ -216,7 +214,11 @@ onMounted(() => void load());
                 :label="t('market.withdraw')"
                 :disabled="busy"
                 @click="withdrawing = true"
-              /><RouterLink class="preview-link-button" :to="{ name: 'my-listings' }">{{
+              /><RouterLink
+                class="preview-link-button"
+                :to="{ name: 'chats', query: { listing_id: listing.id } }"
+                >{{ t('market.listingConversations') }}</RouterLink
+              ><RouterLink class="preview-link-button" :to="{ name: 'my-listings' }">{{
                 t('market.own')
               }}</RouterLink></template
             >
@@ -248,6 +250,11 @@ onMounted(() => void load());
               : t('market.noReviews')
           }}
         </p>
+        <p>{{ t('market.activeListingsCount', { count: student.activeListingsCount ?? 0 }) }}</p>
+        <p>{{ t('market.salesCount', { count: student.salesCount }) }}</p>
+        <RouterLink :to="{ name: 'catalog', query: { seller_id: student.id } }">{{
+          t('market.sellerListings')
+        }}</RouterLink>
         <article v-for="review in student.reviews" :key="review.id">
           <h3>{{ review.reviewerName }} · {{ review.rating }}/5</h3>
           <p v-if="review.comment">{{ review.comment }}</p>

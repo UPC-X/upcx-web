@@ -14,6 +14,7 @@ export interface ApiMessage {
   sender_id: string;
   content: string;
   created_at: string;
+  client_id?: string | null;
 }
 export interface ApiConversationDetail extends ApiConversationSummary {
   seller_id: string;
@@ -43,6 +44,7 @@ export interface Message {
   senderId: string;
   content: string;
   createdAt: string;
+  clientId?: string;
 }
 export interface Conversation extends ConversationSummary {
   sellerId: string;

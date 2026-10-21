@@ -6,6 +6,8 @@ vi.mock('@/services/marketplaceService', () => ({
   marketplaceService: {
     listingsPage: vi.fn(),
     favorites: vi.fn(),
+    favoritesPage: vi.fn(),
+    ownListingsPage: vi.fn(),
     ownListings: vi.fn(),
     setFavorite: vi.fn(),
   },
@@ -16,14 +18,16 @@ let scope: ReturnType<typeof effectScope>;
 beforeEach(() => {
   scope = effectScope();
   vi.resetAllMocks();
-  vi.mocked(marketplaceService.favorites).mockResolvedValue([]);
+  vi.mocked(marketplaceService.favoritesPage).mockResolvedValue(page([]));
   vi.mocked(marketplaceService.setFavorite).mockResolvedValue();
 });
 afterEach(() => scope.stop());
 describe('real collection state', () => {
-  it('sends applied backend filters and merges paginated favorite state', async () => {
-    vi.mocked(marketplaceService.listingsPage).mockResolvedValue(page([item('a'), item('b')], 2));
-    vi.mocked(marketplaceService.favorites).mockResolvedValue([item('b', true)]);
+  it('uses favorite state returned with each listing without downloading favorites', async () => {
+    vi.mocked(marketplaceService.listingsPage).mockResolvedValue(
+      page([item('a'), item('b', true)], 2),
+    );
+
     const state = scope.run(() =>
       useMarketplace('catalog', () => ({ q: 'book', campus: 'Villa', category: 'Libros' })),
     )!;
@@ -37,6 +41,7 @@ describe('real collection state', () => {
     });
     expect(state.listings.value.map((row) => row.saved)).toEqual([false, true]);
     expect(state.total.value).toBe(2);
+    expect(marketplaceService.favorites).not.toHaveBeenCalled();
   });
   it('loads subsequent pages with offset and resets offset on a new search', async () => {
     vi.mocked(marketplaceService.listingsPage)
@@ -71,9 +76,9 @@ describe('real collection state', () => {
     expect(state.listings.value[0]?.id).toBe('new');
   });
   it('shows error and keeps a removed item available for retrying undo', async () => {
-    vi.mocked(marketplaceService.favorites)
-      .mockResolvedValueOnce([item('saved', true)])
-      .mockResolvedValueOnce([]);
+    vi.mocked(marketplaceService.favoritesPage)
+      .mockResolvedValueOnce(page([item('saved', true)], 1))
+      .mockResolvedValueOnce(page([], 0));
     const state = scope.run(() => useMarketplace('saved'))!;
     await state.load();
     await state.toggleSaved(state.listings.value[0]!);
@@ -83,7 +88,9 @@ describe('real collection state', () => {
     await state.undo();
     expect(state.actionError.value).toBe(true);
     expect(state.removed.value?.id).toBe('saved');
-    vi.mocked(marketplaceService.favorites).mockResolvedValueOnce([item('saved', true)]);
+    vi.mocked(marketplaceService.favoritesPage).mockResolvedValueOnce(
+      page([item('saved', true)], 1),
+    );
     await state.undo();
     expect(state.removed.value).toBeNull();
     expect(state.listings.value).toHaveLength(1);
@@ -100,9 +107,9 @@ describe('real collection state', () => {
     expect(state.saving.value.size).toBe(0);
   });
   it('shows a recoverable loading failure rather than inventing an empty result', async () => {
-    vi.mocked(marketplaceService.ownListings)
+    vi.mocked(marketplaceService.ownListingsPage)
       .mockRejectedValueOnce(new Error('failed'))
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce(page([], 0));
     const state = scope.run(() => useMarketplace('own'))!;
     await state.load();
     expect(state.error.value).toBe(true);

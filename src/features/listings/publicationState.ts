@@ -54,6 +54,12 @@ export function beginEdit(listing: Listing) {
   };
 }
 
+/** Reuses the original photos and terms in a new listing; confirmation still requires review. */
+export function beginRepublish(listing: Listing) {
+  beginEdit(listing);
+  editingListingId.value = '';
+}
+
 export function addPublicationPhoto(photo: ListingPhoto, file: File) {
   if (publicationDraft.value.photos.length >= maxListingPhotos) return;
   publicationFiles.set(photo.id, file);
@@ -82,8 +88,9 @@ export function validatePublication(
     errors.description = 'requiredDescription';
   const price = Number(draft.price);
   if (
+    String(draft.price).trim() === '' ||
     !Number.isFinite(price) ||
-    price < 0.01 ||
+    price < 0 ||
     price > 99999999.99 ||
     Math.abs(price * 100 - Math.round(price * 100)) > 0.00001
   )

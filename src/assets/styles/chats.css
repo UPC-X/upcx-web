@@ -354,3 +354,12 @@
     }
   }
 }
+
+.chat-unread-filter {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  min-height: 44px;
+  cursor: pointer;
+}

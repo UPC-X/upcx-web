@@ -1,0 +1,126 @@
+.notification-page {
+  max-width: 56rem;
+  margin: auto;
+}
+.notification-page .preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.notification-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.notification-filters {
+  display: flex;
+  gap: 0.5rem;
+}
+.notification-filters button {
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--upcx-border);
+  border-radius: 999px;
+  background: var(--upcx-card);
+  cursor: pointer;
+}
+.notification-filters button[aria-pressed='true'] {
+  background: var(--upcx-primary);
+  border-color: var(--upcx-primary);
+  color: white;
+}
+.notification-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.notification-list li {
+  display: flex;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--upcx-border);
+  border-radius: 1rem;
+  background: var(--upcx-card);
+}
+.notification-list .notification-unread {
+  border-color: #d7a1aa;
+  background: #fff9f9;
+}
+.notification-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--upcx-muted);
+  color: var(--upcx-primary);
+}
+.notification-content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notification-content strong {
+  line-height: 1.5;
+}
+.notification-content p {
+  margin: 0.3rem 0;
+}
+.notification-content time,
+.notification-total {
+  color: var(--upcx-muted-foreground);
+  font-size: 0.85rem;
+}
+.notification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+.notification-actions a,
+.notification-actions button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--upcx-primary);
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.notification-actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.notification-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--upcx-primary);
+  margin-top: 0.5rem;
+}
+.notification-empty {
+  padding: 3rem 1rem;
+  text-align: center;
+  background: var(--upcx-card);
+  border-radius: 1rem;
+}
+@media (max-width: 700px) {
+  .notification-page .preview-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .notification-list li {
+    padding: 1rem;
+    gap: 0.6rem;
+  }
+}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Dialog from 'primevue/dialog';
@@ -14,6 +15,10 @@ import { currentStudent } from '@/services/authService';
 import { useMarketplace, type CollectionMode } from '@/features/catalog/useMarketplace';
 const props = withDefaults(defineProps<{ mode?: CollectionMode }>(), { mode: 'catalog' });
 const { t } = useI18n();
+const route = useRoute();
+const sellerId = computed(() =>
+  typeof route.query.seller_id === 'string' ? route.query.seller_id : '',
+);
 const query = ref(''),
   appliedQuery = ref(''),
   mobileFilters = ref(false);
@@ -36,6 +41,7 @@ const {
   undo,
 } = useMarketplace(props.mode, () => ({
   q: appliedQuery.value,
+  ...(sellerId.value ? { seller_id: sellerId.value } : {}),
   campus: applied.value.campus,
   category: applied.value.categories[0] ? apiCategory(applied.value.categories[0]) : '',
   type: applied.value.offerType,
@@ -68,6 +74,7 @@ function clear() {
   appliedQuery.value = '';
   void load();
 }
+watch(sellerId, () => void load());
 onMounted(() => void load());
 </script>
 <template>
@@ -81,6 +88,10 @@ onMounted(() => void load());
       <p v-if="mode === 'catalog'">{{ t('preview.welcome', { name: currentStudent?.name }) }}</p>
       <p v-else-if="mode === 'saved'">{{ t('preview.savedPage.intro') }}</p>
     </section>
+    <p v-if="mode === 'catalog' && sellerId" class="preview-safety">
+      {{ t('market.sellerFilter') }}
+      <RouterLink :to="{ name: 'catalog' }">{{ t('market.allSellers') }}</RouterLink>
+    </p>
     <div :class="{ 'preview-catalog-layout': mode === 'catalog' }">
       <aside v-if="mode === 'catalog'" class="preview-desktop-filters">
         <CatalogFilters

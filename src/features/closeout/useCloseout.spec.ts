@@ -8,7 +8,7 @@ import { ApiError } from '@/services/apiClient';
 import type { Conversation } from '@/types/chat';
 import type { Deal } from '@/types/deal';
 vi.mock('@/services/chatService', () => ({
-  chatService: { conversation: vi.fn(), send: vi.fn() },
+  chatService: { conversation: vi.fn(), messages: vi.fn(), send: vi.fn() },
 }));
 vi.mock('@/services/closeoutService', () => ({
   closeoutService: { confirm: vi.fn(), review: vi.fn() },
@@ -79,6 +79,7 @@ const reviewed = (base: Conversation): Conversation =>
 let scope: ReturnType<typeof effectScope>;
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(chatService.messages).mockResolvedValue([]);
   vi.useFakeTimers();
   scope = effectScope();
   vi.mocked(chatService.conversation).mockResolvedValue(row);

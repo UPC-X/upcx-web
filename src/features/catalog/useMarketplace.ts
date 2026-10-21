@@ -19,21 +19,10 @@ export function useMarketplace(mode: CollectionMode, query: () => ListingQuery =
     version++;
   });
   const limit = 24;
-  async function favoriteIds() {
-    const ids = new Set<string>();
-    for (let start = 0; ; start += 100) {
-      const page = await marketplaceService.favorites({ limit: 100, offset: start });
-      page.forEach((item) => ids.add(item.id));
-      if (page.length < 100) return ids;
-    }
-  }
   async function fetchPage(start: number) {
-    if (mode === 'saved') {
-      return { items: await marketplaceService.favorites({ limit, offset: start }), total: null };
-    }
-    if (mode === 'own') {
-      return { items: await marketplaceService.ownListings({ limit, offset: start }), total: null };
-    }
+    if (mode === 'saved') return marketplaceService.favoritesPage({ limit, offset: start });
+    if (mode === 'own')
+      return marketplaceService.ownListingsPage({ status: query().status, limit, offset: start });
     return marketplaceService.listingsPage({ ...query(), limit, offset: start });
   }
   async function load(append = false) {
@@ -46,17 +35,11 @@ export function useMarketplace(mode: CollectionMode, query: () => ListingQuery =
       more.value = false;
     }
     try {
-      const [result, favorites] = await Promise.all([
-        fetchPage(start),
-        mode === 'catalog' ? favoriteIds() : Promise.resolve(new Set<string>()),
-      ]);
+      const result = await fetchPage(start);
       if (request !== version || disposed) return;
       const page = result.items;
       total.value = result.total;
-      const rows =
-        mode === 'catalog'
-          ? page.map((item) => ({ ...item, saved: favorites.has(item.id) }))
-          : page;
+      const rows = page;
       listings.value = append
         ? [
             ...listings.value,
@@ -64,7 +47,7 @@ export function useMarketplace(mode: CollectionMode, query: () => ListingQuery =
           ]
         : rows;
       offset = start + page.length;
-      more.value = page.length === limit;
+      more.value = result.total === null ? page.length === limit : offset < result.total;
     } catch {
       if (request === version) error.value = true;
     } finally {

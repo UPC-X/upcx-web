@@ -1,3 +1,4 @@
+import { mockCommunication } from './helpers/communication';
 import { expect, test } from '@playwright/test';
 const summary = {
   id: 'chat',
@@ -55,6 +56,7 @@ const withDeals = (deals: object[], extra: object = {}) => ({
   ...extra,
 });
 test.beforeEach(async ({ page }) => {
+  await mockCommunication(page);
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ json: { id: 'buyer', name: 'Bruno', email: 'b@upc.edu.pe' } }),
   );
@@ -68,7 +70,9 @@ test('W11 validates the proposal, accepts a free item, keeps the draft on 400 an
 }) => {
   let detail: object = base,
     posts = 0;
-  await page.route('**/api/conversations/chat', (route) => route.fulfill({ json: detail }));
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: detail }),
+  );
   await page.route('**/api/conversations/chat/deal', async (route) => {
     posts++;
     const body = route.request().postDataJSON();
@@ -125,7 +129,9 @@ test('W11 accepts the shown revision once, cancels with a reason and proposes ag
   let detail: object = withDeals([agreement]),
     accepts = 0;
   const bodies: unknown[] = [];
-  await page.route('**/api/conversations/chat', (route) => route.fulfill({ json: detail }));
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: detail }),
+  );
   await page.route('**/api/conversations/chat/deal/accept', async (route) => {
     accepts++;
     bodies.push(route.request().postDataJSON());
@@ -237,7 +243,9 @@ test('W13 reports a no-show only after the waiting time of an unconfirmed agreed
   const continuous = { continuous: true };
   let detail: object = withDeals([{ ...agreed, meeting_at: minutesAgo(5) }], continuous),
     reports = 0;
-  await page.route('**/api/conversations/chat', (route) => route.fulfill({ json: detail }));
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: detail }),
+  );
   await page.route('**/api/conversations/chat/deal/no-show', async (route) => {
     reports++;
     expect(route.request().postDataJSON()).toEqual({ dealId: 'deal' });
@@ -284,7 +292,9 @@ test('W11 refuses terms the screen did not show and reschedules the named deal',
 }) => {
   let detail: object = withDeals([agreement]);
   const bodies: unknown[] = [];
-  await page.route('**/api/conversations/chat', (route) => route.fulfill({ json: detail }));
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: detail }),
+  );
   await page.route('**/api/conversations/chat/deal/accept', async (route) => {
     bodies.push(route.request().postDataJSON());
     detail = withDeals([
@@ -352,7 +362,7 @@ test('W11 stops proposals after three deals fell through and keeps them in the h
     status: type === 'cancelled' ? 'cancelled' : 'no_show',
     events: [{ ...step(id + '-closed', type, 'seller'), deal_id: id }],
   });
-  await page.route('**/api/conversations/chat', (route) =>
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
     route.fulfill({
       json: withDeals([
         closed('c', 'cancelled'),

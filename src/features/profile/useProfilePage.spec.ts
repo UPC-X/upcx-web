@@ -9,6 +9,14 @@ beforeEach(() => {
 });
 afterEach(() => scope.stop());
 describe('profile paginated collections', () => {
+  it('uses the exact total to hide more after a full final page', async () => {
+    const fetch = vi.fn().mockResolvedValue({ items: page, total: PROFILE_PAGE_SIZE });
+    const state = scope.run(() => useProfilePage(fetch))!;
+    await state.load();
+    expect(state.total.value).toBe(PROFILE_PAGE_SIZE);
+    expect(state.more.value).toBe(false);
+    expect(state.rows.value).toHaveLength(PROFILE_PAGE_SIZE);
+  });
   it('uses the raw page cursor despite duplicates and never invents a total', async () => {
     const fetch = vi
       .fn()
