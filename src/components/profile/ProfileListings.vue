@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'primevue/button';
 import CatalogCard from '@/components/catalog/CatalogCard.vue';
@@ -9,16 +9,18 @@ import { profileErrorKey } from '@/i18n/profileMessages';
 import type { ListingStatus } from '@/types/marketplace';
 const props = defineProps<{ mode: 'own' | 'saved' }>();
 const { t } = useI18n();
-const { rows, loading, more, error, load, retry } = useProfilePage((limit, offset, signal) =>
-  props.mode === 'own'
-    ? marketplaceService.ownListings({ limit, offset }, signal)
-    : marketplaceService.favorites({ limit, offset }, signal),
-);
 const filter = ref<ListingStatus | ''>('');
-const statuses = ['available', 'reserved', 'sold', 'withdrawn'] as const;
-const filtered = computed(() =>
-  rows.value.filter((row) => !filter.value || row.status === filter.value),
+const { rows, loading, more, total, error, load, retry } = useProfilePage(
+  (limit, offset, signal) =>
+    props.mode === 'own'
+      ? marketplaceService.ownListingsPage(
+          { limit, offset, ...(filter.value ? { status: filter.value } : {}) },
+          signal,
+        )
+      : marketplaceService.favoritesPage({ limit, offset }, signal),
 );
+const statuses = ['available', 'paused', 'reserved', 'sold', 'withdrawn'] as const;
+watch(filter, () => void load());
 onMounted(() => void load());
 </script>
 <template>
@@ -50,7 +52,9 @@ onMounted(() => void load());
         {{ t('market.states.' + status) }}
       </button>
     </div>
-    <p v-if="mode === 'own'" class="profile-muted">{{ t('profile.filterHelp') }}</p>
+    <p v-if="total !== null" class="profile-muted">
+      {{ t('profile.listingCount', { count: total }) }}
+    </p>
     <div v-if="error !== null" role="alert">
       <p>{{ t(profileErrorKey(error)) }}</p>
       <Button
@@ -61,10 +65,10 @@ onMounted(() => void load());
       />
     </div>
     <p v-if="loading" role="status">{{ t('profile.loading') }}</p>
-    <p v-if="!loading && error === null && !filtered.length">
+    <p v-if="!loading && error === null && !rows.length">
       {{
         t(
-          rows.length
+          filter
             ? 'profile.emptyFilter'
             : mode === 'own'
               ? 'profile.emptyOwn'
@@ -74,7 +78,7 @@ onMounted(() => void load());
     </p>
     <div class="profile-list">
       <CatalogCard
-        v-for="item in filtered"
+        v-for="item in rows"
         :key="item.id"
         :listing="item"
         production

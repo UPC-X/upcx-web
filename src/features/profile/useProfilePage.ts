@@ -3,11 +3,16 @@ import { ApiError } from '@/services/apiClient';
 
 export const PROFILE_PAGE_SIZE = 20;
 export function useProfilePage<T extends { id: string }>(
-  fetchPage: (limit: number, offset: number, signal: AbortSignal) => Promise<T[]>,
+  fetchPage: (
+    limit: number,
+    offset: number,
+    signal: AbortSignal,
+  ) => Promise<T[] | { items: T[]; total: number | null }>,
 ) {
   const rows = shallowRef<T[]>([]),
     loading = ref(false),
-    more = ref(false);
+    more = ref(false),
+    total = ref<number | null>(null);
   const error = ref<number | null>(null);
   let controller: AbortController | undefined,
     generation = 0,
@@ -28,14 +33,16 @@ export function useProfilePage<T extends { id: string }>(
       more.value = false;
     }
     try {
-      const page = await fetchPage(PROFILE_PAGE_SIZE, start, controller.signal);
+      const result = await fetchPage(PROFILE_PAGE_SIZE, start, controller.signal);
+      const page = Array.isArray(result) ? result : result.items;
       if (disposed || version !== generation) return;
       rows.value = [
         ...new Map((append ? [...rows.value, ...page] : page).map((row) => [row.id, row])).values(),
       ];
       // Advance by the server page, even when records overlap after new activity.
       offset = start + page.length;
-      more.value = page.length === PROFILE_PAGE_SIZE;
+      total.value = Array.isArray(result) ? null : result.total;
+      more.value = total.value === null ? page.length === PROFILE_PAGE_SIZE : offset < total.value;
     } catch (cause) {
       if (!disposed && version === generation) {
         error.value = cause instanceof ApiError ? cause.status : 0;
@@ -54,5 +61,5 @@ export function useProfilePage<T extends { id: string }>(
     controller?.abort();
     rows.value = [];
   });
-  return { rows, loading, more, error, load, retry: () => load(failedAppend) };
+  return { rows, loading, more, total, error, load, retry: () => load(failedAppend) };
 }

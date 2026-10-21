@@ -1,3 +1,4 @@
+import { mockCommunication } from './helpers/communication';
 import { expect, test } from '@playwright/test';
 const student = { id: 'buyer', name: 'Bruno', email: 'buyer@upc.edu.pe' };
 const summary = {
@@ -33,6 +34,7 @@ const apiListing = {
   created_at: detail.created_at,
 };
 test.beforeEach(async ({ page }) => {
+  await mockCommunication(page);
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: student }));
   await page.route('**/api/conversations?*', (route) => route.fulfill({ json: [summary] }));
   await page.route('**/api/listings/listing', (route) => route.fulfill({ json: apiListing }));
@@ -64,13 +66,14 @@ test('send failure retains the draft, retry sends once and locale changes transl
 }) => {
   let messages: object[] = [],
     attempts = 0;
-  await page.route('**/api/conversations/chat', (route) =>
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
     route.fulfill({ json: { ...detail, messages } }),
   );
   await page.route('**/api/conversations/chat/messages', async (route) => {
     attempts++;
     expect(route.request().headers()['x-upcx-client']).toBe('web');
-    expect(route.request().postDataJSON()).toEqual({ content: '¿Sigue disponible?' });
+    expect(route.request().postDataJSON()).toMatchObject({ content: '¿Sigue disponible?' });
+    expect(route.request().postDataJSON().clientId).toMatch(/^[0-9a-f-]{36}$/);
     if (attempts === 1) {
       await route.fulfill({ status: 503, json: { message: 'Offline' } });
       return;
@@ -106,7 +109,7 @@ test('send failure retains the draft, retry sends once and locale changes transl
 test('401 during conversation load sends the user to login and removes message UI', async ({
   page,
 }) => {
-  await page.route('**/api/conversations/chat', (route) =>
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
     route.fulfill({ status: 401, json: { message: 'Expired' } }),
   );
   await page.goto('/conversaciones/chat');
@@ -117,7 +120,7 @@ test('conversation load error can recover, including an unavailable listing imag
   page,
 }) => {
   let fail = true;
-  await page.route('**/api/conversations/chat', (route) =>
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
     route.fulfill({ status: fail ? 503 : 200, json: fail ? { message: 'Offline' } : detail }),
   );
   await page.route('**/api/listings/listing', (route) =>

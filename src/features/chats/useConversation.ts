@@ -2,7 +2,7 @@ import { onScopeDispose, ref, shallowRef } from 'vue';
 import { ApiError } from '@/services/apiClient';
 import { chatService } from '@/services/chatService';
 import { refreshUnread } from './unreadStore';
-import type { Conversation } from '@/types/chat';
+import type { Conversation, Message } from '@/types/chat';
 export const CHAT_POLL_MS = 5000;
 export const MESSAGE_LIMIT = 2000;
 export function useConversation(id: string, studentId: string) {
@@ -25,12 +25,20 @@ export function useConversation(id: string, studentId: string) {
     generation++;
   }
   let markedActivity = '';
+  // Mutation responses contain only recent messages. Advance this cursor only after an incremental read.
+  let messageCursor: string | undefined;
+  let attempt: { content: string; clientId: string } | undefined;
+  function mergeMessages(old: Message[], next: Message[]) {
+    return [...new Map([...old, ...next].map((message) => [message.id, message])).values()].sort(
+      (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+    );
+  }
   function markRead(row: Conversation) {
     if (!row.unreadCount || markedActivity === row.lastActivityAt) return;
     markedActivity = row.lastActivityAt;
     chatService
       .markRead(row.id)
-      .then(refreshUnread)
+      .then(() => refreshUnread(true))
       .catch(() => {
         markedActivity = '';
       });
@@ -38,7 +46,10 @@ export function useConversation(id: string, studentId: string) {
   function accept(row: Conversation) {
     if (row.buyerId !== studentId && row.sellerId !== studentId)
       throw new ApiError('Forbidden', 403);
-    conversation.value = row;
+    conversation.value = {
+      ...row,
+      messages: mergeMessages(conversation.value?.messages ?? [], row.messages),
+    };
     error.value = null;
     markRead(row);
   }
@@ -60,8 +71,35 @@ export function useConversation(id: string, studentId: string) {
     readController = new AbortController();
     loading.value = !quiet || !conversation.value;
     try {
-      const row = await chatService.conversation(id, readController.signal);
-      if (!disposed && version === generation) accept(row);
+      const current = conversation.value;
+      let row: Conversation;
+      let nextCursor = messageCursor;
+      if (!current) {
+        row = await chatService.conversation(id, readController.signal);
+        nextCursor = row.messages.at(-1)?.id;
+      } else {
+        const signal = readController.signal;
+        const updates = async () => {
+          let after = messageCursor;
+          const messages: Message[] = [];
+          for (;;) {
+            const page = await chatService.messages(id, after, signal);
+            messages.push(...page);
+            if (page.length < 100 || signal.aborted) return messages;
+            after = page.at(-1)!.id;
+          }
+        };
+        const [detail, messages] = await Promise.all([
+          chatService.conversation(id, signal, false),
+          updates(),
+        ]);
+        row = { ...detail, messages };
+        nextCursor = messages.at(-1)?.id ?? messageCursor;
+      }
+      if (!disposed && version === generation) {
+        accept(row);
+        messageCursor = nextCursor;
+      }
     } catch (cause) {
       if (!disposed && version === generation) fail(cause);
     } finally {
@@ -88,11 +126,13 @@ export function useConversation(id: string, studentId: string) {
     sendError.value = false;
     sendController = new AbortController();
     try {
-      const row = await chatService.send(id, content, sendController.signal);
+      if (attempt?.content !== content) attempt = { content, clientId: crypto.randomUUID() };
+      const row = await chatService.send(id, content, sendController.signal, attempt.clientId);
       if (disposed) return false;
       accept(row);
       if (draft.value.trim() === content) draft.value = '';
       failedContent.value = '';
+      attempt = undefined;
       return true;
     } catch (cause) {
       if (!disposed) {

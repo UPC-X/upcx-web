@@ -1,33 +1,57 @@
 import { ref } from 'vue';
-import { chatService } from '@/services/chatService';
+import { notificationService } from '@/services/notificationService';
 import { ApiError } from '@/services/apiClient';
-
 const POLL_MS = 30000;
-
-/** Conversations with unread messages, shown as the badge on the chats tab. */
 export const unreadConversations = ref(0);
-
-let subscribers = 0;
+export const unreadMessages = ref(0);
+export const unreadNotifications = ref(0);
+let subscribers = 0,
+  generation = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
-
-export async function refreshUnread() {
-  try {
-    const rows = await chatService.conversations(30, 0);
-    unreadConversations.value = rows.filter((row) => row.unreadCount > 0).length;
-  } catch (cause) {
-    // Keep the last known count. A 401 means the session ended, so clear it.
-    if (cause instanceof ApiError && cause.status === 401) unreadConversations.value = 0;
-  }
+let controller: AbortController | undefined;
+let pending: Promise<void> | undefined;
+function clearCounts() {
+  unreadConversations.value = 0;
+  unreadMessages.value = 0;
+  unreadNotifications.value = 0;
 }
-
-/** Shares one poll between every mounted shell. Returns the function that releases this subscriber. */
+/** Exact totals, independent of the pages loaded in the inbox. */
+export function refreshUnread(force = false): Promise<void> {
+  const version = generation;
+  if (pending)
+    return force
+      ? pending.then(() => (version === generation ? refreshUnread() : undefined))
+      : pending;
+  controller = new AbortController();
+  const request = notificationService
+    .summary(controller.signal)
+    .then((summary) => {
+      if (version !== generation) return;
+      unreadConversations.value = summary.unread_conversations;
+      unreadMessages.value = summary.unread_messages;
+      unreadNotifications.value = summary.unread_notifications;
+    })
+    .catch((cause: unknown) => {
+      if (version === generation && cause instanceof ApiError && cause.status === 401)
+        clearCounts();
+    })
+    .finally(() => {
+      if (pending === request) pending = undefined;
+    });
+  pending = request;
+  return request;
+}
+function refreshVisible() {
+  if (document.visibilityState === 'visible') void refreshUnread();
+}
+/** Shares one poll between mounted shells and ignores responses after signing out. */
 export function watchUnread() {
   subscribers++;
   if (subscribers === 1) {
     void refreshUnread();
-    timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void refreshUnread();
-    }, POLL_MS);
+    timer = setInterval(refreshVisible, POLL_MS);
+    document.addEventListener('visibilitychange', refreshVisible);
+    window.addEventListener('focus', refreshVisible);
   }
   let released = false;
   return () => {
@@ -36,7 +60,12 @@ export function watchUnread() {
     subscribers--;
     if (subscribers > 0) return;
     clearInterval(timer);
+    document.removeEventListener('visibilitychange', refreshVisible);
+    window.removeEventListener('focus', refreshVisible);
+    controller?.abort();
+    generation++;
+    pending = undefined;
     timer = undefined;
-    unreadConversations.value = 0;
+    clearCounts();
   };
 }

@@ -9,7 +9,7 @@ import { useProfilePage } from '@/features/profile/useProfilePage';
 import { profileErrorKey } from '@/i18n/profileMessages';
 const { t, locale } = useI18n();
 const { rows, loading, more, error, load, retry } = useProfilePage((limit, offset, signal) =>
-  chatService.conversations(limit, offset, signal),
+  chatService.conversationsPage(limit, offset, signal),
 );
 function date(value: string) {
   return new Intl.DateTimeFormat(locale.value === 'en_US' ? 'en-US' : 'es-PE', {

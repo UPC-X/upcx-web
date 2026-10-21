@@ -22,11 +22,11 @@ const es = {
   savedLink: 'Abrir Guardados',
   all: 'Todos',
   filter: 'Estado de mis publicaciones',
-  filterHelp:
-    'El filtro se aplica a los avisos cargados. Usa “Ver más” para consultar los siguientes.',
+  filterHelp: 'Filtra todos tus avisos por estado.',
+  listingCount: '{count} avisos',
   emptyOwn: 'Todavía no tienes publicaciones.',
   emptySaved: 'Todavía no tienes avisos guardados.',
-  emptyFilter: 'No hay avisos con este estado entre los cargados.',
+  emptyFilter: 'No hay avisos con este estado.',
   conversationsHelp:
     'Aquí puedes consultar tus conversaciones por última actividad. No es un historial completo de transacciones.',
   conversationContext: 'Abre una conversación para consultar su acuerdo y el estado de la entrega.',
@@ -106,10 +106,11 @@ const en: typeof es = {
   savedLink: 'Open Saved listings',
   all: 'All',
   filter: 'My listing status',
-  filterHelp: 'The filter applies to loaded listings. Use “More” to view the next ones.',
+  filterHelp: 'Filter all your listings by status.',
+  listingCount: '{count} listings',
   emptyOwn: 'You have no listings yet.',
   emptySaved: 'You have no saved listings yet.',
-  emptyFilter: 'No loaded listings have this status.',
+  emptyFilter: 'No listings have this status.',
   conversationsHelp:
     'Browse your conversations by latest activity. This is not a complete transaction history.',
   conversationContext: 'Open a conversation to view its agreement and delivery status.',

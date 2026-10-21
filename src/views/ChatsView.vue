@@ -36,8 +36,10 @@ const { t, locale } = useI18n();
 const route = useRoute();
 const id = String(route.params.id ?? '');
 const studentId = currentStudent.value?.id ?? '';
-const inbox = useInbox();
-const { conversations, loading: inboxLoading, error: inboxError, more } = inbox;
+const inbox = useInbox(() => ({
+  ...(typeof route.query.listing_id === 'string' ? { listing_id: route.query.listing_id } : {}),
+}));
+const { conversations, loading: inboxLoading, error: inboxError, more, unreadOnly } = inbox;
 const chat = useConversation(id, studentId);
 const agreement = useDeal(chat, studentId);
 const isAgreement = computed(() => route.name === 'conversation-deal');
@@ -105,6 +107,10 @@ async function retrySend() {
   draft.value = failedContent.value;
   await submit();
 }
+watch(
+  () => route.query.listing_id,
+  () => void inbox.load(),
+);
 watch(currentStudent, (student) => {
   if (student?.id !== studentId) dispose();
 });
@@ -217,6 +223,9 @@ onMounted(() => {
             @click="inbox.load()"
           />
         </header>
+        <label class="chat-unread-filter"
+          ><input v-model="unreadOnly" type="checkbox" /> {{ t('chat.unreadOnly') }}</label
+        >
         <p v-if="inboxLoading && !conversations.length" role="status" class="chat-state">
           {{ t('market.loading') }}
         </p>

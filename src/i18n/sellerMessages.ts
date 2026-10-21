@@ -1,6 +1,7 @@
 import { i18n } from '@/i18n';
 const es = {
   publish: 'Publicar aviso',
+  republish: 'Republicar aviso',
   edit: 'Editar publicación',
   title: 'Comparte algo con tu comunidad.',
   intro: 'Una buena descripción ayuda a coordinar con claridad.',
@@ -137,6 +138,7 @@ const es = {
 };
 const en = {
   publish: 'Post listing',
+  republish: 'Republish listing',
   edit: 'Edit listing',
   title: 'Share something with your community.',
   intro: 'A good description helps you arrange exchanges clearly.',
