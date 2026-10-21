@@ -28,6 +28,7 @@ Las rutas `/preview/*` muestran datos de ejemplo sin API y solo existen en desar
 ## Verificación
 
 ```bash
+npm run format:check
 npm test
 npm run build
 npm run test:e2e

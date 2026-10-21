@@ -28,7 +28,8 @@ const es = {
   reportReason: 'Motivo',
   reportDetail: 'Detalle (opcional)',
   reportSend: 'Enviar reporte',
-  reportReceived: 'Recibimos el reporte {id}. El aviso sigue disponible mientras el equipo lo revisa.',
+  reportReceived:
+    'Recibimos el reporte {id}. El aviso sigue disponible mientras el equipo lo revisa.',
   underReview: 'Este aviso está en revisión. Sigue visible y disponible.',
   reportReasons: {
     prohibited_item: 'Artículo prohibido',
