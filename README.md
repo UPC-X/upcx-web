@@ -37,7 +37,7 @@ El e2e necesita Chromium: `npx playwright install chromium`. La suite simulada c
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.5.0 de `upcx-api`. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
+Requiere el contrato 0.6.0 de `upcx-api`. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code`, que `src/i18n/apiErrorMessages.ts` traduce en es y en.
@@ -55,6 +55,11 @@ Requiere el contrato 0.5.0 de `upcx-api`. La API decide las reglas; la web las m
 - El catálogo y el detalle usan `is_favorite` sin descargar todos los favoritos. Mis avisos, Guardados y conversaciones usan `X-Total-Count`; el perfil filtra por estado en la API y el buzón ofrece solo sin leer.
 - Los avisos vendidos o retirados se pueden republicar: se revisa un borrador precargado y se crea otro aviso con las mismas imágenes. Se admite precio 0 en publicación, edición y coordinación.
 - El detalle del vendedor muestra las ventas y los avisos activos exactos de su perfil público.
+
+## Reportes y soporte
+
+- En el detalle de un aviso ajeno, un estudiante con sesión puede reportarlo. El aviso sigue disponible. Si es propio y está en revisión, el detalle lo indica; los demás no ven esa marca.
+- Quien ya tiene sesión en esta pestaña envía la consulta de `/soporte` a la API y ve el número de recepción. Quien entra sin sesión sigue preparando el correo, sin registrar un ticket.
 
 ## Sesión
 

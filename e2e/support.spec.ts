@@ -211,7 +211,7 @@ test('W16 drops private form data on navigation/reload and keeps the existing pr
   expect(requests.get(page)).toEqual([]);
 });
 
-test('W16 preserves authenticated AppShell navigation without fetching or changing the session', async ({
+test('W16 an authenticated student receives a support receipt instead of preparing email', async ({
   page,
 }) => {
   const student = { id: 'support-student', name: 'Persona Ficticia', email: 'persona@upc.edu.pe' };
@@ -219,13 +219,21 @@ test('W16 preserves authenticated AppShell navigation without fetching or changi
   await page.route('**/api/students/support-student?*', (route) =>
     route.fulfill({ json: { ...student, rating: 0, review_count: 0, reviews: [] } }),
   );
+  await page.route('**/api/me/summary', (route) =>
+    route.fulfill({
+      json: { unread_notifications: 0, unread_conversations: 0, unread_messages: 0 },
+    }),
+  );
+  await page.route('**/api/support', (route) =>
+    route.fulfill({ json: { id: 'ticket-1', subject: 'Consulta sintética', status: 'open' } }),
+  );
   await page.goto('/perfil');
-  await expect(page.locator('.preview-persona')).toContainText(student.name);
-  const before = requests.get(page)!.length;
   await page.locator('footer').getByRole('link', { name: 'Contactar soporte' }).click();
-  await expect(page.locator('.preview-persona')).toContainText(student.name);
-  await expect(page.getByRole('link', { name: 'Chats', exact: true })).toBeVisible();
-  await expect(page.locator('#support-email')).toHaveValue('');
-  await prepare(page);
-  expect(requests.get(page)!.length).toBe(before);
+  await expect(page.getByRole('heading', { level: 2, name: 'Enviar una consulta' })).toBeVisible();
+  await expect(page.locator('#support-email')).toHaveCount(0);
+  await page.getByLabel('Asunto', { exact: true }).fill('Consulta sintética');
+  await page.getByLabel('Mensaje', { exact: true }).fill('Detalle de una cuenta de demostración');
+  await page.getByRole('button', { name: 'Enviar consulta', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Consulta recibida' })).toBeVisible();
+  await expect(page.getByText('ticket-1', { exact: false })).toBeVisible();
 });

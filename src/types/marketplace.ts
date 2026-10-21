@@ -25,6 +25,7 @@ export interface ApiListing {
   created_at: string;
   reserved_deal_id: string | null;
   is_favorite?: boolean;
+  under_review?: boolean;
 }
 
 export interface Listing extends CatalogListing {
@@ -34,6 +35,7 @@ export interface Listing extends CatalogListing {
   gallery: { id: string; src: string }[];
   continuous: boolean;
   status: ListingStatus;
+  underReview?: boolean;
 }
 
 export interface ListingInput {
