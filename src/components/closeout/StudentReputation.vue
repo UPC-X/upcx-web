@@ -59,6 +59,9 @@ function date(value: string) {
       </p>
       <template v-if="showBreakdown">
         <p class="closeout-sales">{{ t('closeout.salesCount', { count: profile.salesCount }) }}</p>
+        <p v-if="profile.noShowDeclarations" class="closeout-sales">
+          {{ t('closeout.noShows', { count: profile.noShowDeclarations }) }}
+        </p>
         <section v-if="profile.reviewCount" class="closeout-breakdown">
           <h3>{{ t('closeout.breakdown') }}</h3>
           <ul>
@@ -79,7 +82,7 @@ function date(value: string) {
             >{{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}</span
           >
         </p>
-        <p class="closeout-comment">{{ review.comment }}</p>
+        <p v-if="review.comment" class="closeout-comment">{{ review.comment }}</p>
         <time :datetime="review.createdAt">{{ date(review.createdAt) }}</time>
       </article>
       <Button

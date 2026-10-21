@@ -176,6 +176,11 @@ test('W14 history separates completed purchases and sales and pages each role', 
   );
   await expect(page.locator('.profile-conversations li')).toHaveCount(20);
   await expect(page.getByText('Reseña enviada', { exact: true })).toBeVisible();
+  // Each completed deal opens its own closeout, even when the chat has later deals.
+  await expect(page.locator('.profile-conversations a').first()).toHaveAttribute(
+    'href',
+    '/conversaciones/conversation-buying-0/cierre?acuerdo=buying-0',
+  );
   await page.getByRole('button', { name: 'Ver más', exact: true }).click();
   await expect(page.locator('.profile-conversations li')).toHaveCount(21);
   await page.getByRole('button', { name: 'Ventas', exact: true }).click();
@@ -194,6 +199,7 @@ test('W14 reputation shows completed sales and the rating distribution', async (
         rating: 4,
         review_count: 4,
         sales_count: 3,
+        no_show_declarations: 1,
         rating_breakdown: { '1': 0, '2': 0, '3': 1, '4': 1, '5': 2 },
         reviews: [],
       },
@@ -201,6 +207,9 @@ test('W14 reputation shows completed sales and the rating distribution', async (
   );
   await page.goto('/perfil?section=reputacion');
   await expect(page.getByText('Ventas completadas: 3', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Inasistencias declaradas por sus contrapartes: 1', { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Distribución de calificaciones', exact: true }),
   ).toBeVisible();
@@ -378,4 +387,31 @@ test('W14 logout cancel, server failure, duplicate guard, success and protected 
   await expect(page.getByText(student.email, { exact: true })).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(/acceso\/iniciar-sesion/);
+});
+test('W14 the owner of a continuous offer cannot mark it sold, unlike a single item', async ({
+  page,
+}) => {
+  await page.route('**/api/listings/*', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1)!;
+    const offer = {
+      title: 'Tutoría ficticia',
+      type: 'tutoring',
+      category: 'Otros',
+      condition: null,
+      continuous: true,
+    };
+    return route.fulfill({
+      json: { ...listings[0], id, status: 'available', ...(id === 'offer' ? offer : {}) },
+    });
+  });
+  await page.goto('/mis-avisos/offer');
+  await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retirar aviso', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Marcar como vendido', exact: true })).toHaveCount(
+    0,
+  );
+  await page.goto('/mis-avisos/listing-0');
+  await expect(
+    page.getByRole('button', { name: 'Marcar como vendido', exact: true }),
+  ).toBeVisible();
 });

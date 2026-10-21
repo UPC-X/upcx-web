@@ -15,8 +15,10 @@ import { installChatMessages } from '@/i18n/chatMessages';
 import '@/assets/styles/chats.css';
 import '@/assets/styles/deals.css';
 import DealPanel from '@/components/deals/DealPanel.vue';
+import DealHistory from '@/components/deals/DealHistory.vue';
 import { useDeal } from '@/features/deals/useDeal';
 import { installDealMessages } from '@/i18n/dealMessages';
+import { installApiErrorMessages } from '@/i18n/apiErrorMessages';
 import PaymentEvidencePanel from '@/components/paymentEvidences/PaymentEvidencePanel.vue';
 import { usePaymentEvidences } from '@/features/paymentEvidences/usePaymentEvidences';
 import { installPaymentEvidenceMessages } from '@/i18n/paymentEvidenceMessages';
@@ -25,6 +27,7 @@ import CloseoutPanel from '@/components/closeout/CloseoutPanel.vue';
 import { useCloseout } from '@/features/closeout/useCloseout';
 import { installCloseoutMessages } from '@/i18n/closeoutMessages';
 import '@/assets/styles/closeout.css';
+installApiErrorMessages();
 installCloseoutMessages();
 installPaymentEvidenceMessages();
 installDealMessages();
@@ -38,10 +41,14 @@ const { conversations, loading: inboxLoading, error: inboxError, more } = inbox;
 const chat = useConversation(id, studentId);
 const agreement = useDeal(chat, studentId);
 const isAgreement = computed(() => route.name === 'conversation-deal');
-const closeout = useCloseout(chat, studentId);
+// Closeout and evidence pages may name an earlier deal of the conversation with ?acuerdo=.
+const selectedDeal = computed(() =>
+  typeof route.query.acuerdo === 'string' ? route.query.acuerdo : '',
+);
+const closeout = useCloseout(chat, studentId, selectedDeal);
 const isCloseout = computed(() => route.name === 'conversation-closeout');
 const isEvidence = computed(() => route.name === 'conversation-evidences');
-const evidence = usePaymentEvidences(chat, isEvidence);
+const evidence = usePaymentEvidences(chat, studentId, isEvidence, selectedDeal);
 const {
   conversation,
   loading,
@@ -126,7 +133,7 @@ onMounted(() => {
         {{
           t(
             isCloseout
-              ? conversation?.deal?.status === 'completed'
+              ? closeout.deal.value?.status === 'completed'
                 ? 'closeout.reviewTitle'
                 : 'closeout.title'
               : isEvidence
@@ -142,8 +149,8 @@ onMounted(() => {
           isCloseout
             ? t('closeout.context', {
                 title: conversation?.title ?? '',
-                point: conversation?.deal?.meetingPoint ?? '',
-                campus: conversation?.deal?.campus ?? '',
+                point: closeout.deal.value?.meetingPoint ?? '',
+                campus: closeout.deal.value?.campus ?? '',
               })
             : isEvidence
               ? t('evidence.subtitle')
@@ -176,9 +183,13 @@ onMounted(() => {
           v-else-if="isEvidence"
           :state="evidence"
           :conversation="conversation"
-        /><DealPanel v-else :state="agreement" :conversation="conversation" /><ConversationContext
-          :conversation="conversation"
-          :participant="otherName"
+          :student-id="studentId"
+        />
+        <div v-else class="deal-main">
+          <DealPanel :state="agreement" :conversation="conversation" :student-id="studentId" />
+          <DealHistory :conversation="conversation" :student-id="studentId" />
+        </div>
+        <ConversationContext :conversation="conversation" :participant="otherName"
           ><RouterLink
             v-if="(isEvidence || isCloseout) && conversation.deal"
             class="preview-link-button deal-context-action"
@@ -292,7 +303,7 @@ onMounted(() => {
           </p>
           <div v-if="conversation.deal" class="deal-chat-notice">
             <strong>{{ t('deal.states.' + conversation.deal.status) }}</strong>
-            <p v-if="conversation.listingStatus === 'reserved'">{{ t('deal.reserved') }}</p>
+            <p v-if="conversation.deal.holdsReservation">{{ t('deal.reserved') }}</p>
             <RouterLink :to="{ name: 'conversation-deal', params: { id } }">{{
               t('deal.view')
             }}</RouterLink>
@@ -337,7 +348,7 @@ onMounted(() => {
           v-if="conversation.deal || agreement.canPropose.value"
           class="preview-link-button deal-context-action"
           :to="{ name: 'conversation-deal', params: { id } }"
-          >{{ t(conversation.deal ? 'deal.view' : 'deal.coordinate') }}</RouterLink
+          >{{ t(agreement.canPropose.value ? 'deal.coordinate' : 'deal.view') }}</RouterLink
         ><RouterLink
           v-if="conversation.deal"
           class="preview-link-button deal-context-action"

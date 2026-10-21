@@ -205,7 +205,7 @@ onMounted(() => void load());
                 :disabled="busy"
                 @click="changeStatus('available')"
               /><Button
-                v-if="isActive"
+                v-if="isActive && !listing.continuous"
                 severity="secondary"
                 :label="t('market.markSold')"
                 :disabled="busy"
@@ -250,7 +250,7 @@ onMounted(() => void load());
         </p>
         <article v-for="review in student.reviews" :key="review.id">
           <h3>{{ review.reviewerName }} · {{ review.rating }}/5</h3>
-          <p>{{ review.comment }}</p>
+          <p v-if="review.comment">{{ review.comment }}</p>
         </article></template
       ></Dialog
     >

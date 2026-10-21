@@ -1,5 +1,11 @@
+import type {
+  EvidenceDetailErrors,
+  EvidenceDetailsDraft,
+  EvidenceUpload,
+} from '@/types/paymentEvidence';
 export const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
 export const EVIDENCE_MAX_PIXELS = 20_000_000;
+export const EVIDENCE_NOTE_LIMIT = 300;
 export type EvidenceValidationError = 'format' | 'size' | 'pixels' | 'invalid';
 export class InvalidEvidence extends Error {
   constructor(readonly reason: EvidenceValidationError) {
@@ -56,4 +62,31 @@ export async function decodeEvidence(url: string) {
   if (!image.naturalWidth || !image.naturalHeight) throw new InvalidEvidence('invalid');
   if (image.naturalWidth * image.naturalHeight > EVIDENCE_MAX_PIXELS)
     throw new InvalidEvidence('pixels');
+}
+// Soles with up to two decimals, as the API takes them; a comma is read as the decimal point.
+function amountText(value: string) {
+  return value.trim().replace(',', '.');
+}
+export function validateEvidenceDetails(draft: EvidenceDetailsDraft): EvidenceDetailErrors {
+  const errors: EvidenceDetailErrors = {};
+  const amount = amountText(draft.amount);
+  if (amount && (!/^\d{1,8}(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0))
+    errors.amount = 'amountError';
+  if (draft.reference.trim() && !/^[A-Za-z0-9]{1,4}$/.test(draft.reference.trim()))
+    errors.reference = 'referenceError';
+  return errors;
+}
+export function evidenceDetails(
+  draft: EvidenceDetailsDraft,
+): Omit<EvidenceUpload, 'dealId' | 'replacesId'> {
+  const amount = amountText(draft.amount),
+    reference = draft.reference.trim();
+  return {
+    ...(draft.method ? { method: draft.method } : {}),
+    ...(amount ? { amount } : {}),
+    ...(reference ? { reference } : {}),
+  };
+}
+export function validateNote(note: string): EvidenceDetailErrors {
+  return note.trim().length > EVIDENCE_NOTE_LIMIT ? { note: 'noteError' } : {};
 }

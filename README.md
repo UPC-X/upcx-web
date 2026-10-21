@@ -33,7 +33,19 @@ npm run build
 npm run test:e2e
 ```
 
-El e2e necesita Chromium: `npx playwright install chromium`. Las pruebas en vivo (`UPCX_LIVE_API=1`) requieren una API local; no ejecutarlas contra producción.
+El e2e necesita Chromium: `npx playwright install chromium`. La suite simulada corre como en CI, sin nada escuchando en el puerto 8080: Vite reenvía `/api`, y una llamada sin simular llegaría a la API real. Las pruebas en vivo (`UPCX_LIVE_API=1`) requieren la API local con `COOKIE_SECURE=false`, PostgreSQL y Mailpit; no ejecutarlas contra producción.
+
+## Coordinación y cierre
+
+Requiere el contrato 0.4.0 de `upcx-api`. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
+
+- A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
+- Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code`, que `src/i18n/apiErrorMessages.ts` traduce en es y en.
+- La inasistencia se declara desde 15 minutos después del encuentro y sin confirmaciones de entrega.
+- Una oferta continua no reserva el aviso: tras completar una compra, el mismo comprador puede coordinar otra.
+- El historial de acuerdos está en `/conversaciones/:id/acuerdo`. `?acuerdo=<id>` en `/cierre` o `/evidencias` abre un acuerdo anterior para reseñarlo o leer sus comprobantes.
+- Comprobantes: imagen con medio, importe y referencia (1 a 4 caracteres) opcionales. La contraparte confirma la recepción o reporta una discrepancia con nota opcional; el autor la corrige con un comprobante nuevo. UPC-X no verifica pagos.
+- Reseñas: una por participante y acuerdo completado, de 1 a 5 estrellas y comentario opcional de hasta 1000 caracteres. La reputación cuenta la más reciente de cada autor.
 
 ## Sesión
 
@@ -41,12 +53,12 @@ La sesión es la cookie HttpOnly `upcx_session` emitida por la API. Las peticion
 
 ## Rutas
 
-| Área | Rutas |
-|---|---|
-| Acceso | `/acceso/registro`, `/acceso/iniciar-sesion`, `/acceso/verificacion`, `/acceso/recuperar`, `/acceso/restablecer` |
-| Marketplace | `/inicio`, `/guardados`, `/avisos/:id`, `/publicar`, `/publicar/previsualizacion`, `/mis-avisos`, `/mis-avisos/:id` |
-| Conversaciones | `/chats`, `/conversaciones/:id`, `/conversaciones/:id/acuerdo`, `/conversaciones/:id/evidencias`, `/conversaciones/:id/cierre` |
-| Cuenta y ayuda | `/perfil`, `/ayuda`, `/terminos`, `/soporte` |
+| Área           | Rutas                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Acceso         | `/acceso/registro`, `/acceso/iniciar-sesion`, `/acceso/verificacion`, `/acceso/recuperar`, `/acceso/restablecer`                                                         |
+| Marketplace    | `/inicio`, `/guardados`, `/avisos/:id`, `/publicar`, `/publicar/previsualizacion`, `/mis-avisos`, `/mis-avisos/:id`                                                      |
+| Conversaciones | `/chats`, `/conversaciones/:id`, `/conversaciones/:id/acuerdo`, `/conversaciones/:id/evidencias`, `/conversaciones/:id/cierre` (las dos últimas aceptan `?acuerdo=<id>`) |
+| Cuenta y ayuda | `/perfil`, `/ayuda`, `/terminos`, `/soporte`                                                                                                                             |
 
 ## Estructura
 

@@ -79,7 +79,7 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     await b.getByRole('button', { name: 'Enviar', exact: true }).click();
     await expect(b.locator('.chat-message')).toContainText('Hola, coordinemos');
     for (const body of [
-      { ...input, price: 0 },
+      { ...input, price: -1 },
       { ...input, meetingPoint: ' ' },
       { ...input, campus: 'Villa' },
       { ...input, meetingAt: '2000-01-01T00:00:00Z' },
@@ -159,7 +159,7 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
         ).status(),
       ).toBe(403);
     }
-    // Independent listing/conversation for cancellation: an agreed deal must release its own reservation.
+    // Independent listing/conversation: cancelling releases the reservation, and the chat takes a new proposal.
     const listing = await (await a.request.get('/api/listings/' + listingId)).json();
     const created = await a.request.post('/api/listings', {
       headers,
@@ -180,6 +180,8 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     expect(contact.ok()).toBe(true);
     const second = (await contact.json()).id;
     conversations.push(second);
+    const path = '/api/conversations/' + second;
+    const detail = async () => (await b.request.get(path)).json();
     await b.goto('/conversaciones/' + second);
     await b.getByRole('link', { name: 'Proponer encuentro', exact: true }).click();
     await propose(b);
@@ -191,34 +193,118 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     await expect(a.getByText('El aviso está reservado.', { exact: true })).toBeVisible();
     await a.getByRole('button', { name: 'Cancelar acuerdo', exact: true }).click();
     const dialog = a.getByRole('dialog');
-    await expect(dialog).toContainText('No podrás crear otra propuesta');
+    await expect(dialog).toContainText('Después podrán proponer otro encuentro');
+    await dialog.getByLabel('Motivo (opcional)', { exact: true }).fill('No podré ir esta semana');
     await dialog.getByRole('button', { name: 'Cancelar acuerdo', exact: true }).click();
     await expect(a.getByText('Acuerdo cancelado', { exact: true })).toBeVisible();
-    await expect(b.getByText('Acuerdo cancelado', { exact: true })).toBeVisible({ timeout: 12000 });
-    await expect(a.getByRole('button', { name: 'Enviar propuesta', exact: true })).toHaveCount(0);
+    await expect(a.getByRole('heading', { name: 'Propón otro encuentro' })).toBeVisible();
     await expect(a.getByRole('button', { name: 'Cancelar acuerdo', exact: true })).toHaveCount(0);
+    const bPanel = b.getByRole('region', { name: 'COORDINACIÓN' });
+    await expect(bPanel.getByText('Acuerdo cancelado', { exact: true })).toBeVisible({
+      timeout: 12000,
+    });
+    await expect(bPanel.getByRole('status')).toContainText('Cancelado por W11 Estudiante A');
+    await expect(bPanel.getByRole('status')).toContainText('No podré ir esta semana');
+    await expect(bPanel.getByText(/Quedan 2 intentos/)).toBeVisible();
     await a.screenshot({ path: info.outputPath('w11-cancelled.png'), fullPage: true });
-    const cancelled = await (await b.request.get('/api/conversations/' + second)).json();
+    const cancelled = await detail();
     expect(cancelled.deal.status).toBe('cancelled');
     expect(cancelled.listing_status).toBe('available');
+    const first = cancelled.deal.id;
+    // A new coordination in the same chat starts from the terms of the cancelled one.
+    await expect(bPanel.getByLabel('Punto de encuentro', { exact: true })).toHaveValue(
+      input.meetingPoint,
+    );
+    await bPanel.getByLabel('Fecha', { exact: true }).fill(date);
+    await bPanel.getByLabel('Hora', { exact: true }).fill('16:30');
+    await bPanel.getByRole('button', { name: 'Enviar propuesta', exact: true }).click();
+    await expect(
+      bPanel.getByText('Esperando la aceptación de la otra persona.', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      b.getByRole('region', { name: 'Acuerdos anteriores' }).getByRole('article'),
+    ).toHaveCount(1);
+    await expect(a.getByText('Pendiente de tu respuesta', { exact: true })).toBeVisible({
+      timeout: 12000,
+    });
+    const renewed = await detail();
+    expect(renewed.deal_history.map((row: { status: string }) => row.status)).toEqual([
+      'proposed',
+      'cancelled',
+    ]);
+    expect(renewed.deal_history[1].events.at(-1)).toMatchObject({
+      type: 'cancelled',
+      reason: 'No podré ir esta semana',
+    });
+    const next = renewed.deal.id;
+    // A stale screen never acts on another deal than the one it shows.
+    for (const [data, code] of [
+      [undefined, 'deal.id_required'],
+      [{ dealId: first }, 'deal.closed'],
+      [{ dealId: next, revision: renewed.deal.revision + 1 }, 'deal.terms_changed'],
+    ] as const) {
+      const response = await a.request.post(path + '/deal/accept', { headers, data });
+      expect(response.status()).toBe(409);
+      expect((await response.json()).code).toBe(code);
+    }
+    await a.reload();
+    await a.getByRole('button', { name: 'Aceptar propuesta', exact: true }).click();
+    await expect(a.getByText('Aceptado por ambos', { exact: true })).toBeVisible();
+    await expect(a.getByText(/podrás declarar la inasistencia desde el/)).toBeVisible();
+    await expect(a.getByRole('button', { name: 'Declarar inasistencia', exact: true })).toHaveCount(
+      0,
+    );
+    const early = await a.request.post(path + '/deal/no-show', {
+      headers,
+      data: { dealId: next },
+    });
+    expect(early.status()).toBe(409);
+    expect((await early.json()).code).toBe('deal.no_show_too_early');
+    // Three deals that fell through close the chat to proposals.
+    expect(
+      (await a.request.post(path + '/deal/cancel', { headers, data: { dealId: next } })).ok(),
+    ).toBe(true);
+    const third = await b.request.post(path + '/deal', { headers, data: input });
+    expect(third.ok()).toBe(true);
+    const thirdId = (await third.json()).deal.id;
     expect(
       (
-        await b.request.post('/api/conversations/' + second + '/deal', { headers, data: input })
-      ).status(),
-    ).toBe(409);
-    expect(
-      (await a.request.post('/api/conversations/' + second + '/deal/accept', { headers })).status(),
-    ).toBe(409);
+        await b.request.post(path + '/deal/cancel', {
+          headers,
+          data: { dealId: thirdId, reason: 'Cambio de planes' },
+        })
+      ).ok(),
+    ).toBe(true);
+    const exhausted = await b.request.post(path + '/deal', { headers, data: input });
+    expect(exhausted.status()).toBe(409);
+    expect((await exhausted.json()).code).toBe('deal.attempts_exhausted');
     await b.reload();
-    await expect(b.getByText('Acuerdo cancelado', { exact: true })).toBeVisible();
+    await expect(
+      bPanel.getByText(
+        'Esta conversación alcanzó el límite de encuentros que no se concretaron y ya no admite propuestas.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(bPanel.getByRole('button', { name: 'Enviar propuesta', exact: true })).toHaveCount(
+      0,
+    );
+    await expect(
+      b.getByRole('region', { name: 'Acuerdos anteriores' }).getByRole('article'),
+    ).toHaveCount(3);
     await b.getByRole('link', { name: 'Volver al chat', exact: true }).click();
     await expect(b.getByRole('link', { name: 'Proponer encuentro', exact: true })).toHaveCount(0);
     await expect(b.getByLabel('Escribe un mensaje…', { exact: true })).toBeVisible();
     expect(errors).toEqual([]);
     expect(warnings).toEqual([]);
   } finally {
-    for (const id of conversations)
-      await a.request.post('/api/conversations/' + id + '/deal/cancel', { headers });
+    for (const id of conversations) {
+      const row = await (await a.request.get('/api/conversations/' + id)).json();
+      if (['proposed', 'agreed'].includes(row.deal?.status))
+        await a.request.post('/api/conversations/' + id + '/deal/cancel', {
+          headers,
+          data: { dealId: row.deal.id },
+        });
+    }
     for (const id of listings) await a.request.delete('/api/listings/' + id, { headers });
     await bContext.close();
     await outsider.close();

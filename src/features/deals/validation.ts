@@ -1,6 +1,7 @@
 import { campuses } from '@/features/catalog/types';
 import type { Campus } from '@/features/catalog/types';
 import type { DealDraft, DealErrors, DealInput } from '@/types/deal';
+export const CANCEL_REASON_LIMIT = 300;
 export function meetingDate(draft: DealDraft) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || !/^\d{2}:\d{2}$/.test(draft.time)) return null;
   const date = new Date(draft.date + 'T' + draft.time);
@@ -19,12 +20,8 @@ export function validateDeal(draft: DealDraft, campus: Campus, now = Date.now())
   const errors: DealErrors = {};
   const text = draft.price.trim().replace(',', '.');
   const price = Number(text);
-  if (
-    !/^\d+(?:\.\d{1,2})?$/.test(text) ||
-    !Number.isFinite(price) ||
-    price < 0.01 ||
-    price > 99999999.99
-  )
+  // A price of 0 is valid: students may also give things away.
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text) || !Number.isFinite(price) || price > 99999999.99)
     errors.price = 'priceError';
   if (!campuses.includes(draft.campus as Campus)) errors.campus = 'campusError';
   else if (draft.campus !== campus) errors.campus = 'campusMismatch';
@@ -33,6 +30,9 @@ export function validateDeal(draft: DealDraft, campus: Campus, now = Date.now())
   const at = meetingDate(draft);
   if (!at || at.getTime() <= now) errors.meetingAt = 'futureError';
   return errors;
+}
+export function validateCancellation(reason: string): DealErrors {
+  return reason.trim().length > CANCEL_REASON_LIMIT ? { reason: 'reasonError' } : {};
 }
 export function dealInput(draft: DealDraft): DealInput {
   return {

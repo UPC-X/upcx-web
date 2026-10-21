@@ -9,6 +9,7 @@ import { unreadConversations, watchUnread } from '@/features/chats/unreadStore';
 import LogoutConfirmation from '@/components/profile/LogoutConfirmation.vue';
 import { installProfileMessages } from '@/i18n/profileMessages';
 import { installHelpTermsMessages } from '@/i18n/helpTermsMessages';
+import { installChatMessages } from '@/i18n/chatMessages';
 import { ref } from 'vue';
 import '@/assets/styles/marketplace.css';
 import '@/assets/styles/listing-detail.css';
@@ -16,6 +17,8 @@ import '@/assets/styles/publication.css';
 installMarketplaceMessages();
 installProfileMessages();
 installHelpTermsMessages();
+// The unread badge is on every page, not only in the chats.
+installChatMessages();
 defineProps<{ publicPage?: boolean }>();
 const { t, locale } = useI18n();
 const route = useRoute();

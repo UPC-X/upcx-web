@@ -2,6 +2,16 @@
   .closeout-panel + .chat-context {
     align-self: start;
   }
+  .closeout-previous {
+    padding: 12px;
+    margin: 0 0 16px;
+    border-radius: 10px;
+    background: var(--upcx-secondary);
+    font-size: 13px;
+  }
+  .closeout-previous a {
+    color: var(--upcx-primary);
+  }
   .closeout-confirmations {
     list-style: none;
     padding: 0;

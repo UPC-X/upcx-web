@@ -80,12 +80,13 @@ export interface ApiStudentProfile {
   rating: number;
   review_count: number;
   sales_count?: number;
+  no_show_declarations?: number;
   rating_breakdown?: Record<string, number>;
   reviews: {
     id: string;
     reviewer_name: string;
     rating: number;
-    comment: string;
+    comment: string | null;
     created_at: string;
   }[];
 }
@@ -98,12 +99,14 @@ export interface StudentProfile {
   rating: number;
   reviewCount: number;
   salesCount: number;
+  /** Deals a counterpart closed declaring that this student did not come; a declaration, not a sanction. */
+  noShowDeclarations: number;
   ratingBreakdown: RatingBreakdown;
   reviews: {
     id: string;
     reviewerName: string;
     rating: number;
-    comment: string;
+    comment: string | null;
     createdAt: string;
   }[];
 }
