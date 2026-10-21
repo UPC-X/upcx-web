@@ -388,3 +388,30 @@ test('W14 logout cancel, server failure, duplicate guard, success and protected 
   await page.goBack();
   await expect(page).toHaveURL(/acceso\/iniciar-sesion/);
 });
+test('W14 the owner of a continuous offer cannot mark it sold, unlike a single item', async ({
+  page,
+}) => {
+  await page.route('**/api/listings/*', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1)!;
+    const offer = {
+      title: 'Tutoría ficticia',
+      type: 'tutoring',
+      category: 'Otros',
+      condition: null,
+      continuous: true,
+    };
+    return route.fulfill({
+      json: { ...listings[0], id, status: 'available', ...(id === 'offer' ? offer : {}) },
+    });
+  });
+  await page.goto('/mis-avisos/offer');
+  await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retirar aviso', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Marcar como vendido', exact: true })).toHaveCount(
+    0,
+  );
+  await page.goto('/mis-avisos/listing-0');
+  await expect(
+    page.getByRole('button', { name: 'Marcar como vendido', exact: true }),
+  ).toBeVisible();
+});

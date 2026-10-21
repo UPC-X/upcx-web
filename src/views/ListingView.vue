@@ -205,7 +205,7 @@ onMounted(() => void load());
                 :disabled="busy"
                 @click="changeStatus('available')"
               /><Button
-                v-if="isActive"
+                v-if="isActive && !listing.continuous"
                 severity="secondary"
                 :label="t('market.markSold')"
                 :disabled="busy"
