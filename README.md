@@ -38,11 +38,12 @@ El e2e necesita Chromium: `npx playwright install chromium`. La suite simulada c
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.6.0 de `upcx-api`. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
+Requiere el contrato 0.7.1 de `upcx-api`. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code`, que `src/i18n/apiErrorMessages.ts` traduce en es y en.
 - La inasistencia se declara desde 15 minutos después del encuentro y sin confirmaciones de entrega.
+- Si nadie confirma la entrega en los siete días posteriores al encuentro, la API cancela el acuerdo. Su paso `expired` no tiene actor, así que la web lo atribuye a UPC-X y el cierre lo explica.
 - Una oferta continua no reserva el aviso: tras completar una compra, el mismo comprador puede coordinar otra.
 - El historial de acuerdos está en `/conversaciones/:id/acuerdo`. `?acuerdo=<id>` en `/cierre` o `/evidencias` abre un acuerdo anterior para reseñarlo o leer sus comprobantes.
 - Comprobantes: imagen con medio, importe y referencia (1 a 4 caracteres) opcionales. La contraparte confirma la recepción o reporta una discrepancia con nota opcional; el autor la corrige con un comprobante nuevo. UPC-X no verifica pagos.
@@ -50,7 +51,7 @@ Requiere el contrato 0.6.0 de `upcx-api`. La API decide las reglas; la web las m
 
 ## Notificaciones y comunicación
 
-- `/notificaciones` muestra propuestas, cambios, cancelaciones, inasistencias, comprobantes, cierres y reseñas. Se puede filtrar por sin leer, abrir el acuerdo correspondiente y marcar una o todas como leídas.
+- `/notificaciones` muestra propuestas, cambios, cancelaciones, vencimientos, inasistencias, comprobantes, cierres y reseñas. Se puede filtrar por sin leer, abrir el acuerdo correspondiente y marcar una o todas como leídas.
 - Las insignias de Chats y Alertas consultan `/me/summary`: sus totales son exactos aunque solo se haya cargado una página. Se actualizan cada 30 segundos, al recuperar el foco y al marcar mensajes o notificaciones como leídos.
 - El chat carga el detalle al abrirse. Cada 5 segundos refresca las condiciones sin mensajes y descarga únicamente los nuevos, con cursor estable. Los reintentos de un mismo mensaje conservan `clientId` para evitar duplicados.
 - El catálogo y el detalle usan `is_favorite` sin descargar todos los favoritos. Mis avisos, Guardados y conversaciones usan `X-Total-Count`; el perfil filtra por estado en la API y el buzón ofrece solo sin leer.

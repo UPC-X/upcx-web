@@ -25,6 +25,9 @@ describe('agreement steps', () => {
     expect(dealActor(conversation, 'seller', 'buyer', t)).toBe('Bruno');
     expect(dealActor(conversation, 'buyer', 'gone', t)).toBe('deal.unknown:{"id":"gone"}');
   });
+  it('names UPC-X for the step the system takes', () => {
+    expect(dealActor(conversation, 'buyer', null, t)).toBe('deal.system');
+  });
   it('finds the step that closed a deal without a delivery', () => {
     const deal = (events: DealEvent[]) => ({ events }) as Deal;
     expect(closingStep(null)).toBeNull();
@@ -32,6 +35,8 @@ describe('agreement steps', () => {
     const steps = [event('a', 'proposed'), event('b', 'cancelled', 'No podré ir')];
     expect(closingStep(deal(steps))?.reason).toBe('No podré ir');
     expect(closingStep(deal([...steps, event('c', 'no_show_reported')]))?.id).toBe('c');
+    const expired = { ...event('d', 'expired'), actorId: null };
+    expect(closingStep(deal([event('a', 'accepted'), expired]))).toEqual(expired);
     expect(steps.map((step) => step.id)).toEqual(['a', 'b']);
   });
 });

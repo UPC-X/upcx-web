@@ -7,6 +7,7 @@ import Dialog from 'primevue/dialog';
 import type { Conversation } from '@/types/chat';
 import type { useCloseout } from '@/features/closeout/useCloseout';
 import { REVIEW_COMMENT_LIMIT } from '@/features/closeout/validation';
+import { closingStep } from '@/features/deals/dealSteps';
 import { closeoutErrorKey } from '@/i18n/closeoutMessages';
 import { apiErrorKey } from '@/i18n/apiErrorMessages';
 import { participantName } from '@/types/chat';
@@ -91,7 +92,7 @@ watch(canConfirm, (value) => {
       <p v-if="actionError !== null" role="alert" class="deal-error">{{ errorMessage }}</p>
       <p v-if="deal.status === 'proposed'" class="deal-warning">{{ t('closeout.proposed') }}</p>
       <p v-else-if="deal.status === 'cancelled'" class="deal-muted">
-        {{ t('closeout.cancelled') }}
+        {{ t(closingStep(deal)?.type === 'expired' ? 'closeout.expired' : 'closeout.cancelled') }}
       </p>
       <p v-else-if="deal.status === 'no_show'" class="deal-muted">{{ t('closeout.noShow') }}</p>
       <template v-else>
