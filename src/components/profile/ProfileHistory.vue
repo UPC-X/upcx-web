@@ -54,7 +54,12 @@ onMounted(() => void load());
     </p>
     <ul class="profile-conversations">
       <li v-for="row in rows" :key="row.id">
-        <RouterLink :to="{ name: 'conversation', params: { id: row.conversationId } }"
+        <RouterLink
+          :to="{
+            name: 'conversation-closeout',
+            params: { id: row.conversationId },
+            query: { acuerdo: row.id },
+          }"
           ><strong>{{ row.title }}</strong
           ><span>{{ t('profile.counterpart', { name: row.counterpartName }) }}</span
           ><span>{{ money(row.price) }}</span

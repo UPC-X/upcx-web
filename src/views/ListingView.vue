@@ -4,13 +4,14 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import Button from 'primevue/button';
 import Dialog from 'primevue/dialog';
+import Textarea from 'primevue/textarea';
 import AppShell from '@/layouts/AppShell.vue';
 import ListingDetailContent from '@/components/catalog/ListingDetailContent.vue';
 import ListingConfirmation from '@/components/listings/ListingConfirmation.vue';
 import { marketplaceService } from '@/services/marketplaceService';
 import { currentStudent } from '@/services/authService';
 import { listingDetails } from '@/mappers/marketplace';
-import { beginEdit } from '@/features/listings/publicationState';
+import { beginEdit, beginRepublish } from '@/features/listings/publicationState';
 import { ApiError } from '@/services/apiClient';
 import type { Listing, StudentProfile } from '@/types/marketplace';
 const props = defineProps<{ own?: boolean }>();
@@ -26,7 +27,19 @@ const loading = ref(true),
   busy = ref(false),
   withdrawing = ref(false),
   selling = ref(false),
-  showProfile = ref(false);
+  showProfile = ref(false),
+  reporting = ref(false),
+  reportReason = ref('misleading'),
+  reportDetail = ref(''),
+  reportId = ref(''),
+  reportError = ref('');
+const reportReasons = [
+  'prohibited_item',
+  'misleading',
+  'suspected_fraud',
+  'offensive',
+  'other',
+] as const;
 const isOwn = computed(() => listing.value?.sellerId === currentStudent.value?.id);
 const isActive = computed(
   () => listing.value?.status === 'available' || listing.value?.status === 'paused',
@@ -62,23 +75,27 @@ async function load() {
       await router.replace({ name: 'own-listing', params: { id: listing.value.id } });
       return;
     }
-    await Promise.all([
-      loadSeller(),
-      (async () => {
-        for (let offset = 0; ; offset += 100) {
-          const page = await marketplaceService.favorites({ limit: 100, offset });
-          if (page.some((item) => item.id === listing.value!.id)) {
-            listing.value!.saved = true;
-            return;
-          }
-          if (page.length < 100) return;
-        }
-      })(),
-    ]);
+    await loadSeller();
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : t('market.loadError');
   } finally {
     loading.value = false;
+  }
+}
+async function sendReport() {
+  if (!listing.value || busy.value || reportId.value) return;
+  busy.value = true;
+  reportError.value = '';
+  try {
+    reportId.value = (await marketplaceService.report(
+      listing.value.id,
+      reportReason.value,
+      reportDetail.value,
+    )).id;
+  } catch (e) {
+    reportError.value = e instanceof ApiError ? e.message : t('market.error');
+  } finally {
+    busy.value = false;
   }
 }
 async function action(kind: 'save' | 'contact' | 'withdraw') {
@@ -118,6 +135,11 @@ async function changeStatus(status: 'available' | 'paused' | 'sold') {
 async function edit() {
   if (!listing.value) return;
   beginEdit(listing.value);
+  await router.push({ name: 'publication' });
+}
+async function republish() {
+  if (!listing.value || !isOwn.value) return;
+  beginRepublish(listing.value);
   await router.push({ name: 'publication' });
 }
 onMounted(() => void load());
@@ -184,10 +206,18 @@ onMounted(() => void load());
         :profile-enabled="!!student"
         @profile="showProfile = true"
       >
+        <template v-if="listing.underReview" #badges>
+          <span class="preview-trust-badge listing-status--neutral">{{ t('market.underReview') }}</span>
+        </template>
         <template #actions
           ><div class="preview-detail-actions">
             <template v-if="own"
               ><Button
+                v-if="['sold', 'withdrawn'].includes(listing.status)"
+                :label="t('seller.republish')"
+                :disabled="busy"
+                @click="republish"
+              /><Button
                 v-if="isActive"
                 :label="t('market.edit')"
                 :disabled="busy"
@@ -205,7 +235,7 @@ onMounted(() => void load());
                 :disabled="busy"
                 @click="changeStatus('available')"
               /><Button
-                v-if="isActive"
+                v-if="isActive && !listing.continuous"
                 severity="secondary"
                 :label="t('market.markSold')"
                 :disabled="busy"
@@ -216,7 +246,11 @@ onMounted(() => void load());
                 :label="t('market.withdraw')"
                 :disabled="busy"
                 @click="withdrawing = true"
-              /><RouterLink class="preview-link-button" :to="{ name: 'my-listings' }">{{
+              /><RouterLink
+                class="preview-link-button"
+                :to="{ name: 'chats', query: { listing_id: listing.id } }"
+                >{{ t('market.listingConversations') }}</RouterLink
+              ><RouterLink class="preview-link-button" :to="{ name: 'my-listings' }">{{
                 t('market.own')
               }}</RouterLink></template
             >
@@ -233,11 +267,37 @@ onMounted(() => void load());
                 :disabled="busy"
                 :aria-pressed="listing.saved"
                 @click="action('save')"
+              /><Button
+                v-if="listing.status !== 'withdrawn'"
+                severity="secondary"
+                :label="t('market.report')"
+                :disabled="busy"
+                @click="reporting = true"
             /></template>
           </div>
         </template>
       </ListingDetailContent>
     </template>
+    <Dialog v-model:visible="reporting" modal :header="t('market.reportTitle')">
+      <form class="support-form" @submit.prevent="sendReport">
+        <label for="report-reason">{{ t('market.reportReason') }}</label>
+        <select id="report-reason" v-model="reportReason">
+          <option v-for="reason in reportReasons" :key="reason" :value="reason">
+            {{ t('market.reportReasons.' + reason) }}
+          </option>
+        </select>
+        <label for="report-detail">{{ t('market.reportDetail') }}</label>
+        <Textarea id="report-detail" v-model="reportDetail" :rows="4" :maxlength="1000" />
+        <p v-if="reportError" role="alert">{{ reportError }}</p>
+        <p v-if="reportId" role="status">{{ t('market.reportReceived', { id: reportId }) }}</p>
+        <Button
+          type="submit"
+          :label="t('market.reportSend')"
+          :disabled="busy || !!reportId"
+          :loading="busy"
+        />
+      </form>
+    </Dialog>
     <Dialog v-model:visible="showProfile" modal :header="t('market.sellerProfile')"
       ><template v-if="student"
         ><h2>{{ student.name }}</h2>
@@ -248,9 +308,14 @@ onMounted(() => void load());
               : t('market.noReviews')
           }}
         </p>
+        <p>{{ t('market.activeListingsCount', { count: student.activeListingsCount ?? 0 }) }}</p>
+        <p>{{ t('market.salesCount', { count: student.salesCount }) }}</p>
+        <RouterLink :to="{ name: 'catalog', query: { seller_id: student.id } }">{{
+          t('market.sellerListings')
+        }}</RouterLink>
         <article v-for="review in student.reviews" :key="review.id">
           <h3>{{ review.reviewerName }} · {{ review.rating }}/5</h3>
-          <p>{{ review.comment }}</p>
+          <p v-if="review.comment">{{ review.comment }}</p>
         </article></template
       ></Dialog
     >

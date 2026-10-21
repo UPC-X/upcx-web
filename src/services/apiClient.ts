@@ -1,3 +1,5 @@
+import { acceptLanguage } from '@/i18n';
+
 interface RuntimeConfig {
   apiBase: string;
 }
@@ -31,6 +33,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Stable key the API sends with each error, such as deal.terms_changed. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -41,6 +45,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   const { apiBase } = await loadRuntimeConfig();
   const headers = new Headers(init.headers);
   headers.set('X-UPCX-Client', 'web');
+  headers.set('Accept-Language', acceptLanguage());
 
   if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -59,7 +64,11 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
       data && typeof data === 'object' && 'message' in data && typeof data.message === 'string'
         ? data.message
         : `No se pudo completar la solicitud (${response.status}).`;
-    throw new ApiError(message, response.status);
+    const code =
+      data && typeof data === 'object' && 'code' in data && typeof data.code === 'string'
+        ? data.code
+        : undefined;
+    throw new ApiError(message, response.status, code);
   }
 
   return response;

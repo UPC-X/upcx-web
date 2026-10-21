@@ -10,7 +10,7 @@ export default {
   helpDescription:
     'Create your account with your UPC institutional email and a separate UPC-X password. Do not use your university email password.',
   helpRecovery:
-    'To recover access, request a code by email and enter its six digits together with your new password. The code lasts 10 minutes.',
+    'To recover access, request a code by email and enter its six digits together with your new password. The code lasts 10 minutes. If your email was not verified yet, this also verifies it.',
   termsModalTitle: 'Terms of use and privacy',
   termsIntro:
     'UPC-X is a platform for UPC students, designed to facilitate buying and selling products within the university community.',
@@ -66,7 +66,7 @@ export default {
   firstVisit: 'Your first time here?',
   registerLink: 'Create your account',
   forgotLink: 'Forgot my password',
-  resendVerificationLink: 'Not verified yet? Resend the code',
+  recoverAccessLink: 'Verify your email or set a new password with a code',
   backLogin: 'Back to sign in',
   recoverySentTitle: 'Code requested',
   recoverySent: 'If {email} has an account, it will receive a temporary code to continue.',
@@ -80,7 +80,8 @@ export default {
   verificationSentTitle: 'Verification code sent',
   verificationPending: 'Your account was created. Enter the code sent to your email to verify it.',
   verificationMissingTitle: 'Registration pending',
-  verificationMissing: 'Enter your institutional email and request a new verification code.',
+  verificationMissing:
+    'Request a code to your institutional email: it verifies your email and lets you choose your password.',
   errors: {
     nameRequired: 'Enter your name.',
     emailRequired: 'Enter your institutional email.',
@@ -99,9 +100,9 @@ export default {
   notices: {
     credentialsTitle: 'We could not sign you in',
     credentials:
-      'The email or password does not match, or your email is not verified yet. Check your details.',
+      'The email or password does not match, or your email is not verified yet. If it is your email, request a code to get in.',
     registeredTitle: 'This account is already registered',
-    registered: 'Sign in or request account recovery.',
+    registered: 'Sign in, or request a code to your email if you do not remember the password.',
     networkTitle: 'We could not connect',
     network: 'Check your connection or wait a few minutes and try again.',
     rateLimitTitle: 'Wait a moment',

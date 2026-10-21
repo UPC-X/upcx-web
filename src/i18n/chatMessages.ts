@@ -6,6 +6,7 @@ const es = {
   refresh: 'Actualizar conversaciones',
   activity: 'Última actividad: {date}',
   unreadCount: '{count} sin leer',
+  unreadOnly: 'Solo sin leer',
   empty: 'Todavía no tienes conversaciones',
   emptyDescription: 'Encuentra una oferta y contacta a su autor para comenzar.',
   explore: 'Explorar avisos',
@@ -30,11 +31,11 @@ const es = {
   unauthorized: 'Tu sesión ha caducado. Inicia sesión nuevamente.',
   loadError: 'No se pudo cargar la conversación. Vuelve a intentar.',
   pollError: 'No se pudieron actualizar los mensajes. Se volverá a intentar automáticamente.',
-  sendError: 'No se pudo confirmar el envío. Revisa el historial actualizado antes de reintentar.',
+  sendError: 'No se pudo confirmar el envío. Puedes reintentarlo sin duplicar el mensaje.',
   retrySend: 'Reintentar envío',
   failed: 'Envío sin confirmar',
   limit: 'Máximo {count} caracteres. Ctrl + Enter para enviar.',
-  recent: 'Se muestran hasta los 200 mensajes más recientes.',
+  recent: 'Se muestra el historial reciente y los mensajes nuevos de esta sesión.',
   imageUnavailable: 'Imagen no disponible',
 };
 const en = {
@@ -44,6 +45,7 @@ const en = {
   refresh: 'Refresh conversations',
   activity: 'Last activity: {date}',
   unreadCount: '{count} unread',
+  unreadOnly: 'Unread only',
   empty: 'You have no conversations yet',
   emptyDescription: 'Find a listing and contact its author to get started.',
   explore: 'Explore listings',
@@ -68,11 +70,11 @@ const en = {
   unauthorized: 'Your session expired. Sign in again.',
   loadError: 'The conversation could not be loaded. Try again.',
   pollError: 'Messages could not be updated. Retrying automatically.',
-  sendError: 'Sending could not be confirmed. Check the updated history before retrying.',
+  sendError: 'Sending could not be confirmed. You can retry without duplicating the message.',
   retrySend: 'Retry sending',
   failed: 'Sending unconfirmed',
   limit: 'Maximum {count} characters. Ctrl + Enter to send.',
-  recent: 'Up to the 200 most recent messages are shown.',
+  recent: 'Recent history and new messages from this session are shown.',
   imageUnavailable: 'Image unavailable',
 };
 export function installChatMessages() {

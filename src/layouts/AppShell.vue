@@ -5,10 +5,16 @@ import { useRoute } from 'vue-router';
 import { setLocale } from '@/i18n';
 import { installMarketplaceMessages } from '@/i18n/marketplaceMessages';
 import { currentStudent } from '@/services/authService';
-import { unreadConversations, watchUnread } from '@/features/chats/unreadStore';
+import {
+  unreadConversations,
+  unreadNotifications,
+  watchUnread,
+} from '@/features/chats/unreadStore';
 import LogoutConfirmation from '@/components/profile/LogoutConfirmation.vue';
 import { installProfileMessages } from '@/i18n/profileMessages';
 import { installHelpTermsMessages } from '@/i18n/helpTermsMessages';
+import { installChatMessages } from '@/i18n/chatMessages';
+import { installNotificationMessages } from '@/i18n/notificationMessages';
 import { ref } from 'vue';
 import '@/assets/styles/marketplace.css';
 import '@/assets/styles/listing-detail.css';
@@ -16,6 +22,9 @@ import '@/assets/styles/publication.css';
 installMarketplaceMessages();
 installProfileMessages();
 installHelpTermsMessages();
+// The unread badge is on every page, not only in the chats.
+installChatMessages();
+installNotificationMessages();
 defineProps<{ publicPage?: boolean }>();
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -45,6 +54,7 @@ const navigation = [
   { name: 'catalog', key: 'home', icon: 'pi-home' },
   { name: 'saved', key: 'saved', icon: 'pi-heart' },
   { name: 'chats', key: 'chats', icon: 'pi-comment' },
+  { name: 'notifications', key: 'notifications', icon: 'pi-bell' },
   { name: 'publication', key: 'publish', icon: 'pi-plus' },
   { name: 'profile', key: 'profile', icon: 'pi-user' },
 ];
@@ -86,16 +96,28 @@ function active(name: string) {
           :to="{ name: item.name }"
           :aria-current="active(item.name) ? 'page' : undefined"
           ><i :class="'pi ' + item.icon" aria-hidden="true" /><span>{{
-            t('preview.' + item.key)
+            t(item.name === 'notifications' ? 'notifications.navigation' : 'preview.' + item.key)
           }}</span
           ><span
-            v-if="item.name === 'chats' && unreadConversations > 0"
+            v-if="
+              (item.name === 'chats' && unreadConversations > 0) ||
+              (item.name === 'notifications' && unreadNotifications > 0)
+            "
             class="preview-nav__badge"
             aria-hidden="true"
-            >{{ unreadConversations }}</span
-          ><span v-if="item.name === 'chats' && unreadConversations > 0" class="preview-sr-only">{{
-            t('chat.unreadCount', { count: unreadConversations })
-          }}</span></RouterLink
+            >{{ item.name === 'notifications' ? unreadNotifications : unreadConversations }}</span
+          ><span
+            v-if="
+              (item.name === 'chats' && unreadConversations > 0) ||
+              (item.name === 'notifications' && unreadNotifications > 0)
+            "
+            class="preview-sr-only"
+            >{{
+              t(item.name === 'notifications' ? 'notifications.unreadCount' : 'chat.unreadCount', {
+                count: item.name === 'notifications' ? unreadNotifications : unreadConversations,
+              })
+            }}</span
+          ></RouterLink
         >
       </nav>
       <nav v-else class="preview-nav" :aria-label="t('information.navigation')">
@@ -175,6 +197,20 @@ function active(name: string) {
   line-height: 1;
 }
 @media (max-width: 700px) {
+  .preview-nav__item {
+    position: relative;
+  }
+  .preview-nav__badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
+    min-width: 18px;
+    height: 18px;
+    padding-inline: 4px;
+    font-size: 10px;
+  }
+
   .preview-footer a {
     font-size: 11px;
   }

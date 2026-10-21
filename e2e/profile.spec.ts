@@ -1,3 +1,4 @@
+import { mockCommunication } from './helpers/communication';
 import { expect, test } from '@playwright/test';
 
 async function openAccountMenu(page: import('@playwright/test').Page) {
@@ -40,6 +41,7 @@ function pagination(url: string, rows: unknown[]) {
   return rows.slice(offset, offset + limit);
 }
 test.beforeEach(async ({ page }) => {
+  await mockCommunication(page);
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: student }));
   await page.route('**/api/students/owner?*', (route) =>
     route.fulfill({
@@ -51,9 +53,14 @@ test.beforeEach(async ({ page }) => {
       },
     }),
   );
-  await page.route('**/api/me/listings?*', (route) =>
-    route.fulfill({ json: pagination(route.request().url(), listings) }),
-  );
+  await page.route('**/api/me/listings?*', (route) => {
+    const status = new URL(route.request().url()).searchParams.get('status');
+    const rows = listings.filter((row) => !status || row.status === status);
+    return route.fulfill({
+      json: pagination(route.request().url(), rows),
+      headers: { 'X-Total-Count': String(rows.length) },
+    });
+  });
   await page.route('**/api/me/favorites?*', (route) =>
     route.fulfill({ json: pagination(route.request().url(), listings.slice(0, 3)) }),
   );
@@ -176,6 +183,11 @@ test('W14 history separates completed purchases and sales and pages each role', 
   );
   await expect(page.locator('.profile-conversations li')).toHaveCount(20);
   await expect(page.getByText('Reseña enviada', { exact: true })).toBeVisible();
+  // Each completed deal opens its own closeout, even when the chat has later deals.
+  await expect(page.locator('.profile-conversations a').first()).toHaveAttribute(
+    'href',
+    '/conversaciones/conversation-buying-0/cierre?acuerdo=buying-0',
+  );
   await page.getByRole('button', { name: 'Ver más', exact: true }).click();
   await expect(page.locator('.profile-conversations li')).toHaveCount(21);
   await page.getByRole('button', { name: 'Ventas', exact: true }).click();
@@ -194,6 +206,7 @@ test('W14 reputation shows completed sales and the rating distribution', async (
         rating: 4,
         review_count: 4,
         sales_count: 3,
+        no_show_declarations: 1,
         rating_breakdown: { '1': 0, '2': 0, '3': 1, '4': 1, '5': 2 },
         reviews: [],
       },
@@ -202,42 +215,54 @@ test('W14 reputation shows completed sales and the rating distribution', async (
   await page.goto('/perfil?section=reputacion');
   await expect(page.getByText('Ventas completadas: 3', { exact: true })).toBeVisible();
   await expect(
+    page.getByText('Inasistencias declaradas por sus contrapartes: 1', { exact: true }),
+  ).toBeVisible();
+  await expect(
     page.getByRole('heading', { name: 'Distribución de calificaciones', exact: true }),
   ).toBeVisible();
   await expect(page.locator('.closeout-breakdown li')).toHaveCount(5);
 });
-test('W14 own listings reuse marketplace cards, show all four real states and paginate filtered loaded rows', async ({
-  page,
-}) => {
-  const offsets: number[] = [];
+test('W14 own listing filters apply to all server rows and reset pagination', async ({ page }) => {
+  const queries: URLSearchParams[] = [];
   await page.route('**/api/me/listings?*', (route) => {
-    offsets.push(Number(new URL(route.request().url()).searchParams.get('offset')));
-    return route.fulfill({ json: pagination(route.request().url(), listings) });
+    const query = new URL(route.request().url()).searchParams;
+    queries.push(query);
+    const rows = listings.filter(
+      (row) => !query.get('status') || row.status === query.get('status'),
+    );
+    return route.fulfill({
+      json: pagination(route.request().url(), rows),
+      headers: { 'X-Total-Count': String(rows.length) },
+    });
   });
   await page.goto('/perfil?section=publicaciones');
   await expect(page.locator('.profile-list .preview-card')).toHaveCount(20);
-  for (const label of ['Disponible', 'Reservado', 'Vendido', 'Retirado']) {
+  for (const [label, status, count] of [
+    ['Disponible', 'available', 6],
+    ['Reservado', 'reserved', 5],
+    ['Vendido', 'sold', 5],
+    ['Retirado', 'withdrawn', 5],
+  ] as const) {
     await page
       .getByRole('group', { name: 'Estado de mis publicaciones' })
       .getByRole('button', { name: label, exact: true })
       .click();
-    await expect(page.locator('.profile-list .preview-card')).toHaveCount(5);
-    await expect(page.locator('.profile-listing-status').first()).toHaveText(label);
+    await expect(page.locator('.profile-list .preview-card')).toHaveCount(count);
+    expect(queries.at(-1)?.get('status')).toBe(status);
+    expect(queries.at(-1)?.get('offset')).toBe('0');
+    await expect(page.getByRole('button', { name: 'Ver más', exact: true })).toHaveCount(0);
   }
-  await page.getByRole('button', { name: 'Ver más', exact: true }).click();
-  expect(offsets).toEqual([0, 20]);
-  await expect(page.getByRole('button', { name: 'Ver más', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Todos', exact: true }).click();
+  await expect(page.locator('.profile-list .preview-card')).toHaveCount(20);
+  await page.getByRole('button', { name: 'Ver más', exact: true }).click();
   await expect(page.locator('.profile-list .preview-card')).toHaveCount(21);
   await expect(page.getByRole('link', { name: 'Aviso 20', exact: true })).toHaveAttribute(
     'href',
     '/mis-avisos/listing-20',
   );
-  await expect(
-    page.getByRole('link', { name: 'Abrir mis publicaciones', exact: true }),
-  ).toHaveAttribute('href', '/mis-avisos');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
 test('W14 next-page failure preserves rows and retries the failed offset', async ({ page }) => {
   let attempts = 0;
   await page.route('**/api/me/listings?*', (route) => {
@@ -378,4 +403,31 @@ test('W14 logout cancel, server failure, duplicate guard, success and protected 
   await expect(page.getByText(student.email, { exact: true })).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(/acceso\/iniciar-sesion/);
+});
+test('W14 the owner of a continuous offer cannot mark it sold, unlike a single item', async ({
+  page,
+}) => {
+  await page.route('**/api/listings/*', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1)!;
+    const offer = {
+      title: 'Tutoría ficticia',
+      type: 'tutoring',
+      category: 'Otros',
+      condition: null,
+      continuous: true,
+    };
+    return route.fulfill({
+      json: { ...listings[0], id, status: 'available', ...(id === 'offer' ? offer : {}) },
+    });
+  });
+  await page.goto('/mis-avisos/offer');
+  await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retirar aviso', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Marcar como vendido', exact: true })).toHaveCount(
+    0,
+  );
+  await page.goto('/mis-avisos/listing-0');
+  await expect(
+    page.getByRole('button', { name: 'Marcar como vendido', exact: true }),
+  ).toBeVisible();
 });

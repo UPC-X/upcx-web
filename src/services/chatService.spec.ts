@@ -43,6 +43,38 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('real chat API contract', () => {
+  it('filters conversations in the API and reads the exact count', async () => {
+    fetcher.mockResolvedValueOnce({
+      ...ok([summary]),
+      headers: new Headers({ 'X-Total-Count': '43' }),
+    });
+    const page = await chatService.conversationsPage(30, 30, undefined, {
+      listing_id: 'listing',
+      unread: true,
+    });
+    expect(page.total).toBe(43);
+    expect(new URL(fetcher.mock.calls[1]![0]).searchParams.get('listing_id')).toBe('listing');
+    expect(new URL(fetcher.mock.calls[1]![0]).searchParams.get('unread')).toBe('true');
+  });
+  it('requests incremental messages, maps client identity and omits messages in metadata refreshes', async () => {
+    fetcher
+      .mockResolvedValueOnce(ok([{ ...detail.messages[0], client_id: 'client' }]))
+      .mockResolvedValueOnce(ok({ ...detail, messages: [] }))
+      .mockResolvedValueOnce(ok(detail));
+    const messages = await chatService.messages('chat/id', 'message/id');
+    expect(fetcher.mock.calls[1]![0]).toBe(
+      'http://localhost:8080/api/conversations/chat%2Fid/messages?limit=100&after=message%2Fid',
+    );
+    expect(messages[0]?.clientId).toBe('client');
+    await chatService.conversation('chat/id', undefined, false);
+    expect(fetcher.mock.calls[2]![0]).toContain('?include_messages=false');
+    await chatService.send('chat/id', 'hello', undefined, 'client');
+    expect(JSON.parse(fetcher.mock.calls[3]![1].body)).toEqual({
+      content: 'hello',
+      clientId: 'client',
+    });
+  });
+
   it('maps only available summary data and resolves the other participant for buyer and seller', async () => {
     fetcher.mockResolvedValueOnce(ok([summary]));
     const rows = await chatService.conversations(30, 60);

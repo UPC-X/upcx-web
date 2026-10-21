@@ -158,6 +158,89 @@
     margin-top: 6px;
     color: var(--upcx-primary);
   }
+  .deal-main {
+    display: grid;
+    gap: 28px;
+    align-content: start;
+    min-width: 0;
+  }
+  .deal-outcome-summary {
+    margin-bottom: 24px;
+  }
+  .deal-reason {
+    display: block;
+    margin-top: 6px;
+    font-style: italic;
+    overflow-wrap: anywhere;
+  }
+  .deal-steps-section h3 {
+    font-size: 14px;
+    margin: 28px 0 12px;
+  }
+  .deal-steps {
+    display: grid;
+    gap: 10px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .deal-steps li {
+    display: grid;
+    gap: 4px;
+    padding: 8px 0 8px 14px;
+    border-left: 3px solid var(--upcx-border);
+    font-size: 13px;
+  }
+  .deal-steps time {
+    color: var(--upcx-muted-foreground);
+    font-size: 12px;
+  }
+  .deal-history-item {
+    padding: 20px 0;
+    border-top: 1px solid var(--upcx-border);
+  }
+  .deal-history-item > header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .deal-history-item > p {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .deal-outcome {
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: #80521c;
+    background: #faf0dc;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .deal-outcome--completed {
+    color: var(--upcx-accent);
+    background: #e7f3ef;
+  }
+  .deal-history-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 14px;
+    font-size: 13px;
+  }
+  .deal-history-actions a {
+    color: var(--upcx-primary);
+  }
+  .deal-dialog-field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin: 16px 0 8px;
+  }
+  .deal-dialog-field textarea {
+    width: 100%;
+  }
   @media (max-width: 700px) {
     .deal-layout,
     .deal-fields,

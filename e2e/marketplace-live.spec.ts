@@ -7,7 +7,7 @@ test.skip(
   'Opt-in: local API + Mailpit, creates test accounts and withdraws its own test listing.',
 );
 test.setTimeout(90_000);
-test('live local marketplace: image, publication, refresh, details, favorites/undo, contact, edit, withdrawal', async ({
+test('live local marketplace: image, publication, refresh, status, details, favorites/undo, contact, edit, withdrawal, continuous offer', async ({
   page,
   browser,
 }, testInfo) => {
@@ -18,7 +18,9 @@ test('live local marketplace: image, publication, refresh, details, favorites/un
     if (/intlify|Vue warn/.test(message.text())) warnings.push(message.text());
   });
   const title = 'UPC-X E2E ' + randomUUID();
-  let listingId = '';
+  const headers = { 'X-UPCX-Client': 'web', Origin: 'http://127.0.0.1:4200' };
+  let listingId = '',
+    offerId = '';
   await login(page, 'UPC-X E2E Seller');
   try {
     await page.getByRole('link', { name: 'Publicar aviso', exact: true }).click();
@@ -33,7 +35,7 @@ test('live local marketplace: image, publication, refresh, details, favorites/un
       .getByLabel('Descripción', { exact: true })
       .fill('Aviso temporal de prueba E2E local.');
     await page.getByRole('button', { name: 'Continuar', exact: true }).click();
-    await expect(page.locator('input[type=file]')).not.toHaveAttribute('multiple');
+    await expect(page.locator('input[type=file]')).toHaveAttribute('multiple');
     await page.locator('input[type=file]').setInputFiles(resolve('e2e/fixtures/local-test.png'));
     await expect(page.getByAltText('local-test.png', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Previsualizar', exact: true }).click();
@@ -48,7 +50,17 @@ test('live local marketplace: image, publication, refresh, details, favorites/un
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Pausar|Reactivar|Reservar/ })).toHaveCount(0);
+    // The owner pauses and resumes; only an accepted agreement reserves the listing.
+    await expect(page.getByRole('button', { name: 'Reservar', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Pausar', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Reactivar', exact: true })).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: 'Reactivar', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Marcar como vendido', exact: true }),
+    ).toBeVisible();
+    const imageId = (await (await page.request.get('/api/listings/' + listingId)).json()).image_id;
     const buyerContext = await browser.newContext({
       baseURL: 'http://127.0.0.1:4200',
       viewport: testInfo.project.use.viewport,
@@ -100,12 +112,37 @@ test('live local marketplace: image, publication, refresh, details, favorites/un
     await page.screenshot({ path: testInfo.outputPath('real-marketplace.png'), fullPage: true });
     const storage = await page.evaluate(() => Object.keys(localStorage));
     expect(storage.filter((key) => key !== 'upcx-locale')).toEqual([]);
+    // A continuous offer stays available through every agreement, so it is never marked sold.
+    const offer = await page.request.post('/api/listings', {
+      headers,
+      data: {
+        title: title + ' tutoría',
+        description: 'Tutoría ficticia continua',
+        price: 30,
+        campus: 'Monterrico',
+        category: 'Otros',
+        type: 'tutoring',
+        continuous: true,
+        imageId,
+      },
+    });
+    expect(offer.ok()).toBe(true);
+    offerId = (await offer.json()).id;
+    await page.goto('/mis-avisos/' + offerId);
+    await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Marcar como vendido', exact: true }),
+    ).toHaveCount(0);
+    const sold = await page.request.put('/api/listings/' + offerId + '/status', {
+      headers,
+      data: { status: 'sold' },
+    });
+    expect(sold.status()).toBe(409);
+    expect((await sold.json()).code).toBe('listing.continuous_not_sold');
     expect(errors).toEqual([]);
     expect(warnings).toEqual([]);
   } finally {
-    if (listingId)
-      await page.request.delete('/api/listings/' + listingId, {
-        headers: { 'X-UPCX-Client': 'web', Origin: 'http://127.0.0.1:4200' },
-      });
+    for (const id of [listingId, offerId])
+      if (id) await page.request.delete('/api/listings/' + id, { headers });
   }
 });

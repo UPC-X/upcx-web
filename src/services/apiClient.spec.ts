@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { setLocale } from '@/i18n';
 import { apiRequest, resetRuntimeConfigForTests } from '@/services/apiClient';
 
 afterEach(() => {
@@ -22,6 +23,14 @@ describe('apiRequest', () => {
     const headers = new Headers(request.headers);
     expect(request.credentials).toBe('include');
     expect(headers.get('X-UPCX-Client')).toBe('web');
+    expect(headers.get('Accept-Language')).toBe('es-419');
     expect(headers.has('Authorization')).toBe(false);
+
+    setLocale('en_US');
+    fetcher.mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'student-1' }) });
+    await apiRequest('/auth/me');
+    const english = new Headers((fetcher.mock.calls[2] as [string, RequestInit])[1].headers);
+    expect(english.get('Accept-Language')).toBe('en-US');
+    setLocale('es_419');
   });
 });

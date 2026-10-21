@@ -61,8 +61,9 @@ export function mapListing(row: ApiListing, apiBase = '', saved = false): Listin
     createdAt: Date.parse(row.created_at),
     seller: { name: row.seller_name ?? '', verified: false },
     image: { src: apiBase + '/api/images/' + encodeURIComponent(row.image_id), alt: row.title },
-    saved,
+    saved: row.is_favorite ?? saved,
     status: row.status,
+    ...(row.under_review === undefined ? {} : { underReview: row.under_review }),
   };
 }
 export function mapStudent(row: ApiStudentProfile): StudentProfile {
@@ -72,6 +73,8 @@ export function mapStudent(row: ApiStudentProfile): StudentProfile {
     rating: Number(row.rating),
     reviewCount: Number(row.review_count),
     salesCount: Number(row.sales_count ?? 0),
+    activeListingsCount: Number(row.active_listings_count ?? 0),
+    noShowDeclarations: Number(row.no_show_declarations ?? 0),
     ratingBreakdown: ratingBreakdown(row.rating_breakdown),
     reviews: row.reviews.map((review) => ({
       id: review.id,
@@ -112,8 +115,8 @@ export function listingDetails(listing: Listing, student?: StudentProfile | null
         .slice(0, 2)
         .join(''),
       rating: student?.rating ?? 0,
-      deliveries: 0,
-      activeListings: 0,
+      deliveries: student?.salesCount ?? 0,
+      activeListings: student?.activeListingsCount ?? 0,
     },
     paragraphs: listing.description.split(/\n+/),
     gallery: listing.gallery.length

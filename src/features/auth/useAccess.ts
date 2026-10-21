@@ -10,7 +10,10 @@ export type RecoveryState = 'form' | 'sent' | 'expired' | 'updated';
 export function useAccess(mode: AccessMode) {
   const router = useRouter();
   const name = ref('');
-  const email = ref(recoveryChallenge.value?.email ?? '');
+  // Recovery also verifies a pending account, so it starts from the email that just failed.
+  const email = ref(
+    recoveryChallenge.value?.email ?? (mode === 'forgot' ? pendingVerificationEmail.value : ''),
+  );
   const password = ref('');
   const confirmation = ref('');
   const code = ref('');

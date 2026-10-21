@@ -5,7 +5,7 @@ import { chatService } from '@/services/chatService';
 import { ApiError } from '@/services/apiClient';
 import type { Conversation } from '@/types/chat';
 vi.mock('@/services/chatService', () => ({
-  chatService: { conversation: vi.fn(), send: vi.fn() },
+  chatService: { conversation: vi.fn(), messages: vi.fn(), send: vi.fn() },
 }));
 const row = (ids: string[] = []): Conversation => ({
   id: 'chat',
@@ -21,7 +21,9 @@ const row = (ids: string[] = []): Conversation => ({
   campus: 'Villa',
   price: 12,
   listingStatus: 'available',
+  continuous: false,
   deal: null,
+  dealHistory: [],
   reviews: [],
   messages: ids.map((id) => ({
     id,
@@ -37,6 +39,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers();
   vi.mocked(chatService.conversation).mockResolvedValue(row());
+  vi.mocked(chatService.messages).mockResolvedValue([]);
 });
 afterEach(() => {
   scope.stop();
@@ -44,6 +47,71 @@ afterEach(() => {
 });
 const start = () => scope.run(() => useConversation('chat', 'buyer'))!;
 describe('conversation lifecycle', () => {
+  it('keeps the read cursor across mutation responses so a truncated recent history cannot skip messages', async () => {
+    vi.mocked(chatService.conversation)
+      .mockResolvedValueOnce(row(['initial']))
+      .mockResolvedValue(row());
+    vi.mocked(chatService.send).mockResolvedValue(row(['latest']));
+    vi.mocked(chatService.messages).mockResolvedValue(row(['middle', 'latest']).messages);
+    const state = start();
+    await state.load();
+    state.draft.value = 'hello';
+    await state.send();
+    await state.load(true);
+    expect(chatService.messages).toHaveBeenCalledWith('chat', 'initial', expect.any(AbortSignal));
+    expect(state.conversation.value?.messages).toHaveLength(3);
+  });
+  it('polls only new message pages, preserving history and using the last message as cursor', async () => {
+    vi.mocked(chatService.conversation)
+      .mockResolvedValueOnce(row(['initial']))
+      .mockResolvedValue(row());
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      ...row(['message']).messages[0]!,
+      id: `page-${String(index).padStart(3, '0')}`,
+      createdAt: '2026-10-08T11:00:00Z',
+    }));
+    vi.mocked(chatService.messages)
+      .mockResolvedValueOnce(firstPage)
+      .mockResolvedValueOnce([{ ...firstPage[0]!, id: 'last', createdAt: '2026-10-08T12:00:00Z' }]);
+    const state = start();
+    await state.load();
+    await state.load(true);
+    expect(chatService.conversation).toHaveBeenLastCalledWith(
+      'chat',
+      expect.any(AbortSignal),
+      false,
+    );
+    expect(chatService.messages).toHaveBeenNthCalledWith(
+      1,
+      'chat',
+      'initial',
+      expect.any(AbortSignal),
+    );
+    expect(chatService.messages).toHaveBeenNthCalledWith(
+      2,
+      'chat',
+      'page-099',
+      expect.any(AbortSignal),
+    );
+    expect(state.conversation.value?.messages).toHaveLength(102);
+    expect(state.conversation.value?.messages.at(-1)?.id).toBe('last');
+  });
+
+  it('reuses clientId when retrying unchanged content and gives edited content a new identity', async () => {
+    const state = start();
+    await state.load();
+    state.draft.value = 'hello';
+    vi.mocked(chatService.send).mockRejectedValue(new Error('offline'));
+    await state.send();
+    await state.send();
+    const first = vi.mocked(chatService.send).mock.calls[0]![3];
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(vi.mocked(chatService.send).mock.calls[1]![3]).toBe(first);
+    state.draft.value = 'edited';
+    await state.send();
+    expect(vi.mocked(chatService.send).mock.calls[2]![3]).not.toBe(first);
+  });
+
   it('serializes agreement mutations with polling and message sends, ignoring obsolete reads', async () => {
     const state = start();
     await state.load();
@@ -125,7 +193,12 @@ describe('conversation lifecycle', () => {
     resolve(row(['old']));
     await poll;
     expect(state.conversation.value?.messages[0]?.id).toBe('new');
-    expect(chatService.send).toHaveBeenCalledWith('chat', 'hello', expect.any(AbortSignal));
+    expect(chatService.send).toHaveBeenCalledWith(
+      'chat',
+      'hello',
+      expect.any(AbortSignal),
+      expect.any(String),
+    );
     expect(state.draft.value).toBe('');
   });
   it('retains the draft after failed send, adds no fictional message and lets the user retry', async () => {
@@ -181,6 +254,9 @@ describe('conversation lifecycle', () => {
       .mockResolvedValueOnce(row(['old']))
       .mockRejectedValueOnce(new Error('Offline'))
       .mockResolvedValueOnce(row(['old', 'new']));
+    vi.mocked(chatService.messages)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(row(['new']).messages);
     const state = start();
     await state.load();
     await vi.advanceTimersByTimeAsync(CHAT_POLL_MS);

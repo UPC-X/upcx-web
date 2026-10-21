@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { mockCommunication } from './helpers/communication';
 const student = { id: 'student', name: 'Student', email: 'student@upc.edu.pe' };
 test('protected startup restores the HttpOnly session before loading catalog', async ({ page }) => {
   let meCalls = 0;
+  await mockCommunication(page);
   await page.route('**/api/auth/me', async (route) => {
     meCalls++;
     await new Promise((done) => setTimeout(done, 300));
@@ -45,6 +47,7 @@ test('network failure while restoring session is retryable and does not pretend 
   await expect(page).toHaveURL(/\/sesion\/reintentar/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('No se pudo comprobar');
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: student }));
+  await mockCommunication(page);
   await page.route('**/api/students/student?*', (route) =>
     route.fulfill({ json: { ...student, rating: 0, review_count: 0, reviews: [] } }),
   );

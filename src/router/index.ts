@@ -63,6 +63,12 @@ export const router = createRouter({
       props: { mode: 'own' },
       meta: { requiresSession: true },
     },
+    {
+      path: '/notificaciones',
+      name: 'notifications',
+      component: () => import('@/views/NotificationsView.vue'),
+      meta: { requiresSession: true },
+    },
     { path: '/chats', name: 'chats', component: ChatsView, meta: { requiresSession: true } },
     {
       path: '/conversaciones/:id',
@@ -153,6 +159,7 @@ router.afterEach((to) => {
     catalog: 'Inicio',
     saved: 'Guardados',
     chats: 'Chats',
+    notifications: 'Notificaciones',
     publication: 'Publicar',
     profile: 'Perfil',
     login: 'Iniciar sesión',

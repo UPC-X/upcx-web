@@ -30,6 +30,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('real marketplace contract', () => {
+  it('reads favorite state in listing payloads and paginates own listings by server status and total', async () => {
+    fetcher
+      .mockResolvedValueOnce(ok({ ...row, is_favorite: true }))
+      .mockResolvedValueOnce({ ...ok([row]), headers: new Headers({ 'X-Total-Count': '37' }) });
+    expect((await marketplaceService.listing('listing')).saved).toBe(true);
+    const result = await marketplaceService.ownListingsPage({
+      status: 'paused',
+      limit: 20,
+      offset: 20,
+    });
+    expect(result.total).toBe(37);
+    expect(fetcher.mock.calls[2]![0]).toContain('/me/listings?status=paused&limit=20&offset=20');
+  });
+
   it('maps snake_case and only sends supported filters and pagination', async () => {
     fetcher.mockResolvedValueOnce(ok([row]));
     const items = await marketplaceService.listings({
@@ -224,12 +238,14 @@ describe('real marketplace contract', () => {
         rating: 4,
         review_count: 4,
         sales_count: 3,
+        active_listings_count: 7,
         rating_breakdown: { '1': 0, '2': 0, '3': 1, '4': 1, '5': 2 },
         reviews: [],
       }),
     );
     expect(await marketplaceService.student('seller')).toMatchObject({
       salesCount: 3,
+      activeListingsCount: 7,
       ratingBreakdown: { 1: 0, 2: 0, 3: 1, 4: 1, 5: 2 },
     });
   });
@@ -241,6 +257,22 @@ describe('real marketplace contract', () => {
       salesCount: 0,
       ratingBreakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
     });
+  });
+  it('keeps the review flag only when the payload includes it and posts a report', async () => {
+    fetcher
+      .mockResolvedValueOnce(ok({ ...row, under_review: true }))
+      .mockResolvedValueOnce(ok({ ...row }))
+      .mockResolvedValueOnce(ok({ id: 'report-1', status: 'open' }));
+    expect((await marketplaceService.listing('listing')).underReview).toBe(true);
+    expect((await marketplaceService.listing('listing')).underReview).toBeUndefined();
+    await marketplaceService.report('listing', 'misleading', '  detalle sintético  ');
+    expect(fetcher).toHaveBeenLastCalledWith(
+      'https://api.example.test/api/listings/listing/reports',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ reason: 'misleading', detail: 'detalle sintético' }),
+      }),
+    );
   });
   it('notifies session expiry on a protected API 401', async () => {
     const expired = vi.fn();

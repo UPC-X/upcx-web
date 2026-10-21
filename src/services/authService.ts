@@ -89,8 +89,14 @@ export const authService = {
     verificationChallenge.value = null;
   },
   async resendVerification(email: string) {
+    // Sending the sign-up challenge keeps the name and password typed at registration;
+    // without it the API verifies the mailbox but drops them.
+    const previous = verificationChallenge.value;
     verificationChallenge.value = challenge(
-      await post<{ challengeId: string }>('/auth/resend', { email }),
+      await post<{ challengeId: string }>(
+        '/auth/resend',
+        previous?.email === email ? { email, challengeId: previous.challengeId } : { email },
+      ),
       email,
     );
   },

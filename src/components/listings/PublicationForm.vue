@@ -84,7 +84,7 @@ function attrs(key: keyof ListingDraft) {
           v-bind="attrs('price')"
           v-model="draft.price"
           type="number"
-          :min="production ? 0.01 : 0"
+          :min="0"
           :max="production ? 99999999.99 : undefined"
           step="0.01"
           inputmode="decimal"

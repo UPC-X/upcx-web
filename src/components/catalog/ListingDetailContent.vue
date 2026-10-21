@@ -100,6 +100,9 @@ const { t } = useI18n();
             >
             · {{ t('preview.detail.deliveries', { count: details.seller.deliveries }) }}
           </p>
+          <p v-if="production && profileEnabled">
+            {{ t('market.activeListingsCount', { count: details.seller.activeListings }) }}
+          </p>
         </div>
         <button
           v-if="!production || profileEnabled"

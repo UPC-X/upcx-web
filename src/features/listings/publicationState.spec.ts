@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addPublicationPhoto,
   beginEdit,
+  beginRepublish,
   confirmPublication,
   makePublicationCover,
   maxListingPhotos,
@@ -40,6 +41,27 @@ beforeEach(() => {
 });
 
 describe('production publication draft', () => {
+  it('republishes an earlier free listing with POST and the existing image ids', async () => {
+    beginRepublish({
+      id: 'sold',
+      title: 'Libro',
+      description: 'Texto',
+      price: 0,
+      campus: 'Villa',
+      category: 'books',
+      offerType: 'product',
+      condition: 'used',
+      continuous: false,
+      gallery: [{ id: 'existing', src: '/api/images/existing' }],
+    } as never);
+    vi.mocked(marketplaceService.publish).mockResolvedValue({ id: 'new' } as never);
+    await confirmPublication();
+    expect(marketplaceService.uploadImage).not.toHaveBeenCalled();
+    expect(marketplaceService.update).not.toHaveBeenCalled();
+    expect(marketplaceService.publish).toHaveBeenCalledWith(
+      expect.objectContaining({ price: 0, imageIds: ['existing'] }),
+    );
+  });
   it('keeps W-07/W-08 in memory and does no upload before confirmation', () => {
     expect(validatePublication(undefined, true)).toEqual({});
     expect(marketplaceService.uploadImage).not.toHaveBeenCalled();
@@ -122,7 +144,7 @@ describe('production publication draft', () => {
   });
 
   it('rejects an unsupported price, category or condition', () => {
-    for (const price of [0, -1, 100000000, 1.234, NaN]) {
+    for (const price of ['', -1, 100000000, 1.234, NaN]) {
       publicationDraft.value.price = price;
       expect(validatePublication()).toHaveProperty('price');
     }

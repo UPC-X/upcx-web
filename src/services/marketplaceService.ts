@@ -13,6 +13,7 @@ import type {
   ApiStudentProfile,
   ConversationTarget,
   ListingInput,
+  ListingStatus,
 } from '@/types/marketplace';
 export const pendingConversation = shallowRef<ConversationTarget | null>(null);
 export interface ListingQuery {
@@ -26,6 +27,8 @@ export interface ListingQuery {
   sort?: ApiSort;
   limit?: number;
   offset?: number;
+  seller_id?: string;
+  status?: ListingStatus;
 }
 function queryString(query: ListingQuery) {
   const params = new URLSearchParams();
@@ -38,9 +41,23 @@ async function list(path: string, query: ListingQuery = {}, saved = false, signa
   const base = await getApiBase();
   return rows.map((row) => mapListing(row, base, saved));
 }
+async function listPage(
+  path: string,
+  query: ListingQuery = {},
+  saved = false,
+  signal?: AbortSignal,
+) {
+  const page = await apiRequestPage<ApiListing[]>(path + queryString(query), { signal });
+  const base = await getApiBase();
+  return { items: page.data.map((row) => mapListing(row, base, saved)), total: page.total };
+}
 const idPath = (id: string) => '/listings/' + encodeURIComponent(id);
 export const marketplaceService = {
   listings: (query: ListingQuery) => list('/listings', query),
+  favoritesPage: (query: ListingQuery = {}, signal?: AbortSignal) =>
+    listPage('/me/favorites', query, true, signal),
+  ownListingsPage: (query: ListingQuery = {}, signal?: AbortSignal) =>
+    listPage('/me/listings', query, false, signal),
   /** One page of the catalog plus the total number of matches. */
   async listingsPage(query: ListingQuery, signal?: AbortSignal) {
     const page = await apiRequestPage<ApiListing[]>('/listings' + queryString(query), { signal });
@@ -115,6 +132,12 @@ export const marketplaceService = {
       await apiRequest<ApiListing>(idPath(id), { method: 'DELETE' }),
       await getApiBase(),
     );
+  },
+  async report(id: string, reason: string, detail?: string) {
+    return apiRequest<{ id: string; status: string }>(idPath(id) + '/reports', {
+      method: 'POST',
+      body: JSON.stringify({ reason, ...(detail?.trim() ? { detail: detail.trim() } : {}) }),
+    });
   },
   async contact(id: string) {
     const row = await apiRequest<ApiConversation>(idPath(id) + '/contact', { method: 'POST' });

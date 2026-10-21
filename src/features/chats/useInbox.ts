@@ -1,7 +1,9 @@
-import { onScopeDispose, ref, shallowRef } from 'vue';
-import { chatService } from '@/services/chatService';
+import { onScopeDispose, ref, shallowRef, watch } from 'vue';
+import { chatService, type ConversationQuery } from '@/services/chatService';
 import type { ConversationSummary } from '@/types/chat';
-export function useInbox() {
+export function useInbox(query: () => ConversationQuery = () => ({})) {
+  const unreadOnly = ref(false),
+    total = ref<number | null>(null);
   const conversations = shallowRef<ConversationSummary[]>([]);
   const loading = ref(false),
     error = ref(false),
@@ -19,23 +21,29 @@ export function useInbox() {
     error.value = false;
     const offset = append ? nextOffset : 0;
     try {
-      const page = await chatService.conversations(30, offset, controller.signal);
+      const result = await chatService.conversationsPage(30, offset, controller.signal, {
+        ...query(),
+        ...(unreadOnly.value ? { unread: true } : {}),
+      });
+      const page = result.items;
       if (disposed || version !== generation) return;
       const combined = append ? [...conversations.value, ...page] : page;
       conversations.value = [...new Map(combined.map((row) => [row.id, row])).values()];
       nextOffset = offset + page.length;
-      more.value = page.length === 30;
+      total.value = result.total;
+      more.value = result.total === null ? page.length === 30 : nextOffset < result.total;
     } catch {
       if (!disposed && version === generation) error.value = true;
     } finally {
       if (!disposed && version === generation) loading.value = false;
     }
   }
+  watch(unreadOnly, () => void load());
   onScopeDispose(() => {
     disposed = true;
     generation++;
     controller?.abort();
     conversations.value = [];
   });
-  return { conversations, loading, error, more, load };
+  return { conversations, loading, error, more, total, unreadOnly, load };
 }

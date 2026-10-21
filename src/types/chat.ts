@@ -14,14 +14,17 @@ export interface ApiMessage {
   sender_id: string;
   content: string;
   created_at: string;
+  client_id?: string | null;
 }
 export interface ApiConversationDetail extends ApiConversationSummary {
   seller_id: string;
   campus: Campus;
   price: number;
   listing_status: ListingStatus;
+  continuous: boolean;
   messages: ApiMessage[];
   deal: ApiDeal | null;
+  deal_history: ApiDeal[];
   reviews: ApiReviewRecord[];
 }
 export interface ConversationSummary {
@@ -41,16 +44,27 @@ export interface Message {
   senderId: string;
   content: string;
   createdAt: string;
+  clientId?: string;
 }
 export interface Conversation extends ConversationSummary {
   sellerId: string;
   campus: Campus;
   price: number;
   listingStatus: ListingStatus;
+  /** A continuous offer never reserves the listing, and its buyers may coordinate again after a purchase. */
+  continuous: boolean;
   messages: Message[];
+  /** The latest deal, open or closed. */
   deal: Deal | null;
+  /** Every deal of the conversation, newest first; the first one is deal. */
+  dealHistory: Deal[];
   reviews: Review[];
 }
 export function participantName(row: ConversationSummary, studentId: string) {
   return row.buyerId === studentId ? row.sellerName : row.buyerName;
+}
+/** A deal of the conversation by id, from its history or the latest one. */
+export function findDeal(row: Conversation | null | undefined, id: string) {
+  if (!row) return null;
+  return row.dealHistory.find((deal) => deal.id === id) ?? (row.deal?.id === id ? row.deal : null);
 }

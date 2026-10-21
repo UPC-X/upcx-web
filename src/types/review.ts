@@ -1,17 +1,22 @@
 export interface ReviewInput {
+  dealId: string;
   rating: number;
   comment: string;
 }
-export interface ApiReviewRecord extends ReviewInput {
+export interface ApiReviewRecord {
   id: string;
   deal_id: string;
   reviewer_id: string;
+  rating: number;
+  comment: string | null;
   created_at: string;
 }
-export interface Review extends ReviewInput {
+export interface Review {
   id: string;
   dealId: string;
   reviewerId: string;
+  rating: number;
+  comment: string | null;
   createdAt: string;
 }
 export interface ReviewDraft {

@@ -8,6 +8,7 @@ import type { Conversation } from '@/types/chat';
 import type { useCloseout } from '@/features/closeout/useCloseout';
 import { REVIEW_COMMENT_LIMIT } from '@/features/closeout/validation';
 import { closeoutErrorKey } from '@/i18n/closeoutMessages';
+import { apiErrorKey } from '@/i18n/apiErrorMessages';
 import { participantName } from '@/types/chat';
 import StudentReputation from './StudentReputation.vue';
 const props = defineProps<{
@@ -20,9 +21,11 @@ const {
   draft,
   errors,
   actionError,
+  actionCode,
   busy,
   blocked,
   deal,
+  previous,
   ownConfirmed,
   ownReview,
   canConfirm,
@@ -37,8 +40,11 @@ const otherId = computed(() =>
     ? props.conversation.sellerId
     : props.conversation.buyerId,
 );
+const errorMessage = computed(() =>
+  t(apiErrorKey(actionCode.value, closeoutErrorKey(actionError.value))),
+);
 const revision = computed(() =>
-  props.conversation.reviews
+  (deal.value?.reviews ?? [])
     .map((row) => row.id)
     .sort()
     .join(','),
@@ -67,6 +73,12 @@ watch(canConfirm, (value) => {
   <section class="deal-card closeout-panel" :aria-label="t('closeout.eyebrow')">
     <p v-if="!deal" class="deal-warning">{{ t('closeout.noDeal') }}</p>
     <template v-else>
+      <p v-if="previous" class="closeout-previous">
+        {{ t('closeout.previous', { date: date(deal.meetingAt) }) }}
+        <RouterLink :to="{ name: 'conversation-closeout', params: { id: conversation.id } }">{{
+          t('closeout.current')
+        }}</RouterLink>
+      </p>
       <p
         class="deal-status"
         :class="{ 'deal-status--agreed': ['agreed', 'completed'].includes(deal.status) }"
@@ -76,13 +88,12 @@ watch(canConfirm, (value) => {
           aria-hidden="true"
         />{{ t(deal.status === 'completed' ? 'closeout.both' : 'deal.states.' + deal.status) }}
       </p>
-      <p v-if="actionError !== null" role="alert" class="deal-error">
-        {{ t(closeoutErrorKey(actionError)) }}
-      </p>
+      <p v-if="actionError !== null" role="alert" class="deal-error">{{ errorMessage }}</p>
       <p v-if="deal.status === 'proposed'" class="deal-warning">{{ t('closeout.proposed') }}</p>
       <p v-else-if="deal.status === 'cancelled'" class="deal-muted">
         {{ t('closeout.cancelled') }}
       </p>
+      <p v-else-if="deal.status === 'no_show'" class="deal-muted">{{ t('closeout.noShow') }}</p>
       <template v-else>
         <h2 v-if="deal.status === 'agreed'">{{ t('closeout.confirmTitle') }}</h2>
         <ul v-if="deal.status === 'agreed'" class="closeout-confirmations">
@@ -200,15 +211,15 @@ watch(canConfirm, (value) => {
             />
           </form>
           <h2>{{ t('closeout.reviews') }}</h2>
-          <p v-if="!conversation.reviews.length" class="deal-muted">{{ t('closeout.empty') }}</p>
-          <article v-for="review in conversation.reviews" :key="review.id" class="closeout-review">
+          <p v-if="!deal.reviews.length" class="deal-muted">{{ t('closeout.empty') }}</p>
+          <article v-for="review in deal.reviews" :key="review.id" class="closeout-review">
             <strong>{{ t('closeout.reviewBy', { name: name(review.reviewerId) }) }}</strong>
             <p :aria-label="t('closeout.stars', { count: review.rating })">
               <span aria-hidden="true"
                 >{{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}</span
               >
             </p>
-            <p class="closeout-comment">{{ review.comment }}</p>
+            <p v-if="review.comment" class="closeout-comment">{{ review.comment }}</p>
             <time :datetime="review.createdAt">{{ date(review.createdAt) }}</time>
           </article>
           <StudentReputation :id="otherId" :revision="revision" />
@@ -235,9 +246,7 @@ watch(canConfirm, (value) => {
       :close-on-escape="!busy"
       :style="{ width: 'min(480px, calc(100vw - 40px))' }"
       ><p>{{ t('closeout.dialogText') }}</p>
-      <p v-if="actionError !== null" role="alert" class="deal-error">
-        {{ t(closeoutErrorKey(actionError)) }}
-      </p>
+      <p v-if="actionError !== null" role="alert" class="deal-error">{{ errorMessage }}</p>
       <template #footer
         ><Button
           :label="t('closeout.keep')"
