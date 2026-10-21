@@ -21,16 +21,11 @@ test('W16 external contact works with a real session, public reload and after lo
   });
   await page.locator('footer').getByRole('link', { name: 'Contactar soporte' }).click();
   await expect(page.locator('.preview-persona')).toContainText(identity.name);
-  await page.getByLabel('Correo de respuesta', { exact: true }).fill('ficticio@example.com');
-  await page.getByLabel('Asunto / motivo', { exact: true }).fill('Consulta de prueba');
-  await page
-    .getByLabel('Descripción del problema', { exact: true })
-    .fill('Sin datos personales reales. No enviar.');
-  await page.getByRole('button', { name: 'Preparar correo', exact: true }).click();
-  await expect(page.locator('#support-prepared-title')).toHaveText(
-    'Correo preparado. Envíalo desde tu aplicación de correo.',
-  );
-  expect(requests).toEqual([]);
+  await page.getByLabel('Asunto', { exact: true }).fill('Consulta de prueba');
+  await page.getByLabel('Mensaje', { exact: true }).fill('Sin datos personales reales. No enviar.');
+  await page.getByRole('button', { name: 'Enviar consulta', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Consulta recibida' })).toBeVisible();
+  expect(requests.some((row) => row.startsWith('POST ') && row.includes('/api/support'))).toBe(true);
   await page.reload();
   await expect(page.locator('.preview-persona')).toHaveCount(0);
   await expect(page.locator('#support-email')).toHaveValue('');

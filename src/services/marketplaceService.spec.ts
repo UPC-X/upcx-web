@@ -258,6 +258,22 @@ describe('real marketplace contract', () => {
       ratingBreakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
     });
   });
+  it('keeps the review flag only when the payload includes it and posts a report', async () => {
+    fetcher
+      .mockResolvedValueOnce(ok({ ...row, under_review: true }))
+      .mockResolvedValueOnce(ok({ ...row }))
+      .mockResolvedValueOnce(ok({ id: 'report-1', status: 'open' }));
+    expect((await marketplaceService.listing('listing')).underReview).toBe(true);
+    expect((await marketplaceService.listing('listing')).underReview).toBeUndefined();
+    await marketplaceService.report('listing', 'misleading', '  detalle sintético  ');
+    expect(fetcher).toHaveBeenLastCalledWith(
+      'https://api.example.test/api/listings/listing/reports',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ reason: 'misleading', detail: 'detalle sintético' }),
+      }),
+    );
+  });
   it('notifies session expiry on a protected API 401', async () => {
     const expired = vi.fn();
     onUnauthorized(expired);

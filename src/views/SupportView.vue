@@ -8,6 +8,8 @@ import AppShell from '@/layouts/AppShell.vue';
 import AuthField from '@/components/auth/AuthField.vue';
 import AuthNotice from '@/components/auth/AuthNotice.vue';
 import { useSupportContact } from '@/features/support/useSupportContact';
+import { useSupportTicket } from '@/features/support/useSupportTicket';
+import { currentStudent } from '@/services/authService';
 import { SUPPORT_LIMITS } from '@/features/support/supportContact';
 import { SUPPORT_EMAIL } from '@/i18n/helpTermsMessages';
 import { installSupportMessages } from '@/i18n/supportMessages';
@@ -15,6 +17,15 @@ import '@/assets/styles/information.css';
 import '@/assets/styles/support.css';
 installSupportMessages();
 const { t } = useI18n();
+const {
+  subject: ticketSubject,
+  body: ticketBody,
+  errors: ticketErrors,
+  receipt: ticketReceipt,
+  submitting: ticketSubmitting,
+  failed: ticketFailed,
+  submit: submitTicket,
+} = useSupportTicket();
 const { draft, errors, prepared, mail, copying, copyState, prepare, edit, clearError, copy } =
   useSupportContact(() => ({
     to: t('support.to'),
@@ -23,6 +34,11 @@ const { draft, errors, prepared, mail, copying, copyState, prepare, edit, clearE
     replyEmail: t('support.replyEmail'),
     description: t('support.mailDescription'),
   }));
+async function sendTicket() {
+  const first = await submitTicket();
+  await nextTick();
+  document.getElementById(first ? 'support-ticket-' + first : 'support-ticket-title')?.focus();
+}
 async function submit() {
   const first = prepare();
   await nextTick();
@@ -56,7 +72,59 @@ async function editMessage() {
       <p>{{ t('support.subtitle') }}</p>
     </section>
     <section
-      v-if="prepared && mail"
+      v-if="currentStudent && ticketReceipt"
+      class="information-card support-prepared"
+      aria-labelledby="support-ticket-title"
+    >
+      <h2 id="support-ticket-title" tabindex="-1">{{ t('support.ticketReceived') }}</h2>
+      <p>
+        {{
+          t('support.ticketReceivedText', {
+            id: ticketReceipt.id,
+            status: t('support.ticketStatus.' + ticketReceipt.status),
+          })
+        }}
+      </p>
+      <RouterLink class="preview-link-button" :to="{ name: 'help' }">{{
+        t('support.back')
+      }}</RouterLink>
+    </section>
+    <form
+      v-else-if="currentStudent"
+      class="information-card support-form"
+      novalidate
+      autocomplete="off"
+      @submit.prevent="sendTicket"
+    >
+      <h2>{{ t('support.ticketTitle') }}</h2>
+      <p v-if="ticketFailed" role="alert">{{ t('support.ticketError') }}</p>
+      <AuthField
+        id="support-ticket-subject"
+        v-model="ticketSubject"
+        :label="t('support.ticketSubject')"
+        :hint="t('support.ticketSubjectHint')"
+        :error="ticketErrors.subject ? t(ticketErrors.subject) : ''"
+        :maxlength="100"
+        @update:model-value="ticketErrors.subject = undefined"
+      />
+      <label for="support-ticket-body">{{ t('support.ticketBody') }}</label>
+      <Textarea
+        id="support-ticket-body"
+        v-model="ticketBody"
+        :rows="8"
+        :maxlength="2000"
+        @update:model-value="ticketErrors.body = undefined"
+      />
+      <p v-if="ticketErrors.body" role="alert">{{ t(ticketErrors.body) }}</p>
+      <Button
+        type="submit"
+        :label="t(ticketSubmitting ? 'support.ticketSending' : 'support.ticketSend')"
+        :disabled="ticketSubmitting"
+        :loading="ticketSubmitting"
+      />
+    </form>
+    <section
+      v-else-if="prepared && mail"
       class="information-card support-prepared"
       aria-labelledby="support-prepared-title"
     >

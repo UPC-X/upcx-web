@@ -133,6 +133,12 @@ export const marketplaceService = {
       await getApiBase(),
     );
   },
+  async report(id: string, reason: string, detail?: string) {
+    return apiRequest<{ id: string; status: string }>(idPath(id) + '/reports', {
+      method: 'POST',
+      body: JSON.stringify({ reason, ...(detail?.trim() ? { detail: detail.trim() } : {}) }),
+    });
+  },
   async contact(id: string) {
     const row = await apiRequest<ApiConversation>(idPath(id) + '/contact', { method: 'POST' });
     pendingConversation.value = {

@@ -63,6 +63,7 @@ export function mapListing(row: ApiListing, apiBase = '', saved = false): Listin
     image: { src: apiBase + '/api/images/' + encodeURIComponent(row.image_id), alt: row.title },
     saved: row.is_favorite ?? saved,
     status: row.status,
+    ...(row.under_review === undefined ? {} : { underReview: row.under_review }),
   };
 }
 export function mapStudent(row: ApiStudentProfile): StudentProfile {
