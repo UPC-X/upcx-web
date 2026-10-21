@@ -115,6 +115,9 @@ test('W12 real: private evidence, counterpart reading, access control and cancel
     await b.getByRole('link', { name: 'Evidencias de pago', exact: true }).click();
     await b.getByLabel('Seleccionar imagen', { exact: true }).setInputFiles(multipart.file);
     await expect(b.getByAltText('Vista previa de la imagen seleccionada')).toBeVisible();
+    await b.getByLabel('Medio de pago', { exact: true }).selectOption('yape');
+    await b.getByLabel('Importe en soles', { exact: true }).fill('22,50');
+    await b.getByLabel('Referencia', { exact: true }).fill('7788');
     await b.screenshot({ path: info.outputPath('w12-preview.png'), fullPage: true });
     await b.getByRole('button', { name: 'Compartir evidencia', exact: true }).click();
     const received = b.waitForResponse(
@@ -129,6 +132,13 @@ test('W12 real: private evidence, counterpart reading, access control and cancel
     expect(upload.headers()['cache-control']).toBe('no-store');
     const metadata = await upload.json();
     expect(metadata.author_id).toBe((await (await b.request.get('/api/auth/me')).json()).id);
+    expect(metadata).toMatchObject({
+      method: 'yape',
+      amount: 22.5,
+      reference: '7788',
+      status: 'sent',
+      replaces_id: null,
+    });
     await expect(b.getByRole('dialog')).toHaveCount(0);
     await expect(b.getByText('Evidencia adjuntada', { exact: true })).toBeVisible();
     await a.goto('/conversaciones/' + id);
@@ -173,6 +183,71 @@ test('W12 real: private evidence, counterpart reading, access control and cancel
     );
     await a.screenshot({ path: info.outputPath('w12-shared.png'), fullPage: true });
     expect(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Only the other participant answers: A disputes the receipt and B corrects it with a new one.
+    const answerPath = '/api/payment-evidences/' + metadata.id;
+    const own = await b.request.post(answerPath + '/received', { headers });
+    expect(own.status()).toBe(403);
+    expect((await own.json()).code).toBe('evidence.own');
+    const aFirst = a.getByRole('article').filter({ hasText: '7788' });
+    await aFirst.getByRole('button', { name: 'Reportar discrepancia', exact: true }).click();
+    await a
+      .getByRole('dialog')
+      .getByLabel('Qué no coincide (opcional)', { exact: true })
+      .fill('El importe no coincide con lo recibido');
+    await a
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Reportar discrepancia', exact: true })
+      .click();
+    await expect(a.getByRole('dialog')).toHaveCount(0);
+    await expect(aFirst.getByText('Con discrepancia', { exact: true })).toBeVisible();
+    const twice = await a.request.post(answerPath + '/received', { headers });
+    expect(twice.status()).toBe(409);
+    expect((await twice.json()).code).toBe('evidence.already_reviewed');
+    const bFirst = b.getByRole('article').filter({ hasText: '7788' });
+    await b.reload();
+    await expect(bFirst.getByText('Con discrepancia', { exact: true })).toBeVisible();
+    await expect(bFirst).toContainText('El importe no coincide con lo recibido');
+    await bFirst.getByRole('button', { name: 'Corregir evidencia', exact: true }).click();
+    await expect(b.getByLabel('Importe en soles', { exact: true })).toHaveValue('22.5');
+    await expect(b.getByLabel('Referencia', { exact: true })).toHaveValue('7788');
+    await b.getByLabel('Referencia', { exact: true }).fill('7789');
+    await b.getByLabel('Seleccionar imagen', { exact: true }).setInputFiles(multipart.file);
+    await expect(b.getByAltText('Vista previa de la imagen seleccionada')).toBeVisible();
+    await b.getByRole('button', { name: 'Compartir evidencia', exact: true }).click();
+    await b
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Compartir evidencia', exact: true })
+      .click();
+    await expect(b.getByText('Evidencia adjuntada', { exact: true })).toBeVisible();
+    await expect(bFirst).toContainText('Se corrigió con una evidencia más reciente.');
+    await expect(b.getByRole('article').filter({ hasText: '7789' })).toContainText(
+      'Corrige una evidencia anterior.',
+    );
+    await a.reload();
+    const aFix = a.getByRole('article').filter({ hasText: '7789' });
+    await aFix.getByRole('button', { name: 'Confirmar recepción', exact: true }).click();
+    await a
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Confirmar recepción', exact: true })
+      .click();
+    await expect(a.getByRole('dialog')).toHaveCount(0);
+    await expect(aFix.getByText('Recepción confirmada', { exact: true })).toBeVisible();
+    await expect(aFirst.getByRole('button')).toHaveCount(0);
+    const answered = await (await a.request.get(endpoint)).json();
+    const fix = answered.find((row: { reference: string }) => row.reference === '7789');
+    expect(fix).toMatchObject({ status: 'received', replaces_id: metadata.id });
+    expect(answered.find((row: { id: string }) => row.id === metadata.id)).toMatchObject({
+      status: 'disputed',
+      note: 'El importe no coincide con lo recibido',
+      replaced_by: fix.id,
+    });
+    const late = await b.request.post(endpoint, {
+      headers,
+      multipart: { ...multipart, replacesId: fix.id },
+    });
+    expect(late.status()).toBe(409);
+    expect((await late.json()).code).toBe('evidence.already_received');
+    await b.screenshot({ path: info.outputPath('w12-answered.png'), fullPage: true });
     // A separate agreement proves cancellation keeps evidence readable and prohibits further uploads.
     const firstListing = await (await a.request.get('/api/listings/' + listingId)).json();
     const created = await a.request.post('/api/listings', {
@@ -229,10 +304,20 @@ test('W12 real: private evidence, counterpart reading, access control and cancel
     expect(errors).toEqual([]);
     expect(warnings).toEqual([]);
   } finally {
-    for (const id of conversations)
-      await a.request
-        .post('/api/conversations/' + id + '/deal/cancel', { headers, timeout: 5000 })
-        .catch(() => undefined);
+    for (const id of conversations) {
+      const row = await a.request
+        .get('/api/conversations/' + id, { timeout: 5000 })
+        .then((response) => response.json())
+        .catch(() => null);
+      if (['proposed', 'agreed'].includes(row?.deal?.status))
+        await a.request
+          .post('/api/conversations/' + id + '/deal/cancel', {
+            headers,
+            data: { dealId: row.deal.id },
+            timeout: 5000,
+          })
+          .catch(() => undefined);
+    }
     for (const id of listings)
       await a.request
         .delete('/api/listings/' + id, { headers, timeout: 5000 })

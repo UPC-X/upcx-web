@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateDeal, dealInput, meetingDate } from './validation';
+import { validateDeal, dealInput, meetingDate, validateCancellation } from './validation';
 const valid = () => ({
   price: '12.50',
   campus: 'Villa',
@@ -17,15 +17,21 @@ describe('meeting proposal validation', () => {
       meetingAt: new Date('2099-12-01T15:30').toISOString(),
     });
   });
-  it.each(['', '0', '-1', '100000000', '12.001', 'NaN', '1e2'])(
+  it.each(['', '-1', '100000000', '12.001', 'NaN', '1e2', '0x10', '.5'])(
     'rejects invalid price %s',
     (price) => {
       expect(validateDeal({ ...valid(), price }, 'Villa').price).toBe('priceError');
     },
   );
-  it('supports decimal comma and both price boundaries', () => {
-    for (const price of ['0.01', '99999999.99', '12,50'])
+  it('supports decimal comma, a free item and both price boundaries', () => {
+    for (const price of ['0', '0.00', '0.01', '99999999.99', '12,50'])
       expect(validateDeal({ ...valid(), price }, 'Villa').price).toBeUndefined();
+    expect(dealInput({ ...valid(), price: '0' }).price).toBe(0);
+  });
+  it('takes an optional cancellation reason of up to 300 characters', () => {
+    for (const reason of ['', '   ', 'x'.repeat(300), ' ' + 'x'.repeat(300) + ' '])
+      expect(validateCancellation(reason)).toEqual({});
+    expect(validateCancellation('x'.repeat(301))).toEqual({ reason: 'reasonError' });
   });
   it('requires a supported campus matching the listing', () => {
     expect(validateDeal({ ...valid(), campus: 'Unknown' }, 'Villa').campus).toBe('campusError');

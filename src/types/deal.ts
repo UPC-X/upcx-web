@@ -1,10 +1,21 @@
 import type { Campus } from '@/features/catalog/types';
-export type DealStatus = 'proposed' | 'agreed' | 'cancelled' | 'completed';
+import type { ApiReviewRecord, Review } from './review';
+export type DealStatus = 'proposed' | 'agreed' | 'cancelled' | 'completed' | 'no_show';
+export type DealEventType =
+  'proposed' | 'revised' | 'accepted' | 'confirmed' | 'cancelled' | 'no_show_reported';
 export interface DealInput {
   price: number;
   campus: Campus;
   meetingPoint: string;
   meetingAt: string;
+}
+export interface ApiDealEvent {
+  id: string;
+  deal_id: string;
+  actor_id: string;
+  type: DealEventType;
+  reason: string | null;
+  created_at: string;
 }
 export interface ApiDeal {
   id: string;
@@ -18,6 +29,20 @@ export interface ApiDeal {
   buyer_confirmed: boolean;
   seller_confirmed: boolean;
   status: DealStatus;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+  holds_reservation: boolean;
+  events: ApiDealEvent[];
+  reviews: ApiReviewRecord[];
+}
+export interface DealEvent {
+  id: string;
+  dealId: string;
+  actorId: string;
+  type: DealEventType;
+  reason: string | null;
+  createdAt: string;
 }
 export interface Deal {
   id: string;
@@ -31,6 +56,16 @@ export interface Deal {
   buyerAccepted: boolean;
   sellerAccepted: boolean;
   status: DealStatus;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+  holdsReservation: boolean;
+  events: DealEvent[];
+  reviews: Review[];
+}
+/** Proposed and agreed deals are open; the rest are history and nobody acts on them anymore. */
+export function isOpenDeal(deal: Pick<Deal, 'status'> | null | undefined) {
+  return deal?.status === 'proposed' || deal?.status === 'agreed';
 }
 export interface DealDraft {
   price: string;
@@ -39,4 +74,6 @@ export interface DealDraft {
   date: string;
   time: string;
 }
-export type DealErrors = Partial<Record<'price' | 'campus' | 'meetingPoint' | 'meetingAt', string>>;
+export type DealErrors = Partial<
+  Record<'price' | 'campus' | 'meetingPoint' | 'meetingAt' | 'reason', string>
+>;

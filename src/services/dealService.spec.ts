@@ -14,6 +14,37 @@ const record = {
   buyer_confirmed: false,
   seller_confirmed: false,
   status: 'proposed',
+  revision: 2,
+  created_at: '2026-10-08T10:00:00Z',
+  updated_at: '2026-10-08T11:00:00Z',
+  holds_reservation: false,
+  events: [
+    {
+      id: 'event',
+      deal_id: 'deal',
+      actor_id: 'buyer',
+      type: 'proposed',
+      reason: null,
+      created_at: '2026-10-08T10:00:00Z',
+    },
+  ],
+  reviews: [],
+};
+const closed = {
+  ...record,
+  id: 'old',
+  status: 'cancelled',
+  revision: 1,
+  events: [
+    {
+      id: 'cancel',
+      deal_id: 'old',
+      actor_id: 'seller',
+      type: 'cancelled',
+      reason: 'No podré ir',
+      created_at: '2026-10-07T10:00:00Z',
+    },
+  ],
 };
 const detail = {
   id: 'chat',
@@ -26,10 +57,14 @@ const detail = {
   price: 20,
   campus: 'Villa',
   listing_status: 'available',
+  continuous: false,
   messages: [],
   deal: record,
+  deal_history: [record, closed],
+  reviews: [],
 };
 const ok = (json: unknown) => ({ ok: true, json: async () => json });
+const base = 'http://localhost:8080/api/conversations/chat/deal';
 beforeEach(() => {
   resetRuntimeConfigForTests();
   fetcher.mockReset().mockResolvedValueOnce(ok({ apiBase: 'http://localhost:8080' }));
@@ -41,7 +76,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('real deal contract', () => {
-  it('maps the nullable agreement and serializes exactly the supported proposal fields', async () => {
+  it('maps the latest agreement with its steps and the history, and sends exactly the proposal fields', async () => {
     const input = {
       price: 12.5,
       campus: 'Villa' as const,
@@ -62,49 +97,77 @@ describe('real deal contract', () => {
       buyerAccepted: true,
       sellerAccepted: false,
       status: 'proposed',
+      revision: 2,
+      createdAt: record.created_at,
+      updatedAt: record.updated_at,
+      holdsReservation: false,
+      events: [
+        {
+          id: 'event',
+          dealId: 'deal',
+          actorId: 'buyer',
+          type: 'proposed',
+          reason: null,
+          createdAt: record.created_at,
+        },
+      ],
+      reviews: [],
     });
+    expect(row.continuous).toBe(false);
+    expect(row.dealHistory.map((deal) => [deal.id, deal.status])).toEqual([
+      ['deal', 'proposed'],
+      ['old', 'cancelled'],
+    ]);
+    expect(row.dealHistory[1]!.events[0]!.reason).toBe('No podré ir');
     expect(fetcher.mock.calls[1]![0]).toBe(
       'http://localhost:8080/api/conversations/chat%2Fid/deal',
     );
     expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual(input);
   });
-  it('uses real accept/cancel endpoints with cookie credentials, mutation header and cancellation signal', async () => {
+  it('names the deal on every step, with the shown revision on accept and an optional reason on cancel', async () => {
     fetcher.mockResolvedValue(
       ok({
         ...detail,
-        deal: { ...record, status: 'agreed', seller_accepted: true },
+        deal: { ...record, status: 'agreed', seller_accepted: true, holds_reservation: true },
         listing_status: 'reserved',
       }),
     );
     const control = new AbortController();
-    const row = await dealService.accept('chat', control.signal);
+    const row = await dealService.accept('chat', 'deal', 2, control.signal);
     expect(row.listingStatus).toBe('reserved');
-    expect(row.deal?.status).toBe('agreed');
-    await dealService.cancel('chat', control.signal);
-    expect(fetcher.mock.calls.slice(1).map((call) => call[0])).toEqual([
-      'http://localhost:8080/api/conversations/chat/deal/accept',
-      'http://localhost:8080/api/conversations/chat/deal/cancel',
+    expect(row.deal?.holdsReservation).toBe(true);
+    await dealService.cancel('chat', 'deal', 'No podré ir', control.signal);
+    await dealService.cancel('chat', 'deal', '', control.signal);
+    await dealService.noShow('chat', 'deal', control.signal);
+    const calls = fetcher.mock.calls.slice(1);
+    expect(calls.map(([url, init]) => [url, JSON.parse(init.body)])).toEqual([
+      [base + '/accept', { dealId: 'deal', revision: 2 }],
+      [base + '/cancel', { dealId: 'deal', reason: 'No podré ir' }],
+      [base + '/cancel', { dealId: 'deal' }],
+      [base + '/no-show', { dealId: 'deal' }],
     ]);
-    for (const [, init] of fetcher.mock.calls.slice(1)) {
+    for (const [, init] of calls) {
       expect(init.method).toBe('POST');
       expect(init.credentials).toBe('include');
       expect(init.signal).toBe(control.signal);
       expect(new Headers(init.headers).get('X-UPCX-Client')).toBe('web');
-      expect(init.body).toBeUndefined();
+      expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
     }
   });
   it.each([400, 401, 403, 404, 409])(
-    'preserves API status %s for action handling',
+    'preserves API status %s and its error code for action handling',
     async (status) => {
       fetcher.mockResolvedValueOnce({
         ok: false,
         status,
-        json: async () => ({ message: 'Rejected' }),
+        json: async () => ({ message: 'Rejected', code: 'deal.terms_changed' }),
       });
-      await expect(dealService.accept('chat')).rejects.toEqual(new ApiError('Rejected', status));
+      const error = await dealService.accept('chat', 'deal', 1).catch((cause: unknown) => cause);
+      expect(error).toEqual(new ApiError('Rejected', status, 'deal.terms_changed'));
+      expect((error as ApiError).code).toBe('deal.terms_changed');
     },
   );
-  it('reschedules with a PUT to the same deal path', async () => {
+  it('reschedules the named deal with a PUT to the same deal path', async () => {
     fetcher.mockResolvedValueOnce(ok(detail));
     const input = {
       price: 15,
@@ -112,10 +175,10 @@ describe('real deal contract', () => {
       meetingPoint: 'Biblioteca',
       meetingAt: '2099-12-01T15:30:00.000Z',
     };
-    await dealService.update('chat', input);
+    await dealService.update('chat', 'deal', input);
     const [url, init] = fetcher.mock.calls[1]!;
-    expect(url).toMatch(/\/api\/conversations\/chat\/deal$/);
+    expect(url).toBe(base);
     expect(init.method).toBe('PUT');
-    expect(JSON.parse(init.body)).toEqual(input);
+    expect(JSON.parse(init.body)).toEqual({ ...input, dealId: 'deal' });
   });
 });

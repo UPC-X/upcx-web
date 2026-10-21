@@ -82,7 +82,7 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
     const confirmEndpoint = '/api/conversations/' + id + '/deal/confirm',
       reviewsEndpoint = '/api/conversations/' + id + '/reviews';
     const firstReview = { rating: 5, comment: 'Experiencia ficticia A: puntual y amable.' },
-      secondReview = { rating: 4, comment: 'Experiencia ficticia B: todo según lo acordado.' };
+      secondReview = { rating: 4, comment: '' };
     expect((await a.request.post(confirmEndpoint, { headers })).status()).toBe(404);
     expect((await a.request.post(reviewsEndpoint, { headers, data: firstReview })).status()).toBe(
       404,
@@ -158,13 +158,13 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
     for (const data of [
       { rating: 0, comment: 'x' },
       { rating: 6, comment: 'x' },
-      { rating: 5, comment: ' ' },
+      { comment: 'x' },
       { rating: 5, comment: 'x'.repeat(1001) },
     ])
       expect((await a.request.post(reviewsEndpoint, { headers, data })).status()).toBe(400);
     async function review(page: typeof a, input: typeof firstReview) {
       await page.getByRole('radio', { name: input.rating + ' estrellas', exact: true }).check();
-      await page.getByLabel('Comentario', { exact: true }).fill(input.comment);
+      if (input.comment) await page.getByLabel('Comentario', { exact: true }).fill(input.comment);
       await page.getByRole('button', { name: 'Enviar reseña', exact: true }).click();
       await expect(page.getByText('Tu reseña fue enviada', { exact: true })).toBeVisible();
     }
@@ -197,16 +197,29 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
     expect(Number(bReputation.rating)).toBe(5);
     expect(Number(aReputation.review_count)).toBe(1);
     expect(Number(bReputation.review_count)).toBe(1);
+    const stored = await (await a.request.get('/api/conversations/' + id)).json();
+    expect(
+      stored.deal.reviews.map((row: { rating: number; comment: string | null }) => [
+        row.rating,
+        row.comment,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [5, firstReview.comment],
+        [4, null],
+      ]),
+    );
     await a.goto('/perfil');
     await expect(a.locator('.closeout-rating-summary')).toContainText('4 de 5 · 1 reseña');
-    await expect(a.locator('.closeout-reputation')).toContainText(secondReview.comment);
+    await expect(a.locator('.closeout-reputation .closeout-review')).toHaveCount(1);
+    await expect(a.locator('.closeout-reputation .closeout-comment')).toHaveCount(0);
     await b.goto('/perfil');
     await expect(b.locator('.closeout-rating-summary')).toContainText('5 de 5 · 1 reseña');
     await expect(b.locator('.closeout-reputation')).toContainText(firstReview.comment);
     await a.screenshot({ path: info.outputPath('w13-profile.png'), fullPage: true });
     await b.goto('/avisos/' + listingId);
     await b.getByRole('button', { name: 'Ver perfil', exact: true }).click();
-    await expect(b.getByRole('dialog')).toContainText(secondReview.comment);
+    await expect(b.getByRole('dialog')).toContainText('W13 Estudiante B · 4/5');
     await b.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).last().click();
     expect((await outsider.request.post(confirmEndpoint, { headers })).status()).toBe(401);
     expect(
@@ -277,7 +290,8 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
       .getByRole('button', { name: 'Cancelar acuerdo', exact: true })
       .click();
     await expect(a.getByRole('dialog')).toHaveCount(0);
-    await a.getByRole('link', { name: 'Gestionar entrega', exact: true }).click();
+    await expect(a.getByRole('heading', { name: 'Propón otro encuentro' })).toBeVisible();
+    await a.goto('/conversaciones/' + second + '/cierre');
     await expect(a.getByText('Acuerdo cancelado', { exact: true })).toBeVisible();
     await expect(a.getByRole('button', { name: 'Confirmar entrega', exact: true })).toHaveCount(0);
     await expect(a.getByRole('button', { name: 'Enviar reseña', exact: true })).toHaveCount(0);
@@ -296,13 +310,91 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
     ).toBe(409);
     await a.screenshot({ path: info.outputPath('w13-cancelled.png'), fullPage: true });
     expect(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // A continuous offer: each purchase closes without reserving the listing, and an earlier one
+    // can still be reviewed while the next is coordinated in the same chat.
+    const offer = await a.request.post('/api/listings', {
+      headers,
+      data: {
+        title: title + ' tutoría',
+        description: 'Tutoría ficticia continua',
+        price: 30,
+        campus: 'Monterrico',
+        category: 'Otros',
+        type: 'tutoring',
+        continuous: true,
+        imageId: soldListing.image_id,
+      },
+    });
+    expect(offer.ok()).toBe(true);
+    const offerId = (await offer.json()).id;
+    listings.push(offerId);
+    const repeat = (
+      await (await b.request.post('/api/listings/' + offerId + '/contact', { headers })).json()
+    ).id;
+    conversations.push(repeat);
+    const repeatPath = '/api/conversations/' + repeat;
+    expect((await b.request.post(repeatPath + '/deal', { headers, data: input })).ok()).toBe(true);
+    expect((await a.request.post(repeatPath + '/deal/accept', { headers })).ok()).toBe(true);
+    const agreed = await (await a.request.get(repeatPath)).json();
+    expect(agreed.continuous).toBe(true);
+    expect(agreed.deal.holds_reservation).toBe(false);
+    expect(agreed.listing_status).toBe('available');
+    const purchase = agreed.deal.id;
+    for (const page of [a, b]) {
+      await page.goto('/conversaciones/' + repeat + '/cierre');
+      await page.getByRole('button', { name: 'Confirmar entrega', exact: true }).click();
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Confirmar entrega', exact: true })
+        .click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    await expect(b.getByText('Entrega confirmada por ambos', { exact: true })).toBeVisible();
+    await b.goto('/conversaciones/' + repeat + '/acuerdo');
+    await expect(
+      b.getByText('Esta oferta es continua: pueden coordinar otra compra en esta conversación.', {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await propose(b);
+    await expect(
+      b.getByText('Esperando la aceptación de la otra persona.', { exact: true }),
+    ).toBeVisible();
+    await b
+      .getByRole('region', { name: 'Acuerdos anteriores' })
+      .getByRole('link', { name: 'Reseñar esta entrega', exact: true })
+      .click();
+    await expect(b).toHaveURL(new RegExp('/cierre[?]acuerdo=' + purchase + '$'));
+    await expect(b.getByText(/Estás viendo el acuerdo del/)).toBeVisible();
+    await b.getByRole('radio', { name: '3 estrellas', exact: true }).check();
+    await b.getByRole('button', { name: 'Enviar reseña', exact: true }).click();
+    await expect(b.getByText('Tu reseña fue enviada', { exact: true })).toBeVisible();
+    const afterReview = await (await b.request.get(repeatPath)).json();
+    expect(afterReview.deal.status).toBe('proposed');
+    expect(
+      afterReview.deal_history.find((row: { id: string }) => row.id === purchase).reviews,
+    ).toEqual([expect.objectContaining({ rating: 3, comment: null })]);
+    // Reputation keeps only the latest review of each author, so repeat purchases do not inflate it.
+    const latest = await (await b.request.get('/api/students/' + aId)).json();
+    expect(Number(latest.rating)).toBe(3);
+    expect(Number(latest.review_count)).toBe(1);
     expect(errors).toEqual([]);
     expect(warnings).toEqual([]);
   } finally {
-    for (const id of conversations)
-      await a.request
-        .post('/api/conversations/' + id + '/deal/cancel', { headers, timeout: 5000 })
-        .catch(() => undefined);
+    for (const id of conversations) {
+      const row = await a.request
+        .get('/api/conversations/' + id, { timeout: 5000 })
+        .then((response) => response.json())
+        .catch(() => null);
+      if (['proposed', 'agreed'].includes(row?.deal?.status))
+        await a.request
+          .post('/api/conversations/' + id + '/deal/cancel', {
+            headers,
+            data: { dealId: row.deal.id },
+            timeout: 5000,
+          })
+          .catch(() => undefined);
+    }
     for (const id of listings)
       await a.request
         .delete('/api/listings/' + id, { headers, timeout: 5000 })

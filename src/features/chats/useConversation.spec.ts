@@ -21,7 +21,9 @@ const row = (ids: string[] = []): Conversation => ({
   campus: 'Villa',
   price: 12,
   listingStatus: 'available',
+  continuous: false,
   deal: null,
+  dealHistory: [],
   reviews: [],
   messages: ids.map((id) => ({
     id,

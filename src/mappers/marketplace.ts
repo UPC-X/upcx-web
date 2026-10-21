@@ -72,6 +72,7 @@ export function mapStudent(row: ApiStudentProfile): StudentProfile {
     rating: Number(row.rating),
     reviewCount: Number(row.review_count),
     salesCount: Number(row.sales_count ?? 0),
+    noShowDeclarations: Number(row.no_show_declarations ?? 0),
     ratingBreakdown: ratingBreakdown(row.rating_breakdown),
     reviews: row.reviews.map((review) => ({
       id: review.id,

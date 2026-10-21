@@ -3,37 +3,67 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
+import Textarea from 'primevue/textarea';
 import Dialog from 'primevue/dialog';
 import { campuses } from '@/features/catalog/types';
 import type { useDeal } from '@/features/deals/useDeal';
-import type { Conversation } from '@/types/chat';
-const props = defineProps<{ state: ReturnType<typeof useDeal>; conversation: Conversation }>();
+import { CANCEL_REASON_LIMIT } from '@/features/deals/validation';
+import { closingStep, dealActor } from '@/features/deals/dealSteps';
+import { apiErrorKey } from '@/i18n/apiErrorMessages';
+import { participantName, type Conversation } from '@/types/chat';
+import DealSteps from './DealSteps.vue';
+const props = defineProps<{
+  state: ReturnType<typeof useDeal>;
+  conversation: Conversation;
+  studentId: string;
+}>();
 const { t, locale } = useI18n();
 const {
   draft,
+  cancelReason,
   errors,
   actionError,
+  actionCode,
   busy,
   blocked,
   deal,
+  open,
+  attemptsLeft,
   canPropose,
   canAccept,
   canCancel,
   canReschedule,
+  canReportNoShow,
+  noShowFrom,
+  meetingPassed,
   rescheduling,
   ownAccepted,
   startReschedule,
   cancelReschedule,
   run,
 } = props.state;
-const confirm = ref(false);
+const dialog = ref<'cancel' | 'noShow' | null>(null);
+const dialogVisible = computed({
+  get: () => dialog.value !== null,
+  set: (visible) => {
+    if (!visible) dialog.value = null;
+  },
+});
 const language = computed(() => (locale.value === 'en_US' ? 'en-US' : 'es-PE'));
+const otherName = computed(() => participantName(props.conversation, props.studentId));
 const errorMessage = computed(() =>
   t(
-    'deal.errors.' +
-      ({ 400: 'invalid', 401: 'unauthorized', 403: 'forbidden', 404: 'notFound', 409: 'conflict' }[
-        actionError.value ?? 0
-      ] ?? 'network'),
+    apiErrorKey(
+      actionCode.value,
+      'deal.errors.' +
+        ({
+          400: 'invalid',
+          401: 'unauthorized',
+          403: 'forbidden',
+          404: 'notFound',
+          409: 'conflict',
+        }[actionError.value ?? 0] ?? 'network'),
+    ),
   ),
 );
 const price = computed(() =>
@@ -41,18 +71,30 @@ const price = computed(() =>
     deal.value?.price ?? 0,
   ),
 );
-const meeting = computed(() =>
-  deal.value
-    ? new Intl.DateTimeFormat(language.value, { dateStyle: 'long', timeStyle: 'short' }).format(
-        new Date(deal.value.meetingAt),
-      )
-    : '',
-);
-async function cancel() {
-  if (await run('cancel')) confirm.value = false;
+function when(value: string | number) {
+  return new Intl.DateTimeFormat(language.value, { dateStyle: 'long', timeStyle: 'short' }).format(
+    new Date(value),
+  );
 }
-watch(canCancel, (value) => {
-  if (!value) confirm.value = false;
+const meeting = computed(() => (deal.value ? when(deal.value.meetingAt) : ''));
+const closing = computed(() => (open.value ? null : closingStep(deal.value)));
+const title = computed(() => {
+  if (rescheduling.value) return 'deal.rescheduleTitle';
+  if (deal.value && open.value)
+    return deal.value.status === 'agreed' ? 'deal.agreedTitle' : 'deal.reviewTitle';
+  if (canPropose.value) return deal.value ? 'deal.anotherTitle' : 'deal.formTitle';
+  return deal.value ? 'deal.closedTitles.' + deal.value.status : 'deal.formTitle';
+});
+async function confirmDialog() {
+  if (await run(dialog.value === 'noShow' ? 'noShow' : 'cancel')) dialog.value = null;
+}
+function openDialog(kind: 'cancel' | 'noShow') {
+  errors.value = {};
+  dialog.value = kind;
+}
+watch([canCancel, canReportNoShow], ([cancel, noShow]) => {
+  if ((dialog.value === 'cancel' && !cancel) || (dialog.value === 'noShow' && !noShow))
+    dialog.value = null;
 });
 function fieldError(key: keyof typeof errors.value) {
   const message = errors.value[key];
@@ -61,25 +103,39 @@ function fieldError(key: keyof typeof errors.value) {
 </script>
 <template>
   <section class="deal-card" :aria-label="t('deal.eyebrow')">
-    <p class="deal-status" :class="{ 'deal-status--agreed': deal?.status === 'agreed' }">
+    <p
+      class="deal-status"
+      :class="{ 'deal-status--agreed': ['agreed', 'completed'].includes(deal?.status ?? '') }"
+    >
       <i class="pi pi-calendar" aria-hidden="true" />{{
         t('deal.states.' + (deal?.status ?? 'proposed'))
       }}
     </p>
-    <h2>
-      {{
-        rescheduling
-          ? t('deal.rescheduleTitle')
-          : deal
-            ? deal.status === 'agreed'
-              ? t('deal.agreedTitle')
-              : t('deal.reviewTitle')
-            : t('deal.formTitle')
-      }}
-    </h2>
-    <p v-if="actionError !== null" class="deal-error" role="alert">{{ errorMessage }}</p>
+    <h2>{{ t(title) }}</h2>
+    <p v-if="actionError !== null && !dialog" class="deal-error" role="alert">{{ errorMessage }}</p>
+    <div v-if="deal && !open && !rescheduling" class="deal-outcome-summary">
+      <p v-if="closing" role="status">
+        {{
+          t('deal.events.' + closing.type, {
+            name: dealActor(conversation, studentId, closing.actorId, t),
+          })
+        }}<q v-if="closing.reason" class="deal-reason">{{ closing.reason }}</q>
+      </p>
+      <p v-if="canPropose" class="deal-muted">
+        {{
+          deal.status === 'completed'
+            ? t('deal.again')
+            : t('deal.attemptsLeft', { count: attemptsLeft }, attemptsLeft)
+        }}
+      </p>
+      <p v-else-if="deal.status === 'completed'" class="deal-muted">
+        {{ t('deal.completedHint') }}
+      </p>
+      <p v-else-if="attemptsLeft === 0" class="deal-warning">{{ t('deal.attemptsExhausted') }}</p>
+      <p v-else class="deal-warning">{{ t('deal.unavailable') }}</p>
+    </div>
     <form
-      v-if="(!deal && canPropose) || rescheduling"
+      v-if="canPropose || rescheduling"
       class="deal-form"
       novalidate
       @submit.prevent="run(rescheduling ? 'reschedule' : 'propose')"
@@ -185,7 +241,7 @@ function fieldError(key: keyof typeof errors.value) {
         />
       </footer>
     </form>
-    <template v-else-if="deal">
+    <template v-else-if="deal && open">
       <RouterLink
         class="preview-link-button"
         :to="{ name: 'conversation-evidences', params: { id: conversation.id } }"
@@ -224,10 +280,18 @@ function fieldError(key: keyof typeof errors.value) {
       <p v-if="deal.status === 'proposed'">
         {{ t(ownAccepted ? 'deal.waiting' : 'deal.yourTurn') }}
       </p>
-      <p v-if="conversation.listingStatus === 'reserved'" class="deal-reserved" role="status">
+      <p v-if="deal.status === 'proposed' && meetingPassed" class="deal-warning">
+        {{ t('deal.meetingPassed') }}
+      </p>
+      <p v-if="deal.holdsReservation" class="deal-reserved" role="status">
         <i class="pi pi-check-circle" aria-hidden="true" />{{ t('deal.reserved') }}
       </p>
-      <p class="deal-muted">{{ t('deal.oneDeal') }}</p>
+      <p v-else-if="conversation.continuous" class="deal-muted">{{ t('deal.continuous') }}</p>
+      <p v-if="noShowFrom !== null && !canReportNoShow" class="deal-muted">
+        {{ t('deal.noShowFrom', { time: when(noShowFrom) }) }}
+      </p>
+      <DealSteps :events="deal.events" :conversation="conversation" :student-id="studentId" />
+      <p class="deal-muted">{{ t('deal.rules') }}</p>
       <aside class="preview-safety">
         <i class="pi pi-shield" aria-hidden="true" />
         <div>
@@ -260,39 +324,73 @@ function fieldError(key: keyof typeof errors.value) {
           :loading="busy"
           @click="run('accept')"
         /><Button
+          v-if="canReportNoShow"
+          :label="t('deal.noShow')"
+          severity="secondary"
+          :disabled="blocked"
+          @click="openDialog('noShow')"
+        /><Button
           v-if="canCancel"
           :label="t('deal.cancel')"
           severity="secondary"
           :disabled="blocked"
-          @click="confirm = true"
+          @click="openDialog('cancel')"
         />
       </footer>
     </template>
-    <div v-else>
-      <p>{{ t('deal.unavailable') }}</p>
-      <RouterLink :to="{ name: 'conversation', params: { id: conversation.id } }">{{
-        t('deal.back')
-      }}</RouterLink>
-    </div>
+    <template v-else>
+      <p v-if="!deal">{{ t('deal.unavailable') }}</p>
+      <footer class="deal-actions">
+        <RouterLink
+          v-if="deal"
+          class="preview-link-button"
+          :to="{ name: 'conversation-closeout', params: { id: conversation.id } }"
+          >{{ t('closeout.link') }}</RouterLink
+        ><RouterLink
+          class="preview-link-button"
+          :to="{ name: 'conversation', params: { id: conversation.id } }"
+          >{{ t('deal.back') }}</RouterLink
+        >
+      </footer>
+    </template>
     <Dialog
-      v-model:visible="confirm"
+      v-model:visible="dialogVisible"
       modal
-      :header="t('deal.confirmCancel')"
+      :header="t(dialog === 'noShow' ? 'deal.noShowTitle' : 'deal.confirmCancel')"
       :closable="!blocked"
       :close-on-escape="!blocked"
       :style="{ width: 'min(480px, calc(100vw - 40px))' }"
-      ><p>{{ t('deal.cancelDescription') }}</p>
+    >
+      <p v-if="dialog === 'noShow'">{{ t('deal.noShowDescription', { name: otherName }) }}</p>
+      <div v-else class="deal-dialog-field">
+        <p>{{ t('deal.cancelDescription') }}</p>
+        <label for="deal-cancel-reason">{{ t('deal.reason') }}</label>
+        <Textarea
+          id="deal-cancel-reason"
+          v-model="cancelReason"
+          rows="3"
+          :maxlength="CANCEL_REASON_LIMIT"
+          :disabled="blocked"
+          :aria-invalid="!!errors.reason"
+          aria-describedby="deal-cancel-reason-hint deal-cancel-reason-error"
+        />
+        <p id="deal-cancel-reason-hint" class="deal-muted">{{ t('deal.reasonHint') }}</p>
+        <p v-if="errors.reason" id="deal-cancel-reason-error" class="deal-error">
+          {{ t('deal.reasonError') }}
+        </p>
+      </div>
       <p v-if="actionError !== null" role="alert" class="deal-error">{{ errorMessage }}</p>
       <template #footer
         ><Button
           :label="t('deal.keep')"
           severity="secondary"
           :disabled="blocked"
-          @click="confirm = false" /><Button
-          :label="t('deal.cancel')"
+          @click="dialog = null" /><Button
+          :label="t(dialog === 'noShow' ? 'deal.noShow' : 'deal.cancel')"
           :disabled="blocked"
           :loading="busy"
-          @click="cancel" /></template
-    ></Dialog>
+          @click="confirmDialog"
+      /></template>
+    </Dialog>
   </section>
 </template>

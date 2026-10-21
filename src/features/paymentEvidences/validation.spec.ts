@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   evidenceDimensions,
+  evidenceDetails,
   validateEvidence,
+  validateEvidenceDetails,
+  validateNote,
   InvalidEvidence,
   EVIDENCE_MAX_BYTES,
 } from './validation';
@@ -53,5 +56,36 @@ describe('safe evidence input', () => {
     expect(() => evidenceDimensions(new Uint8Array([255, 216, 255, 192, 0, 255]))).toThrow(
       InvalidEvidence,
     );
+  });
+});
+
+describe('declared transfer details', () => {
+  const draft = (amount = '', reference = '') => ({ method: '' as const, amount, reference });
+  it('accepts an empty declaration and sends nothing for it', () => {
+    expect(validateEvidenceDetails(draft())).toEqual({});
+    expect(evidenceDetails(draft('  ', '  '))).toEqual({});
+  });
+  it.each(['0', '0.00', '-1', '1e2', '1.234', '100000000', 'abc', '12.'])(
+    'rejects the amount %s',
+    (amount) => {
+      expect(validateEvidenceDetails(draft(amount))).toEqual({ amount: 'amountError' });
+    },
+  );
+  it('reads a decimal comma and trims what it sends', () => {
+    for (const amount of ['0.01', '40', '40,5', ' 99999999.99 '])
+      expect(validateEvidenceDetails(draft(amount))).toEqual({});
+    expect(evidenceDetails({ method: 'yape', amount: ' 40,5 ', reference: ' A1b2 ' })).toEqual({
+      method: 'yape',
+      amount: '40.5',
+      reference: 'A1b2',
+    });
+  });
+  it.each(['12345', 'A-1', 'ñ1', '1 2'])('rejects the reference %s', (reference) => {
+    expect(validateEvidenceDetails(draft('', reference))).toEqual({ reference: 'referenceError' });
+  });
+  it('limits a discrepancy note to 300 characters', () => {
+    expect(validateNote('')).toEqual({});
+    expect(validateNote('x'.repeat(300))).toEqual({});
+    expect(validateNote('x'.repeat(301))).toEqual({ note: 'noteError' });
   });
 });
