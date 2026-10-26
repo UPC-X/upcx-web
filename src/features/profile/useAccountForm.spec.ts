@@ -24,6 +24,15 @@ afterEach(() => {
 });
 
 describe('account form', () => {
+  it('preserves unchanged legacy numbers while rejecting a newly changed invalid number', async () => {
+    currentStudent.value = { ...student, payment_phone: '+51 987 654 321' };
+    const form = useAccountForm();
+    form.draft.cycle = '7';
+    expect(await form.save()).toBe(true);
+    form.draft.paymentPhone = '+51 123456';
+    expect(await form.save()).toBe(false);
+    expect(form.errors.value.paymentPhone).toBe('invalidPhone');
+  });
   it('fills from the session and sends only the real profile contract', async () => {
     const form = useAccountForm();
     expect(form.draft).toMatchObject({
@@ -36,7 +45,7 @@ describe('account form', () => {
     form.draft.name = '  Camila Ríos  ';
     form.draft.campus = '';
     form.draft.career = '  ';
-    form.draft.paymentPhone = ' +51 987 654 321 ';
+    form.draft.paymentPhone = ' 987654321 ';
     expect(await form.save()).toBe(true);
     expect(authService.updateProfile).toHaveBeenCalledWith({
       name: 'Camila Ríos',
@@ -44,7 +53,7 @@ describe('account form', () => {
       career: null,
       cycle: '6',
       language: 'es',
-      paymentPhone: '+51 987 654 321',
+      paymentPhone: '987654321',
     });
     expect(form.saved.value).toBe(true);
   });

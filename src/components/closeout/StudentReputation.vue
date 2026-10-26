@@ -13,6 +13,14 @@ const { profile, loading, error, more, load } = useStudentReputation(
   computed(() => props.id),
   computed(() => props.revision),
 );
+const positiveShare = computed(() => {
+  const row = profile.value;
+  return row?.reviewCount
+    ? Math.round(
+        (((row.ratingBreakdown[4] ?? 0) + (row.ratingBreakdown[5] ?? 0)) / row.reviewCount) * 100,
+      )
+    : null;
+});
 // Share of the received reviews that gave each star count, for the distribution bars.
 function share(stars: number) {
   const total = profile.value?.reviewCount ?? 0;
@@ -58,6 +66,16 @@ function date(value: string) {
         }}
       </p>
       <template v-if="showBreakdown">
+        <p v-if="profile.completedDealsCount !== undefined" class="closeout-sales">
+          {{ t('closeout.completedDeals', { count: profile.completedDealsCount }) }}
+        </p>
+        <p class="closeout-sales">
+          {{
+            positiveShare === null
+              ? t('closeout.noPositiveReviews')
+              : t('closeout.positiveReviews', { percent: positiveShare })
+          }}
+        </p>
         <p class="closeout-sales">{{ t('closeout.salesCount', { count: profile.salesCount }) }}</p>
         <p class="closeout-sales">
           {{ t('market.activeListingsCount', { count: profile.activeListingsCount ?? 0 }) }}

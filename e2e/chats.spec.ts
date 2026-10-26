@@ -42,6 +42,68 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ path: 'e2e/fixtures/local-test.png', contentType: 'image/png' }),
   );
 });
+
+test('seller confirms sharing a valid private number through an idempotent chat message', async ({
+  page,
+}) => {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: { id: 'seller', name: 'Ana', email: 'a@upc.edu.pe', payment_phone: '987654321' },
+    }),
+  );
+  let messages: object[] = [];
+  const sent: { content: string; clientId: string }[] = [];
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: { ...detail, messages } }),
+  );
+  await page.route('**/api/conversations/chat/messages', (route) => {
+    const payload = route.request().postDataJSON();
+    sent.push(payload);
+    if (sent.length === 1) return route.abort();
+    messages = [
+      {
+        id: 'phone-message',
+        conversation_id: 'chat',
+        sender_id: 'seller',
+        content: payload.content,
+        created_at: '2026-10-25T12:00:00Z',
+      },
+    ];
+    return route.fulfill({ json: { ...detail, messages } });
+  });
+  await page.goto('/conversaciones/chat');
+  await page.getByLabel('Escribe un mensaje…', { exact: true }).fill('Borrador que se conserva');
+  await page.getByRole('button', { name: 'Compartir número de pago', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('987654321');
+  expect(sent).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Compartir número de pago', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Compartir número de pago', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent[0]!.clientId).toBe(sent[1]!.clientId);
+  await expect(page.getByLabel('Escribe un mensaje…', { exact: true })).toHaveValue(
+    'Borrador que se conserva',
+  );
+});
+test('legacy invalid payment numbers cannot be shared from the chat', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: { id: 'seller', name: 'Ana', email: 'a@upc.edu.pe', payment_phone: '+51 987 654 321' },
+    }),
+  );
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: detail }),
+  );
+  await page.goto('/conversaciones/chat');
+  await expect(
+    page.getByRole('button', { name: 'Compartir número de pago', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'Configura un número de pago de 9 dígitos en tu perfil' }),
+  ).toHaveAttribute('href', '/perfil?section=preferencias');
+  await expect(page.getByText('+51 987 654 321', { exact: true })).toHaveCount(0);
+});
 test('inbox error/loading/empty and retry do not fabricate conversations', async ({ page }) => {
   let release!: () => void;
   const gate = new Promise<void>((done) => {

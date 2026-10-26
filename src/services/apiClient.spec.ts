@@ -9,6 +9,24 @@ afterEach(() => {
 });
 
 describe('apiRequest', () => {
+  it('keeps retry and correlation metadata on errors', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ apiBase: '' }) })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: new Headers({ 'Retry-After': '30', 'X-Request-Id': 'req-1' }),
+        json: async () => ({ message: 'Wait', code: 'request.rate_limited' }),
+      });
+    vi.stubGlobal('fetch', fetcher);
+    await expect(apiRequest('/support')).rejects.toMatchObject({
+      status: 429,
+      code: 'request.rate_limited',
+      retryAfterSeconds: 30,
+      requestId: 'req-1',
+    });
+  });
   it('keeps the backend cookie contract without storing bearer tokens', async () => {
     const fetcher = vi
       .fn()

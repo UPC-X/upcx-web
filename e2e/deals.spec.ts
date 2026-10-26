@@ -65,6 +65,48 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ status: 404, json: { message: 'Not found' } }),
   );
 });
+
+test('W11 chooses campus suggestions from meta and translates safety guidance', async ({
+  page,
+}) => {
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: base }),
+  );
+  await page.route('**/api/meta', (route) =>
+    route.fulfill({
+      json: {
+        suggested_meeting_points: { Villa: ['Entrada principal'] },
+        suggested_meeting_point_options: {
+          Villa: [
+            {
+              value: 'Entrada principal',
+              label:
+                route.request().headers()['accept-language'] === 'en-US'
+                  ? 'Main entrance'
+                  : 'Entrada principal',
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto('/conversaciones/chat/acuerdo');
+  await page
+    .getByLabel('Punto sugerido por campus', { exact: true })
+    .selectOption('Entrada principal');
+  await expect(page.getByLabel('Punto de encuentro', { exact: true })).toHaveValue(
+    'Entrada principal',
+  );
+  await expect(page.locator('.deal-card .preview-safety')).toContainText('Evita zonas aisladas');
+  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await expect(
+    page
+      .getByLabel('Suggested point by campus', { exact: true })
+      .getByRole('option', { name: 'Main entrance', exact: true }),
+  ).toHaveCount(1);
+  await expect(page.locator('.deal-card .preview-safety')).toContainText('Avoid isolated areas');
+  await expect(page.getByLabel('Meeting point', { exact: true })).toHaveValue('Entrada principal');
+});
 test('W11 validates the proposal, accepts a free item, keeps the draft on 400 and shows the open deal after a 409', async ({
   page,
 }) => {

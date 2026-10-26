@@ -5,8 +5,9 @@ import { chatService } from '@/services/chatService';
 import { ApiError } from '@/services/apiClient';
 import type { Conversation } from '@/types/chat';
 vi.mock('@/services/chatService', () => ({
-  chatService: { conversation: vi.fn(), messages: vi.fn(), send: vi.fn() },
+  chatService: { conversation: vi.fn(), messages: vi.fn(), send: vi.fn(), markRead: vi.fn() },
 }));
+vi.mock('./unreadStore', () => ({ refreshUnread: vi.fn().mockResolvedValue(undefined) }));
 const row = (ids: string[] = []): Conversation => ({
   id: 'chat',
   listingId: 'listing',
@@ -40,6 +41,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(chatService.conversation).mockResolvedValue(row());
   vi.mocked(chatService.messages).mockResolvedValue([]);
+  vi.mocked(chatService.markRead).mockResolvedValue(undefined);
 });
 afterEach(() => {
   scope.stop();
@@ -47,6 +49,34 @@ afterEach(() => {
 });
 const start = () => scope.run(() => useConversation('chat', 'buyer'))!;
 describe('conversation lifecycle', () => {
+  it('marks the detail as read without an inbox counter and only once per activity', async () => {
+    const state = start();
+    await state.load();
+    await state.load(true);
+    expect(chatService.markRead).toHaveBeenCalledTimes(1);
+    vi.mocked(chatService.conversation).mockResolvedValue({
+      ...row(),
+      lastActivityAt: '2026-10-08T11:00:00Z',
+    });
+    await state.load(true);
+    expect(chatService.markRead).toHaveBeenCalledTimes(2);
+    expect(chatService.markRead).toHaveBeenLastCalledWith('chat');
+  });
+  it('shares a payment message through the idempotent send without overwriting a composed draft', async () => {
+    const state = start();
+    await state.load();
+    state.draft.value = 'Otro mensaje sin enviar';
+    const content = 'Mi número es 987654321';
+    vi.mocked(chatService.send)
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce(row(['payment']));
+    await state.send(content);
+    await state.send(content);
+    expect(vi.mocked(chatService.send).mock.calls[0]![3]).toBe(
+      vi.mocked(chatService.send).mock.calls[1]![3],
+    );
+    expect(state.draft.value).toBe('Otro mensaje sin enviar');
+  });
   it('keeps the read cursor across mutation responses so a truncated recent history cannot skip messages', async () => {
     vi.mocked(chatService.conversation)
       .mockResolvedValueOnce(row(['initial']))

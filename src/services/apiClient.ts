@@ -35,6 +35,8 @@ export class ApiError extends Error {
     readonly status: number,
     /** Stable key the API sends with each error, such as deal.terms_changed. */
     readonly code?: string,
+    readonly retryAfterSeconds?: number,
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -53,7 +55,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
 
   const response = await fetch(`${apiBase}/api${path}`, {
     ...init,
-    credentials: 'include',
+    credentials: init.credentials ?? 'include',
     headers,
   });
 
@@ -68,7 +70,15 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
       data && typeof data === 'object' && 'code' in data && typeof data.code === 'string'
         ? data.code
         : undefined;
-    throw new ApiError(message, response.status, code);
+    const retryAfter = response.headers?.get('Retry-After');
+    const seconds = retryAfter == null ? NaN : Number(retryAfter);
+    throw new ApiError(
+      message,
+      response.status,
+      code,
+      Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined,
+      response.headers?.get('X-Request-Id') ?? undefined,
+    );
   }
 
   return response;

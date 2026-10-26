@@ -83,6 +83,7 @@ export interface ApiStudentProfile {
   rating: number;
   review_count: number;
   sales_count?: number;
+  completed_deals_count?: number;
   active_listings_count?: number;
   no_show_declarations?: number;
   rating_breakdown?: Record<string, number>;
@@ -103,6 +104,7 @@ export interface StudentProfile {
   rating: number;
   reviewCount: number;
   salesCount: number;
+  completedDealsCount?: number;
   activeListingsCount?: number;
   /** Deals a counterpart closed declaring that this student did not come; a declaration, not a sanction. */
   noShowDeclarations: number;
