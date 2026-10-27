@@ -22,6 +22,29 @@ test('protected startup restores the HttpOnly session before loading catalog', a
   );
   expect(meCalls).toBe(2);
 });
+
+test('empty catalog distinguishes no inventory from filters and clears a seller restriction', async ({
+  page,
+}) => {
+  await mockCommunication(page);
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: student }));
+  await page.route('**/api/listings?*', (route) => route.fulfill({ json: [] }));
+  await page.goto('/inicio');
+  const empty = page.locator('.preview-empty');
+  await expect(empty.getByRole('link', { name: 'Publicar aviso', exact: true })).toHaveAttribute(
+    'href',
+    '/publicar',
+  );
+  await page.getByRole('searchbox', { name: 'Buscar avisos' }).fill('sin coincidencias');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await empty.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Buscar avisos' })).toHaveValue('');
+  await expect(empty.getByRole('link', { name: 'Publicar aviso', exact: true })).toBeVisible();
+  await page.goto('/inicio?seller_id=missing');
+  await empty.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(empty.getByRole('link', { name: 'Publicar aviso', exact: true })).toBeVisible();
+});
 test('401 during startup and during a protected API call redirects to login', async ({ page }) => {
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({ status: 401, json: { message: 'Expired' } }),

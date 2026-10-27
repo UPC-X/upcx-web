@@ -48,6 +48,15 @@ test('live local marketplace: image, publication, refresh, status, details, favo
     await expect(page).toHaveURL(/\/mis-avisos\/[^/]+$/);
     listingId = new URL(page.url()).pathname.split('/').at(-1)!;
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    // An empty search must offer an action that actually resets the query in place.
+    await page.goto('/inicio');
+    await page.getByRole('searchbox', { name: 'Buscar avisos', exact: true }).fill(randomUUID());
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'No hay avisos para mostrar.' })).toBeVisible();
+    await page.locator('.preview-empty').getByRole('button', { name: 'Limpiar filtros' }).click();
+    await expect(page.getByRole('searchbox', { name: 'Buscar avisos' })).toHaveValue('');
+    await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+    await page.goto('/mis-avisos/' + listingId);
     await page.reload();
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
     // The owner pauses and resumes; only an accepted agreement reserves the listing.
