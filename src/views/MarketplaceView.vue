@@ -145,7 +145,9 @@ onMounted(() => void load());
         <div v-if="!loading && !error && !listings.length" class="preview-empty">
           <h2>{{ mode === 'saved' ? t('preview.savedPage.emptyTitle') : t('market.empty') }}</h2>
           <p v-if="mode === 'saved'">{{ t('preview.savedPage.emptyDescription') }}</p>
+          <Button v-if="mode === 'catalog'" :label="t('preview.clearFilters')" @click="clear" />
           <RouterLink
+            v-else
             class="preview-link-button"
             :to="{ name: mode === 'own' ? 'publication' : 'catalog' }"
             >{{ mode === 'own' ? t('seller.publish') : t('preview.savedPage.explore') }}</RouterLink
