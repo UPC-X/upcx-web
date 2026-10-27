@@ -5,7 +5,6 @@ import { useRoute } from 'vue-router';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Dialog from 'primevue/dialog';
-import heroImage from '@/assets/images/catalog-hero.svg';
 import AppShell from '@/layouts/AppShell.vue';
 import CatalogFilters from '@/components/catalog/CatalogFilters.vue';
 import CatalogCard from '@/components/catalog/CatalogCard.vue';
@@ -82,7 +81,7 @@ onMounted(() => void load());
     <p class="preview-breadcrumb">
       {{ t('preview.marketplace') }} / {{ props.mode === 'catalog' ? t('preview.home') : title }}
     </p>
-    <section class="preview-heading">
+    <section class="preview-heading" :class="{ 'marketplace-catalog-heading': mode === 'catalog' }">
       <p class="preview-eyebrow">{{ t('preview.eyebrow') }}</p>
       <h1 id="page-title" tabindex="-1">{{ title }}</h1>
       <p v-if="mode === 'catalog'">{{ t('preview.welcome', { name: currentStudent?.name }) }}</p>
@@ -129,14 +128,6 @@ onMounted(() => void load());
             @click="mobileFilters = true"
           /><Button type="submit" icon="pi pi-search" :label="t('preview.search')" />
         </form>
-        <div v-if="mode === 'catalog' && listings.length" class="preview-hero">
-          <div>
-            <p class="preview-eyebrow">{{ t('preview.heroEyebrow') }}</p>
-            <h2>{{ t('preview.heroTitle') }}</h2>
-            <p>{{ t('market.heroDescription') }}</p>
-          </div>
-          <img :src="heroImage" alt="" aria-hidden="true" />
-        </div>
         <p v-if="actionError" class="seller-field-error" role="alert">{{ t('market.error') }}</p>
         <div v-if="mode === 'saved' && removed" class="preview-safety" role="status">
           <p>{{ t('preview.savedPage.removed') }}</p>
@@ -197,3 +188,28 @@ onMounted(() => void load());
     /></Dialog>
   </AppShell>
 </template>
+
+<style scoped>
+@media (max-width: 700px) {
+  .marketplace-catalog-heading {
+    margin-top: 12px;
+  }
+
+  .marketplace-catalog-heading .preview-eyebrow {
+    display: none;
+  }
+
+  .marketplace-catalog-heading h1 {
+    margin-top: 0;
+    font-size: 24px;
+  }
+
+  .marketplace-catalog-heading > p:last-child {
+    margin-top: 8px;
+  }
+
+  .preview-catalog-layout {
+    margin-top: 16px;
+  }
+}
+</style>
