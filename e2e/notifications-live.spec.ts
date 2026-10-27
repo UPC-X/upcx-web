@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { loginLocalAccount } from './helpers/localAccount';
+import { loginLocalAccount, webOrigin } from './helpers/localAccount';
 test.skip(process.env.UPCX_LIVE_API !== '1', 'Local API and Mailpit; synthetic accounts only.');
 test.setTimeout(120_000);
 test('real notifications, exact counters and idempotent incremental messages', async ({
   page: seller,
   browser,
 }, info) => {
-  const buyerContext = await browser.newContext({ baseURL: 'http://127.0.0.1:4200' });
+  const buyerContext = await browser.newContext({ baseURL: webOrigin });
   const buyer = await buyerContext.newPage();
-  const headers = { 'X-UPCX-Client': 'web', Origin: 'http://127.0.0.1:4200' };
+  const headers = { 'X-UPCX-Client': 'web', Origin: webOrigin };
   const title = 'Notificaciones sintéticas ' + randomUUID();
   let listingId = '',
     conversationId = '',

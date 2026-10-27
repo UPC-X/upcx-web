@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { loginLocalAccount } from './helpers/localAccount';
+import { loginLocalAccount, webOrigin } from './helpers/localAccount';
 
 async function openAccountMenu(page: import('@playwright/test').Page) {
   const summary = page.locator('.profile-sidebar summary');
@@ -24,12 +24,12 @@ test('W14 real: identity, four own listing states, favorites, conversations, rec
   browser,
 }, info) => {
   const bContext = await browser.newContext({
-    baseURL: 'http://127.0.0.1:4200',
+    baseURL: webOrigin,
     viewport: info.project.use.viewport,
     isMobile: info.project.name === 'mobile',
   });
   const b = await bContext.newPage();
-  const headers = { 'X-UPCX-Client': 'web', Origin: 'http://127.0.0.1:4200' };
+  const headers = { 'X-UPCX-Client': 'web', Origin: webOrigin };
   const title = 'W14 ' + randomUUID(),
     listings: { id: string; owner: 'a' | 'b' }[] = [],
     conversations: string[] = [];
