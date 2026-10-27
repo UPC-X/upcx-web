@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockCommunication } from './helpers/communication';
 
 const email = 'student@upc.edu.pe';
 const password = 'valid-password-123';
@@ -6,6 +7,7 @@ const challengeId = '514fc838-52c5-42b3-a4ef-1fd6391f7c8e';
 const browserErrors = new WeakMap<Page, string[]>();
 
 test.beforeEach(async ({ page }) => {
+  await mockCommunication(page);
   const errors: string[] = [];
   browserErrors.set(page, errors);
   page.on('pageerror', (error) => errors.push(error.message));
@@ -169,7 +171,9 @@ test('W-01b: an unverified account is verified with a recovery code and then sig
 
   await page.getByLabel('Correo institucional', { exact: true }).fill(email);
   await page.getByLabel('Contraseña', { exact: true }).fill(password);
+  const summary = page.waitForResponse((response) => response.url().endsWith('/api/me/summary'));
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  expect((await summary).status()).toBe(200);
   await expect(page).toHaveURL(/\/inicio$/);
 });
 test('W-02: resending from the verification form keeps the sign-up challenge', async ({ page }) => {
