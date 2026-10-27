@@ -11,7 +11,10 @@ import type { Conversation } from '@/types/chat';
 import type { Deal } from '@/types/deal';
 import type { PaymentEvidence } from '@/types/paymentEvidence';
 vi.mock('@/services/chatService', () => ({
-  chatService: { conversation: vi.fn(), messages: vi.fn(), send: vi.fn() },
+  chatService: { conversation: vi.fn(), messages: vi.fn(), send: vi.fn(), markRead: vi.fn() },
+}));
+vi.mock('@/features/chats/unreadStore', () => ({
+  refreshUnread: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/services/paymentEvidenceService', () => ({
   paymentEvidenceService: {
@@ -97,6 +100,7 @@ const create = vi.fn(),
   revoke = vi.fn();
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(chatService.markRead).mockResolvedValue(undefined);
   vi.mocked(chatService.messages).mockResolvedValue([]);
   vi.useFakeTimers();
   scope = effectScope();

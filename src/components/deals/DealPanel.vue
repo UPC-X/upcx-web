@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
@@ -12,12 +12,48 @@ import { closingStep, dealActor } from '@/features/deals/dealSteps';
 import { apiErrorKey } from '@/i18n/apiErrorMessages';
 import { participantName, type Conversation } from '@/types/chat';
 import DealSteps from './DealSteps.vue';
+import { metaService, type MarketplaceMeta } from '@/services/metaService';
 const props = defineProps<{
   state: ReturnType<typeof useDeal>;
   conversation: Conversation;
   studentId: string;
 }>();
 const { t, locale } = useI18n();
+const meta = ref<MarketplaceMeta | null>(null);
+const metaFailed = ref(false);
+let metaController: AbortController | undefined;
+async function loadMeta() {
+  metaController?.abort();
+  const controller = new AbortController();
+  metaController = controller;
+  metaFailed.value = false;
+  try {
+    const row = await metaService.get(controller.signal);
+    if (!controller.signal.aborted) meta.value = row;
+  } catch {
+    if (!controller.signal.aborted) metaFailed.value = true;
+  }
+}
+const suggestedPoints = computed(
+  () =>
+    meta.value?.suggested_meeting_point_options?.[draft.campus] ??
+    (meta.value?.suggested_meeting_points?.[draft.campus] ?? []).map((value) => ({
+      value,
+      label: value,
+    })),
+);
+const suggestedPoint = computed({
+  get: () =>
+    suggestedPoints.value.some((point) => point.value === draft.meetingPoint)
+      ? draft.meetingPoint
+      : '',
+  set: (value: string) => {
+    if (value) draft.meetingPoint = value;
+  },
+});
+onMounted(() => void loadMeta());
+watch(locale, () => void loadMeta());
+onScopeDispose(() => metaController?.abort());
 const {
   draft,
   cancelReason,
@@ -175,6 +211,17 @@ function fieldError(key: keyof typeof errors.value) {
           </p>
         </div>
         <div class="deal-field-wide">
+          <label for="deal-suggested-point">{{ t('deal.suggestedPoint') }}</label>
+          <select id="deal-suggested-point" v-model="suggestedPoint" :disabled="blocked">
+            <option value="">{{ t('deal.customPoint') }}</option>
+            <option v-for="point in suggestedPoints" :key="point.value" :value="point.value">
+              {{ point.label }}
+            </option>
+          </select>
+          <p v-if="metaFailed" class="deal-warning">
+            {{ t('deal.suggestionsUnavailable') }}
+            <Button text :label="t('market.retry')" @click="loadMeta" />
+          </p>
           <label for="deal-point">{{ t('deal.point') }}</label
           ><InputText
             id="deal-point"

@@ -111,6 +111,7 @@ test('real notifications, exact counters and idempotent incremental messages', a
         async () => (await (await seller.request.get('/api/me/summary')).json()).unread_messages,
       )
       .toBe(0);
+    await expect(seller.locator('.chat-inbox-item--active .preview-trust-badge')).toHaveCount(0);
     const later = await buyer.request.post(path + '/messages', {
       headers,
       data: { content: 'Respuesta incremental sintética', clientId: randomUUID() },

@@ -17,8 +17,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run format:check
       - run: npm test
       - run: npm run build
+      - run: node scripts/check-preview-build.mjs
   web-e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20

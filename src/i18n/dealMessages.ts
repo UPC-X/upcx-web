@@ -41,7 +41,12 @@ const es = {
   noShowFrom: 'Si la otra persona no llega, podrás declarar la inasistencia desde el {time}.',
   keep: 'Conservar acuerdo',
   safetyTitle: 'Un lugar visible y concurrido',
-  safety: 'El acuerdo del encuentro no confirma la entrega ni el pago.',
+  safety:
+    'Reúnete dentro del campus, en un lugar visible y concurrido. Evita zonas aisladas, revisa el producto y verifica el destinatario antes de pagar. El acuerdo no confirma la entrega ni el pago; los puntos sugeridos no garantizan seguridad.',
+  suggestedPoint: 'Punto sugerido por campus',
+  customPoint: 'Escribe o ajusta un punto de encuentro',
+  suggestionsUnavailable:
+    'No se pudieron cargar las sugerencias. Puedes escribir un punto de encuentro.',
   states: {
     proposed: 'Propuesta de encuentro',
     agreed: 'Aceptado por ambos',
@@ -73,8 +78,11 @@ const es = {
     confirmed: 'Entrega confirmada por {name}',
     cancelled: 'Cancelado por {name}',
     no_show_reported: 'Inasistencia declarada por {name}',
+    expired:
+      'Cancelado por {name}: nadie confirmó la entrega en los siete días posteriores al encuentro',
   },
   you: 'ti',
+  system: 'UPC-X',
   unknown: 'un participante ({id})',
   history: 'Acuerdos anteriores',
   historyHelp: 'Cada acuerdo cerrado conserva sus pasos, evidencias y reseñas.',
@@ -140,7 +148,11 @@ const en = {
   noShowFrom: 'If the other person does not come, you can report a no-show from {time}.',
   keep: 'Keep agreement',
   safetyTitle: 'A visible, busy place',
-  safety: 'The meeting agreement does not confirm delivery or payment.',
+  safety:
+    'Meet inside the campus in a visible, busy place. Avoid isolated areas, inspect the item and verify the recipient before paying. An agreement does not confirm delivery or payment; suggested points do not guarantee safety.',
+  suggestedPoint: 'Suggested point by campus',
+  customPoint: 'Enter or adjust a meeting point',
+  suggestionsUnavailable: 'Suggestions could not be loaded. You can enter a meeting point.',
   states: {
     proposed: 'Meeting proposal',
     agreed: 'Accepted by both',
@@ -172,8 +184,10 @@ const en = {
     confirmed: 'Delivery confirmed by {name}',
     cancelled: 'Cancelled by {name}',
     no_show_reported: 'No-show reported by {name}',
+    expired: 'Cancelled by {name}: nobody confirmed the delivery within seven days of the meeting',
   },
   you: 'you',
+  system: 'UPC-X',
   unknown: 'a participant ({id})',
   history: 'Previous agreements',
   historyHelp: 'Each closed agreement keeps its steps, evidence and reviews.',

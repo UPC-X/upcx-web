@@ -1,4 +1,12 @@
 @layer app {
+  .support-ticket-history {
+    border-top: 1px solid var(--upcx-border);
+    padding-block: 20px;
+    overflow-wrap: anywhere;
+  }
+  .support-ticket-body {
+    white-space: pre-wrap;
+  }
   .support-form {
     display: flex;
     flex-direction: column;

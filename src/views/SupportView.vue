@@ -1,284 +1,224 @@
 <script setup lang="ts">
-import { nextTick } from 'vue';
+import { computed, nextTick, onMounted, onScopeDispose, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'primevue/button';
-import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
 import AppShell from '@/layouts/AppShell.vue';
 import AuthField from '@/components/auth/AuthField.vue';
-import AuthNotice from '@/components/auth/AuthNotice.vue';
-import { useSupportContact } from '@/features/support/useSupportContact';
 import { useSupportTicket } from '@/features/support/useSupportTicket';
-import { currentStudent } from '@/services/authService';
-import { SUPPORT_LIMITS } from '@/features/support/supportContact';
-import { SUPPORT_EMAIL } from '@/i18n/helpTermsMessages';
+import { currentStudent, restoreSession } from '@/services/authService';
+import { ApiError } from '@/services/apiClient';
+import { supportService, type SupportTicket } from '@/services/supportService';
 import { installSupportMessages } from '@/i18n/supportMessages';
 import '@/assets/styles/information.css';
 import '@/assets/styles/support.css';
 installSupportMessages();
-const { t } = useI18n();
-const {
-  subject: ticketSubject,
-  body: ticketBody,
-  errors: ticketErrors,
-  receipt: ticketReceipt,
-  submitting: ticketSubmitting,
-  failed: ticketFailed,
-  submit: submitTicket,
-} = useSupportTicket();
-const { draft, errors, prepared, mail, copying, copyState, prepare, edit, clearError, copy } =
-  useSupportContact(() => ({
-    to: t('support.to'),
-    subject: t('support.mailSubject'),
-    name: t('support.mailName'),
-    replyEmail: t('support.replyEmail'),
-    description: t('support.mailDescription'),
-  }));
-async function sendTicket() {
-  const first = await submitTicket();
-  await nextTick();
-  document.getElementById(first ? 'support-ticket-' + first : 'support-ticket-title')?.focus();
-}
-async function submit() {
-  const first = prepare();
-  await nextTick();
-  document.getElementById(first ? 'support-' + first : 'support-prepared-title')?.focus();
-}
-function selectMessage() {
-  (document.getElementById('support-preview') as HTMLTextAreaElement | null)?.select();
-}
-async function copyMessage() {
-  await copy();
-  if (copyState.value === 'manual') {
-    await nextTick();
-    selectMessage();
+const { t, locale } = useI18n();
+const { email, subject, body, errors, receipt, submitting, failed, retryAt, requestId, submit } =
+  useSupportTicket();
+const restoring = ref(true),
+  sessionFailed = ref(false),
+  historyFailed = ref(false);
+const historyLoading = ref(false),
+  tickets = ref<SupportTicket[]>([]),
+  total = ref(0);
+const now = ref(Date.now());
+const remaining = computed(() => Math.max(0, Math.ceil((retryAt.value - now.value) / 1000)));
+const clock = setInterval(() => (now.value = Date.now()), 1000);
+let disposed = false;
+let historyController: AbortController | undefined;
+async function loadHistory(append = false) {
+  if (!currentStudent.value || historyLoading.value) return;
+  historyController = new AbortController();
+  historyLoading.value = true;
+  historyFailed.value = false;
+  try {
+    const page = await supportService.list(
+      append ? tickets.value.length : 0,
+      historyController.signal,
+    );
+    if (disposed) return;
+    tickets.value = append ? [...tickets.value, ...page.data] : page.data;
+    total.value = page.total ?? tickets.value.length;
+  } catch {
+    if (!disposed) historyFailed.value = true;
+  } finally {
+    if (!disposed) historyLoading.value = false;
   }
 }
-async function editMessage() {
-  edit();
-  await nextTick();
-  document.getElementById('support-email')?.focus();
+async function recoverSession() {
+  restoring.value = true;
+  sessionFailed.value = false;
+  try {
+    await restoreSession();
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 401)) sessionFailed.value = true;
+  } finally {
+    if (!disposed) restoring.value = false;
+  }
+  if (!disposed && currentStudent.value) await loadHistory();
 }
+async function sendTicket() {
+  const first = await submit();
+  if (disposed) return;
+  await nextTick();
+  document.getElementById(first ? 'support-ticket-' + first : 'support-ticket-title')?.focus();
+  if (receipt.value && currentStudent.value) await loadHistory();
+}
+function date(value: string) {
+  return new Intl.DateTimeFormat(locale.value === 'en_US' ? 'en-US' : 'es-PE', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value));
+}
+onMounted(() => void recoverSession());
+onScopeDispose(() => {
+  disposed = true;
+  clearInterval(clock);
+  historyController?.abort();
+  tickets.value = [];
+});
 </script>
 <template>
   <AppShell public-page>
-    <p class="preview-breadcrumb">
-      <RouterLink :to="{ name: 'catalog' }">{{ t('preview.marketplace') }}</RouterLink> /
-      {{ t('information.support') }}
-    </p>
     <section class="preview-heading information-heading">
       <p class="preview-eyebrow">{{ t('support.eyebrow') }}</p>
       <h1 id="page-title" tabindex="-1">{{ t('support.title') }}</h1>
       <p>{{ t('support.subtitle') }}</p>
     </section>
-    <section
-      v-if="currentStudent && ticketReceipt"
-      class="information-card support-prepared"
-      aria-labelledby="support-ticket-title"
-    >
-      <h2 id="support-ticket-title" tabindex="-1">{{ t('support.ticketReceived') }}</h2>
-      <p>
-        {{
-          t('support.ticketReceivedText', {
-            id: ticketReceipt.id,
-            status: t('support.ticketStatus.' + ticketReceipt.status),
-          })
-        }}
-      </p>
-      <RouterLink class="preview-link-button" :to="{ name: 'help' }">{{
-        t('support.back')
-      }}</RouterLink>
+    <p v-if="restoring" role="status">{{ t('support.loadingSession') }}</p>
+    <section v-else-if="sessionFailed" class="information-card" role="alert">
+      <p>{{ t('support.sessionError') }}</p>
+      <Button :label="t('support.retry')" @click="recoverSession" />
     </section>
-    <form
-      v-else-if="currentStudent"
-      class="information-card support-form"
-      novalidate
-      autocomplete="off"
-      @submit.prevent="sendTicket"
-    >
-      <h2>{{ t('support.ticketTitle') }}</h2>
-      <p v-if="ticketFailed" role="alert">{{ t('support.ticketError') }}</p>
-      <AuthField
-        id="support-ticket-subject"
-        v-model="ticketSubject"
-        :label="t('support.ticketSubject')"
-        :hint="t('support.ticketSubjectHint')"
-        :error="ticketErrors.subject ? t(ticketErrors.subject) : ''"
-        :maxlength="100"
-        @update:model-value="ticketErrors.subject = undefined"
-      />
-      <label for="support-ticket-body">{{ t('support.ticketBody') }}</label>
-      <Textarea
-        id="support-ticket-body"
-        v-model="ticketBody"
-        :rows="8"
-        :maxlength="2000"
-        @update:model-value="ticketErrors.body = undefined"
-      />
-      <p v-if="ticketErrors.body" role="alert">{{ t(ticketErrors.body) }}</p>
-      <Button
-        type="submit"
-        :label="t(ticketSubmitting ? 'support.ticketSending' : 'support.ticketSend')"
-        :disabled="ticketSubmitting"
-        :loading="ticketSubmitting"
-      />
-    </form>
-    <section
-      v-else-if="prepared && mail"
-      class="information-card support-prepared"
-      aria-labelledby="support-prepared-title"
-    >
-      <h2 id="support-prepared-title" tabindex="-1">{{ t('support.preparedTitle') }}</h2>
-      <p>{{ t('support.preparedText') }}</p>
-      <label for="support-preview">{{ t('support.preview') }}</label>
-      <Textarea
-        id="support-preview"
-        :model-value="mail.text"
-        readonly
-        :rows="12"
-        autocomplete="off"
-        spellcheck="false"
-      />
-      <p class="information-muted">{{ t('support.alternative') }}</p>
-      <p v-if="copyState !== 'idle'" role="status">
-        {{ t('support.' + (copyState === 'copied' ? 'copied' : 'manual')) }}
-      </p>
-      <div class="support-actions">
-        <a class="preview-link-button support-primary" :href="mail.url"
-          ><i class="pi pi-envelope" aria-hidden="true" />{{ t('support.open') }}</a
-        >
+    <template v-else>
+      <section
+        v-if="receipt"
+        class="information-card support-prepared"
+        aria-labelledby="support-ticket-title"
+      >
+        <h2 id="support-ticket-title" tabindex="-1">{{ t('support.ticketReceived') }}</h2>
+        <p>
+          {{
+            t('support.ticketReceivedText', {
+              id: receipt.id,
+              status: t('support.ticketStatus.' + receipt.status),
+            })
+          }}
+        </p>
+        <p v-if="!currentStudent">{{ t('support.guestReceipt') }}</p>
         <Button
-          :label="t(copying ? 'support.copying' : 'support.copy')"
-          icon="pi pi-copy"
+          :label="t('support.another')"
           severity="secondary"
-          :disabled="copying"
-          :loading="copying"
-          @click="copyMessage"
+          @click="
+            receipt = null;
+            subject = '';
+            body = '';
+          "
         />
-        <Button
-          v-if="copyState === 'manual'"
-          :label="t('support.select')"
-          severity="secondary"
-          @click="selectMessage"
-        />
-        <Button
-          :label="t('support.edit')"
-          severity="secondary"
-          :disabled="copying"
-          @click="editMessage"
-        />
-        <RouterLink class="preview-link-button" :to="{ name: 'help' }">{{
-          t('support.back')
-        }}</RouterLink>
-      </div>
-    </section>
-    <div v-else class="help-layout support-layout">
+      </section>
       <form
+        v-else
         class="information-card support-form"
         novalidate
         autocomplete="off"
-        @submit.prevent="submit"
+        @submit.prevent="sendTicket"
       >
-        <h2>{{ t('support.formTitle') }}</h2>
-        <AuthNotice
-          v-if="Object.keys(errors).length"
-          :title="t('support.validationTitle')"
-          :message="t('support.validationText')"
-        />
-        <div class="auth-field">
-          <label for="support-name">{{ t('support.name') }}</label>
-          <InputText
-            id="support-name"
-            v-model="draft.name"
-            :maxlength="SUPPORT_LIMITS.name"
-            autocomplete="off"
-            :invalid="!!errors.name"
-            :aria-invalid="errors.name ? 'true' : undefined"
-            aria-describedby="support-name-help"
-            @input="clearError('name')"
-          />
-          <p
-            id="support-name-help"
-            class="auth-field__help"
-            :class="{ 'auth-field__help--error': errors.name }"
-          >
-            {{ t(errors.name ?? 'support.nameHint') }}
-          </p>
-        </div>
+        <h2>{{ t('support.ticketTitle') }}</h2>
         <AuthField
-          id="support-email"
-          v-model="draft.email"
+          v-if="!currentStudent"
+          id="support-ticket-email"
+          v-model="email"
           type="email"
           inputmode="email"
-          autocomplete="off"
+          autocomplete="email"
           :label="t('support.email')"
-          :maxlength="SUPPORT_LIMITS.email"
           :hint="t('support.emailHint')"
+          :maxlength="254"
           :error="errors.email ? t(errors.email) : ''"
-          @edit="clearError('email')"
+          @edit="errors.email = undefined"
         />
         <AuthField
-          id="support-subject"
-          v-model="draft.subject"
-          autocomplete="off"
-          :label="t('support.subject')"
-          :maxlength="SUPPORT_LIMITS.subject"
-          :hint="t('support.subjectHint')"
+          id="support-ticket-subject"
+          v-model="subject"
+          :label="t('support.ticketSubject')"
+          :hint="t('support.ticketSubjectHint')"
           :error="errors.subject ? t(errors.subject) : ''"
-          @edit="clearError('subject')"
+          :maxlength="100"
+          @edit="errors.subject = undefined"
         />
-        <div class="auth-field">
-          <label for="support-description">{{ t('support.description') }}</label>
-          <Textarea
-            id="support-description"
-            v-model="draft.description"
-            required
-            :rows="5"
-            :maxlength="SUPPORT_LIMITS.description"
-            autocomplete="off"
-            :invalid="!!errors.description"
-            :aria-invalid="errors.description ? 'true' : undefined"
-            aria-describedby="support-description-help"
-            @input="clearError('description')"
-          />
-          <p
-            id="support-description-help"
-            class="auth-field__help"
-            :class="{ 'auth-field__help--error': errors.description }"
-          >
-            {{ t(errors.description ?? 'support.descriptionHint') }}
-          </p>
+        <label for="support-ticket-body">{{ t('support.ticketBody') }}</label>
+        <Textarea
+          id="support-ticket-body"
+          v-model="body"
+          :rows="8"
+          :maxlength="2000"
+          :aria-invalid="!!errors.body"
+          aria-describedby="support-ticket-body-error"
+          @input="errors.body = undefined"
+        />
+        <p v-if="errors.body" id="support-ticket-body-error" role="alert">{{ t(errors.body) }}</p>
+        <div id="support-ticket-status" tabindex="-1" role="alert">
+          <p v-if="failed">{{ t('support.ticketError') }}</p>
+          <p v-if="remaining">{{ t('support.retryAfter', { seconds: remaining }) }}</p>
+          <p v-if="requestId">{{ t('support.requestId', { id: requestId }) }}</p>
         </div>
-        <p class="information-muted">{{ t('support.noStorage') }}</p>
-        <RouterLink
-          :to="{ name: 'terms', hash: '#privacidad' }"
-          target="_blank"
-          rel="noopener noreferrer"
-          >{{ t('support.privacy') }}</RouterLink
-        >
-        <div class="support-actions">
-          <RouterLink class="preview-link-button" :to="{ name: 'help' }">{{
-            t('support.back')
-          }}</RouterLink>
-          <Button type="submit" :label="t('support.prepare')" icon="pi pi-envelope" />
-        </div>
-      </form>
-      <aside class="information-card help-support">
-        <p class="preview-eyebrow">RichStudent · UPC-X</p>
-        <h2>{{ t('support.adviceTitle') }}</h2>
-        <p>{{ t('support.adviceText') }}</p>
-        <a class="information-email" :href="'mailto:' + SUPPORT_EMAIL">{{ SUPPORT_EMAIL }}</a>
-        <aside class="preview-safety">
-          <i class="pi pi-shield" aria-hidden="true" />
-          <div>
-            <strong>{{ t('support.safetyTitle') }}</strong>
-            <p>{{ t('support.safetyText') }}</p>
-          </div>
-        </aside>
-        <RouterLink class="preview-link-button" :to="{ name: 'help' }">{{
-          t('support.faq')
+        <p class="information-muted">{{ t('support.storageNotice') }}</p>
+        <RouterLink :to="{ name: 'terms', hash: '#privacidad' }">{{
+          t('support.privacy')
         }}</RouterLink>
-      </aside>
-    </div>
+        <Button
+          type="submit"
+          :label="t(submitting ? 'support.ticketSending' : 'support.ticketSend')"
+          :disabled="submitting || remaining > 0"
+          :loading="submitting"
+        />
+      </form>
+      <section
+        v-if="currentStudent"
+        class="information-card"
+        aria-labelledby="support-history-title"
+      >
+        <h2 id="support-history-title">{{ t('support.historyTitle') }}</h2>
+        <Button
+          :label="t('support.refresh')"
+          severity="secondary"
+          :disabled="historyLoading"
+          @click="loadHistory()"
+        />
+        <p v-if="historyLoading" role="status">{{ t('support.loading') }}</p>
+        <p v-if="historyFailed" role="alert">{{ t('support.historyError') }}</p>
+        <p v-if="!historyLoading && !historyFailed && !tickets.length">
+          {{ t('support.historyEmpty') }}
+        </p>
+        <article v-for="ticket in tickets" :key="ticket.id" class="support-ticket-history">
+          <h3>{{ ticket.subject }}</h3>
+          <p>
+            {{
+              t('support.ticketReceivedText', {
+                id: ticket.id,
+                status: t('support.ticketStatus.' + ticket.status),
+              })
+            }}
+          </p>
+          <time :datetime="ticket.created_at">{{ date(ticket.created_at) }}</time>
+          <p class="support-ticket-body">{{ ticket.body }}</p>
+        </article>
+        <Button
+          v-if="tickets.length < total"
+          :label="t('support.more')"
+          severity="secondary"
+          :disabled="historyLoading"
+          @click="loadHistory(true)"
+        />
+      </section>
+    </template>
+    <aside class="preview-safety">
+      <i class="pi pi-shield" aria-hidden="true" />
+      <div>
+        <strong>{{ t('support.safetyTitle') }}</strong>
+        <p>{{ t('support.safetyText') }}</p>
+      </div>
+    </aside>
   </AppShell>
 </template>

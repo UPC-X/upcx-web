@@ -21,6 +21,8 @@ const es = {
   proposed: 'Primero ambos deben aceptar el encuentro.',
   cancelled:
     'Este acuerdo se canceló. El chat y las evidencias existentes se conservan; no permite confirmar entregas ni publicar reseñas.',
+  expired:
+    'UPC-X canceló este acuerdo porque nadie confirmó la entrega en los siete días posteriores al encuentro. El chat y las evidencias existentes se conservan; no permite confirmar entregas ni publicar reseñas.',
   noShow:
     'Este acuerdo se cerró por inasistencia. El chat y las evidencias existentes se conservan; no permite confirmar entregas ni publicar reseñas.',
   noDeal: 'Esta conversación todavía no tiene un acuerdo.',
@@ -46,6 +48,9 @@ const es = {
   reputationSummary: '{rating} de 5 · 1 reseña | {rating} de 5 · {count} reseñas',
   noReputation: 'Todavía no ha recibido reseñas.',
   salesCount: 'Ventas completadas: {count}',
+  completedDeals: 'Intercambios completados (compras y ventas): {count}',
+  positiveReviews: 'Opiniones positivas (4 o 5 estrellas): {percent} %',
+  noPositiveReviews: 'Opiniones positivas: aún no hay reseñas.',
   noShows: 'Inasistencias declaradas por sus contrapartes: {count}',
   breakdown: 'Distribución de calificaciones',
   more: 'Ver más reseñas',
@@ -84,6 +89,8 @@ const en = {
   proposed: 'Both people must accept the meeting first.',
   cancelled:
     'This agreement was cancelled. The chat and existing evidence are preserved; delivery confirmations and reviews are unavailable.',
+  expired:
+    'UPC-X cancelled this agreement because nobody confirmed the delivery within seven days of the meeting. The chat and existing evidence are preserved; delivery confirmations and reviews are unavailable.',
   noShow:
     'This agreement closed after a no-show. The chat and existing evidence are preserved; delivery confirmations and reviews are unavailable.',
   noDeal: 'This conversation does not have an agreement yet.',
@@ -109,6 +116,9 @@ const en = {
   reputationSummary: '{rating} out of 5 · 1 review | {rating} out of 5 · {count} reviews',
   noReputation: 'No reviews received yet.',
   salesCount: 'Completed sales: {count}',
+  completedDeals: 'Completed exchanges (purchases and sales): {count}',
+  positiveReviews: 'Positive reviews (4 or 5 stars): {percent}%',
+  noPositiveReviews: 'Positive reviews: no reviews yet.',
   noShows: 'No-shows reported by counterparts: {count}',
   breakdown: 'Rating distribution',
   more: 'More reviews',

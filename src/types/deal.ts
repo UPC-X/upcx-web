@@ -2,7 +2,7 @@ import type { Campus } from '@/features/catalog/types';
 import type { ApiReviewRecord, Review } from './review';
 export type DealStatus = 'proposed' | 'agreed' | 'cancelled' | 'completed' | 'no_show';
 export type DealEventType =
-  'proposed' | 'revised' | 'accepted' | 'confirmed' | 'cancelled' | 'no_show_reported';
+  'proposed' | 'revised' | 'accepted' | 'confirmed' | 'cancelled' | 'no_show_reported' | 'expired';
 export interface DealInput {
   price: number;
   campus: Campus;
@@ -12,7 +12,8 @@ export interface DealInput {
 export interface ApiDealEvent {
   id: string;
   deal_id: string;
-  actor_id: string;
+  /** Null when the system took the step: it cancels an agreed deal nobody confirmed a week after the meeting. */
+  actor_id: string | null;
   type: DealEventType;
   reason: string | null;
   created_at: string;
@@ -39,7 +40,7 @@ export interface ApiDeal {
 export interface DealEvent {
   id: string;
   dealId: string;
-  actorId: string;
+  actorId: string | null;
   type: DealEventType;
   reason: string | null;
   createdAt: string;

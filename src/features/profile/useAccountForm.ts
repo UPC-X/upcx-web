@@ -5,7 +5,7 @@ import { authService, currentStudent } from '@/services/authService';
 export const PROFILE_NAME_MAX = 80;
 export const PROFILE_CAREER_MAX = 80;
 export const PROFILE_CYCLE_MAX = 20;
-const PHONE = /^[0-9+ ]{6,20}$/;
+export const PAYMENT_PHONE = /^[0-9]{9}$/;
 
 export type AccountField = 'name' | 'career' | 'cycle' | 'paymentPhone';
 export type AccountError = 'required' | 'tooLong' | 'invalidPhone';
@@ -44,7 +44,8 @@ export function useAccountForm() {
     if (draft.career.trim().length > PROFILE_CAREER_MAX) next.career = 'tooLong';
     if (draft.cycle.trim().length > PROFILE_CYCLE_MAX) next.cycle = 'tooLong';
     const phone = draft.paymentPhone.trim();
-    if (phone && !PHONE.test(phone)) next.paymentPhone = 'invalidPhone';
+    const unchanged = phone === (currentStudent.value?.payment_phone ?? '').trim();
+    if (phone && !unchanged && !PAYMENT_PHONE.test(phone)) next.paymentPhone = 'invalidPhone';
     return next;
   }
 

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import Button from 'primevue/button';
 import Textarea from 'primevue/textarea';
+import Dialog from 'primevue/dialog';
+import { PAYMENT_PHONE } from '@/features/profile/useAccountForm';
 import AppShell from '@/layouts/AppShell.vue';
 import ConversationHistory from '@/components/chats/ConversationHistory.vue';
 import ConversationContext from '@/components/chats/ConversationContext.vue';
@@ -40,7 +42,9 @@ const inbox = useInbox(() => ({
   ...(typeof route.query.listing_id === 'string' ? { listing_id: route.query.listing_id } : {}),
 }));
 const { conversations, loading: inboxLoading, error: inboxError, more, unreadOnly } = inbox;
-const chat = useConversation(id, studentId);
+const chat = useConversation(id, studentId, () => {
+  if (!isAgreement.value && !isEvidence.value && !isCloseout.value) void inbox.load();
+});
 const agreement = useDeal(chat, studentId);
 const isAgreement = computed(() => route.name === 'conversation-deal');
 // Closeout and evidence pages may name an earlier deal of the conversation with ?acuerdo=.
@@ -67,6 +71,17 @@ const {
 const otherName = computed(() =>
   conversation.value ? participantName(conversation.value, studentId) : '',
 );
+const sharePhoneDialog = ref(false);
+const sellerCanShare = computed(() => conversation.value?.sellerId === studentId);
+const paymentPhone = computed(() => currentStudent.value?.payment_phone?.trim() ?? '');
+const validPaymentPhone = computed(() => PAYMENT_PHONE.test(paymentPhone.value));
+async function sharePaymentPhone() {
+  if (!sellerCanShare.value || !validPaymentPhone.value) return;
+  if (await send(t('chat.paymentPhoneMessage', { phone: paymentPhone.value }))) {
+    sharePhoneDialog.value = false;
+    void inbox.load();
+  }
+}
 const canSend = computed(
   () =>
     !!conversation.value &&
@@ -329,6 +344,18 @@ onMounted(() => {
             ><Button :label="t('chat.retrySend')" text :disabled="sending" @click="retrySend" />
           </div>
           <form class="chat-composer" @submit.prevent="submit">
+            <template v-if="sellerCanShare">
+              <Button
+                v-if="validPaymentPhone"
+                :label="t('chat.sharePaymentPhone')"
+                severity="secondary"
+                :disabled="sending || mutating"
+                @click="sharePhoneDialog = true"
+              />
+              <RouterLink v-else :to="{ name: 'profile', query: { section: 'preferencias' } }">{{
+                t('chat.configurePaymentPhone')
+              }}</RouterLink>
+            </template>
             <label class="preview-sr-only" for="chat-message">{{ t('chat.message') }}</label>
             <div class="chat-composer-row">
               <Textarea
@@ -371,5 +398,36 @@ onMounted(() => {
         ></ConversationContext
       >
     </div>
+    <Dialog
+      v-model:visible="sharePhoneDialog"
+      modal
+      :header="t('chat.sharePaymentPhone')"
+      :style="{ width: 'min(92vw, 32rem)' }"
+    >
+      <p>
+        {{
+          t('chat.sharePaymentPhoneConfirm', {
+            phone: validPaymentPhone ? paymentPhone : '',
+            name: otherName,
+          })
+        }}
+      </p>
+      <p>{{ t('chat.paymentDescription') }}</p>
+      <p v-if="sendError" role="alert">{{ t('chat.sendError') }}</p>
+      <template #footer>
+        <Button
+          :label="t('chat.cancelShare')"
+          severity="secondary"
+          :disabled="sending"
+          @click="sharePhoneDialog = false"
+        />
+        <Button
+          :label="t('chat.sharePaymentPhone')"
+          :disabled="!validPaymentPhone || sending || mutating"
+          :loading="sending"
+          @click="sharePaymentPhone"
+        />
+      </template>
+    </Dialog>
   </AppShell>
 </template>

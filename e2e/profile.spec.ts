@@ -124,7 +124,7 @@ test('W14 account form validates locally and saves only the real profile contrac
         career: 'Ingeniería de Sistemas',
         cycle: '6',
         language: 'es',
-        payment_phone: '+51 987 654 321',
+        payment_phone: '987654321',
       },
     });
   });
@@ -132,10 +132,10 @@ test('W14 account form validates locally and saves only the real profile contrac
   await page.getByLabel('Teléfono para cobros', { exact: true }).fill('abc');
   await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
   await expect(
-    page.getByText('Usa de 6 a 20 dígitos, espacios o +.', { exact: true }),
+    page.getByText('Usa exactamente 9 dígitos, sin espacios ni prefijos.', { exact: true }),
   ).toBeVisible();
   expect(bodies).toEqual([]);
-  await page.getByLabel('Teléfono para cobros', { exact: true }).fill('+51 987 654 321');
+  await page.getByLabel('Teléfono para cobros', { exact: true }).fill('987654321');
   await page.getByLabel('Campus', { exact: true }).selectOption('Villa');
   await page.getByLabel('Carrera', { exact: true }).fill('Ingeniería de Sistemas');
   await page.getByLabel('Ciclo', { exact: true }).fill('6');
@@ -148,7 +148,7 @@ test('W14 account form validates locally and saves only the real profile contrac
       career: 'Ingeniería de Sistemas',
       cycle: '6',
       language: 'es',
-      paymentPhone: '+51 987 654 321',
+      paymentPhone: '987654321',
     },
   ]);
   rejectSave = true;
@@ -208,12 +208,19 @@ test('W14 reputation shows completed sales and the rating distribution', async (
         sales_count: 3,
         no_show_declarations: 1,
         rating_breakdown: { '1': 0, '2': 0, '3': 1, '4': 1, '5': 2 },
+        completed_deals_count: 12,
         reviews: [],
       },
     }),
   );
   await page.goto('/perfil?section=reputacion');
   await expect(page.getByText('Ventas completadas: 3', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Intercambios completados (compras y ventas): 12', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Opiniones positivas (4 o 5 estrellas): 75 %', { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByText('Inasistencias declaradas por sus contrapartes: 1', { exact: true }),
   ).toBeVisible();
@@ -342,6 +349,9 @@ test('W14 no ratings uses the shared empty reputation state', async ({ page }) =
   );
   await page.goto('/perfil?section=reputacion');
   await expect(page.getByText('Todavía no ha recibido reseñas.', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Opiniones positivas: aún no hay reseñas.', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ver más reseñas', exact: true })).toHaveCount(0);
 });
 for (const status of [401, 403])

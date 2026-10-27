@@ -5,7 +5,7 @@ import { refreshUnread } from './unreadStore';
 import type { Conversation, Message } from '@/types/chat';
 export const CHAT_POLL_MS = 5000;
 export const MESSAGE_LIMIT = 2000;
-export function useConversation(id: string, studentId: string) {
+export function useConversation(id: string, studentId: string, onRead?: () => void) {
   const conversation = shallowRef<Conversation | null>(null);
   const loading = ref(false),
     sending = ref(false),
@@ -34,11 +34,16 @@ export function useConversation(id: string, studentId: string) {
     );
   }
   function markRead(row: Conversation) {
-    if (!row.unreadCount || markedActivity === row.lastActivityAt) return;
+    // The detail contract does not include the inbox's unread_count.
+    // Opening/refreshing a new activity acknowledges the conversation independently of that counter.
+    if (markedActivity === row.lastActivityAt) return;
     markedActivity = row.lastActivityAt;
     chatService
       .markRead(row.id)
-      .then(() => refreshUnread(true))
+      .then(async () => {
+        await refreshUnread(true);
+        if (!disposed) onRead?.();
+      })
       .catch(() => {
         markedActivity = '';
       });
@@ -109,8 +114,8 @@ export function useConversation(id: string, studentId: string) {
       }
     }
   }
-  async function send() {
-    const content = draft.value.trim();
+  async function send(contentOverride?: string) {
+    const content = (contentOverride ?? draft.value).trim();
     if (
       disposed ||
       sending.value ||
