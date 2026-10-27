@@ -7,6 +7,8 @@ if (packagedOrigin && !/^http:\/\/127\.0\.0\.1:\d+$/.test(packagedOrigin)) {
 
 export default defineConfig({
   testDir: './e2e',
+  // Development preview routes must remain absent from the deployable bundle.
+  testIgnore: packagedOrigin ? '**/preview.spec.ts' : undefined,
   timeout: 30_000,
   workers: process.env.CI ? 1 : undefined,
   retries: process.env.CI ? 1 : 0,
