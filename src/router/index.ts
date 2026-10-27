@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import { nextTick } from 'vue';
+import { nextTick, watch } from 'vue';
+import { i18n } from '@/i18n';
+import { pageTitle } from './pageTitles';
 
 import AccessView from '@/views/AccessView.vue';
 import VerificationPendingView from '@/views/VerificationPendingView.vue';
@@ -155,25 +157,7 @@ router.beforeEach(async (to) => {
   }
 });
 router.afterEach((to) => {
-  const titles: Record<string, string> = {
-    catalog: 'Inicio',
-    saved: 'Guardados',
-    chats: 'Chats',
-    notifications: 'Notificaciones',
-    publication: 'Publicar',
-    profile: 'Perfil',
-    login: 'Iniciar sesión',
-    register: 'Crear cuenta',
-    forgot: 'Recuperar acceso',
-    reset: 'Restablecer contraseña',
-    'verification-pending': 'Verificación',
-    help: 'Ayuda',
-    terms: 'Términos',
-    support: 'Soporte',
-    'not-found': 'Página no encontrada',
-  };
-  const page = typeof to.meta.title === 'string' ? to.meta.title : titles[String(to.name)];
-  document.title = page ? `${page} · UPC-X` : 'UPC-X';
+  document.title = pageTitle(String(to.name), i18n.global.locale.value, to.meta.title);
   void nextTick(() =>
     (
       document.getElementById(to.hash.slice(1)) ??
@@ -183,4 +167,8 @@ router.afterEach((to) => {
       preventScroll: true,
     }),
   );
+});
+watch(i18n.global.locale, (locale) => {
+  const route = router.currentRoute.value;
+  document.title = pageTitle(String(route.name), locale, route.meta.title);
 });

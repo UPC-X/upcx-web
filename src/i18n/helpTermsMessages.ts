@@ -37,7 +37,7 @@ const es = {
     problems: {
       question: '¿Cómo consulto un problema o pido ayuda?',
       answer:
-        'Puedes preparar un correo desde Contactar soporte o abrir tu aplicación de correo desde esta página, usando el contacto publicado por el proyecto. El envío depende de tu aplicación de correo; UPC-X no registra tickets ni confirma su recepción. Esta versión no tiene acciones de reportes, disputas o inasistencias.',
+        'Contactar soporte registra una consulta privada y muestra su número de recepción, también sin cuenta. Con sesión puedes consultar el estado de tus propias solicitudes. Puedes reportar avisos, señalar discrepancias en comprobantes o declarar inasistencias según el estado del acuerdo. Recibir un ticket no garantiza resolución ni tiempo de respuesta.',
     },
     publishing: {
       question: '¿Cómo publico y administro mis avisos?',
@@ -80,7 +80,7 @@ const es = {
     'Coordinen un punto concurrido del campus del aviso y acuerden precio, fecha y hora en la conversación. El aviso se reserva al aceptarse el acuerdo y pasa a vendido cuando ambos confirman la entrega. Un acuerdo cancelado o completado no permite nuevas evidencias; las ya compartidas siguen disponibles para sus participantes.',
   privacyTitle: 'Privacidad y datos compartidos',
   privacyText:
-    'La versión actual usa nombre, correo institucional y credenciales para registro y autenticación; guarda avisos y fotografías, favoritos, mensajes, acuerdos, evidencias de pago y reseñas para esas funciones. La sesión web se mantiene mediante una cookie HttpOnly; el idioma se recuerda localmente en este navegador.',
+    'La versión actual usa nombre, correo institucional y credenciales para registro y autenticación; guarda avisos y fotografías, favoritos, mensajes, acuerdos, evidencias de pago, reseñas, reportes y solicitudes privadas de soporte. Las consultas sin cuenta guardan el correo de respuesta, asunto y mensaje. La sesión web se mantiene mediante una cookie HttpOnly; el idioma se recuerda localmente en este navegador.',
   visibilityText:
     'Los avisos, el nombre de quien publica y la reputación se consultan desde el marketplace con sesión. El API limita las conversaciones, sus acuerdos y las imágenes de evidencia a sus participantes. Las fotografías de avisos tienen un endpoint público: evita incluir información sensible. No envíes claves, PIN ni documentos de identidad en mensajes o imágenes.',
   pendingTitle: 'Contenido legal pendiente de validación',
@@ -88,7 +88,7 @@ const es = {
     'Faltan aprobación y definición de la política definitiva: responsable del tratamiento, bases y alcance del uso de datos, conservación y eliminación, destinatarios y canales para ejercer derechos. No se establecen aquí plazos de conservación, garantías ni compromisos adicionales. Esta aplicación todavía no ofrece edición o eliminación de cuenta ni configuración de datos de cobro.',
   consultationTitle: 'Consulta y soporte',
   consultationText:
-    'El correo del proyecto permite preparar una consulta externa. No hay un servicio de tickets, revisión de reportes, disputas o inasistencias implementado en esta versión. No se garantiza recepción, resolución ni plazo de respuesta desde esta página.',
+    'Contactar soporte registra consultas con un número de recepción. La cuenta permite consultar únicamente sus propias solicitudes y estados; las consultas sin cuenta no aparecen en ese historial. Los reportes y tickets se revisan por el equipo autorizado. Registrar una consulta no garantiza resolución ni un plazo de respuesta. El correo externo sigue disponible como alternativa.',
   referenceText:
     'El reporte enlaza un documento publicado en la landing. Se incluye como referencia del proyecto: contiene funciones y afirmaciones que deben revisarse frente a esta versión antes de adoptar una política definitiva.',
   referenceLink: 'Consultar el documento de referencia de la landing',
@@ -129,7 +129,7 @@ const en = {
     problems: {
       question: 'How can I ask about a problem or request help?',
       answer:
-        'You can prepare an email from Contact support or open your email app from this page, using the contact published by the project. Sending depends on your email app; UPC-X does not register tickets or confirm receipt. This version has no actions for reports, disputes or missed meetings.',
+        'Contact support records a private question and shows its receipt number, including without an account. Signed-in students can track their own requests. You can report listings, flag receipt discrepancies or declare a missed meeting depending on the agreement state. A ticket does not guarantee resolution or a response time.',
     },
     publishing: {
       question: 'How do I publish and manage listings?',
@@ -171,7 +171,7 @@ const en = {
     'Arrange a busy meeting point on the campus of the listing and agree on the price, date and time in the conversation. The listing is reserved when the agreement is accepted and becomes sold when both confirm delivery. Cancelled or completed agreements do not allow new evidence; previously shared evidence remains available to the participants.',
   privacyTitle: 'Privacy and shared data',
   privacyText:
-    'The current version uses name, university email and credentials for registration and authentication; it stores listings and photos, favorites, messages, agreements, payment evidence and reviews for those features. The web session uses an HttpOnly cookie; language is remembered locally in this browser.',
+    'The current version uses name, university email and credentials for registration and authentication; it stores listings and photos, favorites, messages, agreements, payment evidence, reviews, reports and private support requests. Guest requests store a reply email, subject and message. The web session uses an HttpOnly cookie; language is remembered locally in this browser.',
   visibilityText:
     'Listings, author names and reputation are available from the marketplace after signing in. The API restricts conversations, their agreements and payment evidence images to participants. Listing photos have a public endpoint: avoid sensitive information. Do not send passwords, PINs or identity documents in messages or images.',
   pendingTitle: 'Legal content pending validation',
@@ -179,7 +179,7 @@ const en = {
     'The final policy still needs approval and definition: the data controller, grounds and scope of data use, retention and deletion, recipients, and channels for exercising rights. This summary does not set retention periods, guarantees or additional commitments. This application does not yet provide account editing or deletion or payment detail settings.',
   consultationTitle: 'Questions and support',
   consultationText:
-    'The project email lets you prepare a question externally. This version does not implement a ticket service or review of reports, disputes or missed meetings. This page does not guarantee receipt, resolution or a response time.',
+    'Contact support records questions with a receipt number. An account can view only its own requests and statuses; guest requests are not added to that history. The authorised team reviews reports and tickets. Registering a question does not guarantee resolution or a response time. External email remains available as an alternative.',
   referenceText:
     'The report links to a document published on the landing page. It is included as a project reference: its features and statements must be checked against this version before adopting a final policy.',
   referenceLink: 'Read the reference document on the landing page',

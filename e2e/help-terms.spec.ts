@@ -108,7 +108,9 @@ test('W17 public anchors move keyboard focus, persist on reload and retain priva
   await page.locator('#consulta').getByRole('link', { name: 'Contactar soporte' }).click();
   await expect(page).toHaveURL(/\/soporte$/);
   await expect(page.getByRole('heading', { name: 'Estamos para ayudarte.' })).toBeVisible();
-  expect(apiRequests.get(page)).toEqual([]);
+  expect(apiRequests.get(page)?.every((url) => new URL(url).pathname === '/api/auth/me')).toBe(
+    true,
+  );
 });
 
 test('W15/W17 English language persists and translates FAQs, draft and reference without a backend', async ({

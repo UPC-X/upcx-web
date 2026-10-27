@@ -44,6 +44,8 @@ const es = {
     replace_invalid: 'Solo puedes corregir un comprobante que adjuntaste a este acuerdo.',
   },
   listing: { unavailable: 'El aviso ya no está disponible.' },
+  profile: { payment_phone_invalid: 'Usa exactamente 9 dígitos para el número de pago.' },
+  request: { rate_limited: 'Alcanzaste el límite de solicitudes. Espera antes de reintentar.' },
 };
 const en = {
   deal: {
@@ -87,6 +89,8 @@ const en = {
     replace_invalid: 'You can only correct a receipt you attached to this agreement.',
   },
   listing: { unavailable: 'The listing is no longer available.' },
+  profile: { payment_phone_invalid: 'Use exactly 9 digits for the payment number.' },
+  request: { rate_limited: 'You reached the request limit. Wait before retrying.' },
 };
 /** The message for an API error code, or the fallback key when the app has no text for that code. */
 export function apiErrorKey(code: string | null | undefined, fallback: string) {

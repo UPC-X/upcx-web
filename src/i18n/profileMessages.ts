@@ -58,7 +58,8 @@ const es = {
   career: 'Carrera',
   cycle: 'Ciclo',
   paymentPhone: 'Teléfono para cobros',
-  paymentPhoneHelp: 'Solo se usa para coordinar pagos contigo.',
+  paymentPhoneHelp:
+    'Usa 9 dígitos. Solo tú decides compartirlo mediante un mensaje del chat. Los números antiguos sin cambiar se conservan, pero deben actualizarse para compartirlos.',
   emailHelp: 'Tu correo institucional no se puede cambiar.',
   save: 'Guardar cambios',
   accountSaved: 'Cambios guardados.',
@@ -66,7 +67,7 @@ const es = {
   fieldErrors: {
     required: 'Escribe tu nombre.',
     tooLong: 'Este campo es demasiado largo.',
-    invalidPhone: 'Usa de 6 a 20 dígitos, espacios o +.',
+    invalidPhone: 'Usa exactamente 9 dígitos, sin espacios ni prefijos.',
   },
   logout: 'Cerrar sesión',
   logoutTitle: '¿Cerrar tu sesión?',
@@ -142,7 +143,8 @@ const en: typeof es = {
   career: 'Career',
   cycle: 'Cycle',
   paymentPhone: 'Payment phone',
-  paymentPhoneHelp: 'Used only to coordinate payments with you.',
+  paymentPhoneHelp:
+    'Use 9 digits. You decide when to share it through a chat message. Unchanged legacy numbers are kept but must be updated before sharing.',
   emailHelp: 'Your institutional email cannot be changed.',
   save: 'Save changes',
   accountSaved: 'Changes saved.',
@@ -150,7 +152,7 @@ const en: typeof es = {
   fieldErrors: {
     required: 'Enter your name.',
     tooLong: 'This field is too long.',
-    invalidPhone: 'Use 6 to 20 digits, spaces or +.',
+    invalidPhone: 'Use exactly 9 digits without spaces or prefixes.',
   },
   logout: 'Sign out',
   logoutTitle: 'Sign out of your account?',

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
+const mailpitBase = (process.env.MAILPIT_URL ?? 'http://localhost:8025').replace(/\/$/, '');
 export async function loginLocalAccount(page: Page, name: string) {
   const email = 'web-e2e-' + randomUUID() + '@upc.edu.pe',
     password = 'Local-test-' + randomUUID();
@@ -12,7 +13,7 @@ export async function loginLocalAccount(page: Page, name: string) {
   const { challengeId } = await response.json();
   let code = '';
   for (let attempt = 0; attempt < 20; attempt++) {
-    const inbox = await page.request.get('http://localhost:8025/api/v1/messages');
+    const inbox = await page.request.get(mailpitBase + '/api/v1/messages');
     const mail = await inbox.json();
     const message = mail.messages.find((item: { To: { Address: string }[] }) =>
       item.To.some((recipient) => recipient.Address === email),

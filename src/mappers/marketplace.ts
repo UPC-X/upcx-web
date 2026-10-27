@@ -73,6 +73,8 @@ export function mapStudent(row: ApiStudentProfile): StudentProfile {
     rating: Number(row.rating),
     reviewCount: Number(row.review_count),
     salesCount: Number(row.sales_count ?? 0),
+    completedDealsCount:
+      row.completed_deals_count == null ? undefined : Number(row.completed_deals_count),
     activeListingsCount: Number(row.active_listings_count ?? 0),
     noShowDeclarations: Number(row.no_show_declarations ?? 0),
     ratingBreakdown: ratingBreakdown(row.rating_breakdown),

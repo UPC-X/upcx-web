@@ -43,3 +43,6 @@ Thumbs.db
 .npm-cache/
 test-results/
 playwright-report/
+
+# Retired setup-only screen; product routes replaced it.
+/src/views/FoundationView.vue
