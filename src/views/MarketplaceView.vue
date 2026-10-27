@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
 import Dialog from 'primevue/dialog';
@@ -15,6 +15,7 @@ import { useMarketplace, type CollectionMode } from '@/features/catalog/useMarke
 const props = withDefaults(defineProps<{ mode?: CollectionMode }>(), { mode: 'catalog' });
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const sellerId = computed(() =>
   typeof route.query.seller_id === 'string' ? route.query.seller_id : '',
 );
@@ -23,6 +24,18 @@ const query = ref(''),
   mobileFilters = ref(false);
 const draft = reactive(emptyFilters()),
   applied = ref(emptyFilters());
+const hasCatalogFilters = computed(() =>
+  Boolean(
+    appliedQuery.value ||
+    sellerId.value ||
+    applied.value.campus ||
+    applied.value.categories.length ||
+    applied.value.offerType ||
+    applied.value.condition ||
+    Number(applied.value.minPrice) > 0 ||
+    applied.value.maxPrice !== '',
+  ),
+);
 const invalidRange = computed(
   () => draft.maxPrice !== '' && Number(draft.minPrice) > Number(draft.maxPrice),
 );
@@ -71,7 +84,8 @@ function clear() {
   applied.value = emptyFilters();
   query.value = '';
   appliedQuery.value = '';
-  void load();
+  if (sellerId.value) void router.replace({ name: 'catalog' });
+  else void load();
 }
 watch(sellerId, () => void load());
 onMounted(() => void load());
@@ -145,12 +159,18 @@ onMounted(() => void load());
         <div v-if="!loading && !error && !listings.length" class="preview-empty">
           <h2>{{ mode === 'saved' ? t('preview.savedPage.emptyTitle') : t('market.empty') }}</h2>
           <p v-if="mode === 'saved'">{{ t('preview.savedPage.emptyDescription') }}</p>
-          <Button v-if="mode === 'catalog'" :label="t('preview.clearFilters')" @click="clear" />
+          <Button
+            v-if="mode === 'catalog' && hasCatalogFilters"
+            :label="t('preview.clearFilters')"
+            @click="clear"
+          />
           <RouterLink
             v-else
             class="preview-link-button"
-            :to="{ name: mode === 'own' ? 'publication' : 'catalog' }"
-            >{{ mode === 'own' ? t('seller.publish') : t('preview.savedPage.explore') }}</RouterLink
+            :to="{ name: mode === 'saved' ? 'catalog' : 'publication' }"
+            >{{
+              mode === 'saved' ? t('preview.savedPage.explore') : t('seller.publish')
+            }}</RouterLink
           >
         </div>
         <template v-if="listings.length"
