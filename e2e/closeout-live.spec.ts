@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { loginLocalAccount } from './helpers/localAccount';
+import { loginLocalAccount, webOrigin } from './helpers/localAccount';
 test.skip(
   process.env.UPCX_LIVE_API !== '1',
   'Local API and Mailpit; creates synthetic accounts and listings.',
@@ -13,13 +13,13 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
   browser,
 }, info) => {
   const bContext = await browser.newContext({
-      baseURL: 'http://127.0.0.1:4200',
+      baseURL: webOrigin,
       viewport: info.project.use.viewport,
       isMobile: info.project.name === 'mobile',
     }),
     b = await bContext.newPage();
-  const outsider = await browser.newContext({ baseURL: 'http://127.0.0.1:4200' });
-  const headers = { 'X-UPCX-Client': 'web', Origin: 'http://127.0.0.1:4200' };
+  const outsider = await browser.newContext({ baseURL: webOrigin });
+  const headers = { 'X-UPCX-Client': 'web', Origin: webOrigin };
   const title = 'W13 ' + randomUUID();
   const listings: string[] = [],
     conversations: string[] = [];

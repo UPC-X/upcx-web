@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { loginLocalAccount } from './helpers/localAccount';
+import { loginLocalAccount, webOrigin } from './helpers/localAccount';
 test.skip(
   process.env.UPCX_LIVE_API !== '1',
   'Requires local API and Mailpit. Creates local test accounts and withdraws only its own test listing.',
@@ -12,11 +12,11 @@ test('real W09/W10: two accounts contact, inbox, send, reply, polling, access co
   browser,
 }, testInfo) => {
   const buyerContext = await browser.newContext({
-    baseURL: 'http://127.0.0.1:4200',
+    baseURL: webOrigin,
     viewport: testInfo.project.use.viewport,
     isMobile: testInfo.project.name === 'mobile',
   });
-  const outsiderContext = await browser.newContext({ baseURL: 'http://127.0.0.1:4200' });
+  const outsiderContext = await browser.newContext({ baseURL: webOrigin });
   const buyer = await buyerContext.newPage();
   const errors: string[] = [],
     warnings: string[] = [];
@@ -27,7 +27,7 @@ test('real W09/W10: two accounts contact, inbox, send, reply, polling, access co
     });
   }
   const title = 'W09 W10 local ' + randomUUID();
-  const headers = { 'X-UPCX-Client': 'web', Origin: 'http://127.0.0.1:4200' };
+  const headers = { 'X-UPCX-Client': 'web', Origin: webOrigin };
   let listingId = '';
   try {
     await loginLocalAccount(seller, 'Chat estudiante A');
