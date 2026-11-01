@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { loginLocalAccount as login } from './helpers/localAccount';
+import { loginLocalAccount as login, webOrigin } from './helpers/localAccount';
 test.skip(
   process.env.UPCX_LIVE_API !== '1',
   'Opt-in: local API + Mailpit, creates test accounts and withdraws its own test listing.',
@@ -18,7 +18,7 @@ test('live local marketplace: image, publication, refresh, status, details, favo
     if (/intlify|Vue warn/.test(message.text())) warnings.push(message.text());
   });
   const title = 'UPC-X E2E ' + randomUUID();
-  const headers = { 'X-UPCX-Client': 'web', Origin: 'http://127.0.0.1:4200' };
+  const headers = { 'X-UPCX-Client': 'web', Origin: webOrigin };
   let listingId = '',
     offerId = '';
   await login(page, 'UPC-X E2E Seller');
@@ -48,6 +48,15 @@ test('live local marketplace: image, publication, refresh, status, details, favo
     await expect(page).toHaveURL(/\/mis-avisos\/[^/]+$/);
     listingId = new URL(page.url()).pathname.split('/').at(-1)!;
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    // An empty search must offer an action that actually resets the query in place.
+    await page.goto('/inicio');
+    await page.getByRole('searchbox', { name: 'Buscar avisos', exact: true }).fill(randomUUID());
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'No hay avisos para mostrar.' })).toBeVisible();
+    await page.locator('.preview-empty').getByRole('button', { name: 'Limpiar filtros' }).click();
+    await expect(page.getByRole('searchbox', { name: 'Buscar avisos' })).toHaveValue('');
+    await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+    await page.goto('/mis-avisos/' + listingId);
     await page.reload();
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
     // The owner pauses and resumes; only an accepted agreement reserves the listing.
@@ -62,7 +71,7 @@ test('live local marketplace: image, publication, refresh, status, details, favo
     ).toBeVisible();
     const imageId = (await (await page.request.get('/api/listings/' + listingId)).json()).image_id;
     const buyerContext = await browser.newContext({
-      baseURL: 'http://127.0.0.1:4200',
+      baseURL: webOrigin,
       viewport: testInfo.project.use.viewport,
     });
     const buyer = await buyerContext.newPage();

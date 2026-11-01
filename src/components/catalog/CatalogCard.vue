@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { CatalogListing } from '@/features/catalog/types';
 import type { RouteLocationRaw } from 'vue-router';
@@ -13,6 +13,11 @@ const props = defineProps<{
 }>();
 defineEmits<{ save: [] }>();
 const { t, locale } = useI18n();
+const imageFailed = ref(false);
+watch(
+  () => props.listing.image.src,
+  () => (imageFailed.value = false),
+);
 const price = computed(() =>
   new Intl.NumberFormat(locale.value === 'en_US' ? 'en-US' : 'es-PE', {
     style: 'currency',
@@ -29,9 +34,31 @@ const price = computed(() =>
   >
     <div class="preview-card__image">
       <RouterLink v-if="to" :to="to" tabindex="-1" aria-hidden="true">
-        <img :src="listing.image.src" alt="" loading="lazy" />
+        <img
+          v-if="listing.image.src && !imageFailed"
+          :src="listing.image.src"
+          alt=""
+          loading="lazy"
+          @error="imageFailed = true"
+        />
       </RouterLink>
-      <img v-else :src="listing.image.src" :alt="listing.image.alt" loading="lazy" />
+      <img
+        v-else-if="listing.image.src && !imageFailed"
+        :src="listing.image.src"
+        :alt="listing.image.alt"
+        loading="lazy"
+        @error="imageFailed = true"
+      />
+      <span
+        v-if="!listing.image.src || imageFailed"
+        class="preview-card__placeholder"
+        :class="{ 'preview-card__placeholder--compact': variant === 'profile' }"
+        role="img"
+        :aria-label="t('preview.imageUnavailable')"
+      >
+        <i class="pi pi-image" aria-hidden="true" />
+        <span aria-hidden="true">{{ t('preview.imageUnavailable') }}</span>
+      </span>
       <span
         v-if="variant !== 'profile'"
         class="preview-available"
@@ -91,3 +118,32 @@ const price = computed(() =>
     </div>
   </article>
 </template>
+<style scoped>
+.preview-card__image {
+  aspect-ratio: 324 / 234;
+}
+.preview-card__image > a {
+  height: 100%;
+}
+.preview-card__placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  color: #626262;
+  background: #f3f1ee;
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+.preview-card__placeholder .pi {
+  font-size: 24px;
+}
+.preview-card__placeholder--compact > span {
+  display: none;
+}
+</style>

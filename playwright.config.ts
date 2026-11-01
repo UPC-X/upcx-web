@@ -1,21 +1,30 @@
 import { defineConfig } from '@playwright/test';
 
+const packagedOrigin = process.env.UPCX_PACKAGED_WEB_ORIGIN;
+if (packagedOrigin && !/^http:\/\/127\.0\.0\.1:\d+$/.test(packagedOrigin)) {
+  throw new Error('Packaged E2E tests require an explicit local HTTP origin.');
+}
+
 export default defineConfig({
   testDir: './e2e',
+  // Development preview routes must remain absent from the deployable bundle.
+  testIgnore: packagedOrigin ? '**/preview.spec.ts' : undefined,
   timeout: 30_000,
   workers: process.env.CI ? 1 : undefined,
   retries: process.env.CI ? 1 : 0,
   use: {
-    baseURL: 'http://127.0.0.1:4200',
+    baseURL: packagedOrigin || 'http://127.0.0.1:4200',
     headless: true,
     channel: process.env.E2E_BROWSER_CHANNEL || undefined,
     screenshot: 'only-on-failure',
   },
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://127.0.0.1:4200',
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: packagedOrigin
+    ? undefined
+    : {
+        command: 'npm run dev',
+        url: 'http://127.0.0.1:4200',
+        reuseExistingServer: !process.env.CI,
+      },
   reporter: 'list',
   projects: [
     { name: 'desktop', use: { viewport: { width: 1440, height: 1000 } } },
