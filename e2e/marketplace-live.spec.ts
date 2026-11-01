@@ -23,7 +23,10 @@ test('live local marketplace: image, publication, refresh, status, details, favo
     offerId = '';
   await login(page, 'UPC-X E2E Seller');
   try {
-    await page.getByRole('link', { name: 'Publicar aviso', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: 'Navegación del marketplace', exact: true })
+      .getByRole('link', { name: 'Publicar aviso', exact: true })
+      .click();
     await page.getByLabel('Título', { exact: true }).fill(title);
     await page.getByLabel('Categoría', { exact: true }).selectOption({ label: 'Libros' });
     await page.getByLabel('Precio en soles', { exact: true }).fill('25.50');

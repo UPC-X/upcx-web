@@ -64,7 +64,9 @@ describe('payment evidence contract and privacy', () => {
     expect(init.method).toBe('POST');
     expect(init.credentials).toBe('include');
     expect(init.cache).toBe('no-store');
-    expect(init.signal).toBe(controller.signal);
+    expect(init.signal.aborted).toBe(false);
+    controller.abort();
+    expect(init.signal.aborted).toBe(true);
     expect(new Headers(init.headers).get('X-UPCX-Client')).toBe('web');
     expect(new Headers(init.headers).has('Content-Type')).toBe(false);
     expect([...init.body.keys()]).toEqual([

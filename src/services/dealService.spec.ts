@@ -146,10 +146,12 @@ describe('real deal contract', () => {
       [base + '/cancel', { dealId: 'deal' }],
       [base + '/no-show', { dealId: 'deal' }],
     ]);
+    expect(calls.every(([, init]) => !init.signal.aborted)).toBe(true);
+    control.abort();
     for (const [, init] of calls) {
       expect(init.method).toBe('POST');
       expect(init.credentials).toBe('include');
-      expect(init.signal).toBe(control.signal);
+      expect(init.signal.aborted).toBe(true);
       expect(new Headers(init.headers).get('X-UPCX-Client')).toBe('web');
       expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
     }
