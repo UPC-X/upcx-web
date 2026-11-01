@@ -45,7 +45,15 @@ const es = {
   },
   listing: { unavailable: 'El aviso ya no está disponible.' },
   profile: { payment_phone_invalid: 'Usa exactamente 9 dígitos para el número de pago.' },
-  request: { rate_limited: 'Alcanzaste el límite de solicitudes. Espera antes de reintentar.' },
+  request: {
+    rate_limited: 'Alcanzaste el límite de solicitudes. Espera antes de reintentar.',
+    timeout:
+      'El servidor tardó demasiado en responder. Comprueba el resultado antes de reintentar.',
+  },
+  response: {
+    invalid:
+      'La respuesta del servidor no se pudo confirmar. Comprueba el resultado antes de reintentar.',
+  },
 };
 const en = {
   deal: {
@@ -90,7 +98,13 @@ const en = {
   },
   listing: { unavailable: 'The listing is no longer available.' },
   profile: { payment_phone_invalid: 'Use exactly 9 digits for the payment number.' },
-  request: { rate_limited: 'You reached the request limit. Wait before retrying.' },
+  request: {
+    rate_limited: 'You reached the request limit. Wait before retrying.',
+    timeout: 'The server took too long to respond. Check the result before retrying.',
+  },
+  response: {
+    invalid: 'The server response could not be confirmed. Check the result before retrying.',
+  },
 };
 /** The message for an API error code, or the fallback key when the app has no text for that code. */
 export function apiErrorKey(code: string | null | undefined, fallback: string) {
