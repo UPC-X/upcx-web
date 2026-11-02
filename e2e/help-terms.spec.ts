@@ -29,7 +29,7 @@ test('W15 public help follows UG08 to W17 and back without session or API reques
 }, info) => {
   await page.goto('/ayuda');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('¿En qué podemos ayudarte?');
-  await expect(page.locator('.help-faq details')).toHaveCount(8);
+  await expect(page.locator('.help-faq details')).toHaveCount(10);
   await expect(page.locator('.help-faq details[open]')).toHaveCount(2);
   await expect(page.locator('.preview-persona')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Cerrar sesión', exact: true })).toHaveCount(0);

@@ -48,6 +48,9 @@ const sections = [
         <template v-if="section.id === 'privacidad'">
           <h3>{{ t('information.pendingTitle') }}</h3>
           <p>{{ t('information.pendingText') }}</p>
+          <RouterLink :to="{ name: 'account-deletion' }">{{
+            t('information.accountDeletion')
+          }}</RouterLink>
         </template>
         <template v-if="section.id === 'consulta'">
           <p>{{ t('information.referenceText') }}</p>

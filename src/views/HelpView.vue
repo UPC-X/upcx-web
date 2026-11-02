@@ -14,6 +14,8 @@ const questions = [
   'publishing',
   'searching',
   'evidence',
+  'safety',
+  'deletion',
 ];
 </script>
 <template>

@@ -44,6 +44,30 @@ const es = {
     replace_invalid: 'Solo puedes corregir un comprobante que adjuntaste a este acuerdo.',
   },
   listing: { unavailable: 'El aviso ya no está disponible.' },
+  contact: { closed: 'No puedes contactar a esta persona ni continuar esta conversación.' },
+  block: { self: 'No puedes bloquear tu propia cuenta.' },
+  report: {
+    self: 'No puedes reportar tu propia cuenta.',
+    person_already_open: 'Ya tienes un reporte abierto sobre esta persona.',
+  },
+  terms: {
+    acceptance_required: 'Acepta los términos de uso vigentes para continuar.',
+    version_outdated:
+      'Hay una versión más reciente de los términos. Recarga la página para leerla.',
+  },
+  account: { open_deals: 'Cancela o completa tus acuerdos abiertos antes de eliminar tu cuenta.' },
+  auth: {
+    code_wait: 'Espera un minuto antes de solicitar otro código.',
+    code_invalid: 'Código inválido o vencido.',
+    code_expired: 'Código inválido o vencido. Solicita uno nuevo.',
+  },
+  mail: {
+    unavailable: 'No se pudo enviar el código. Inténtalo de nuevo en unos minutos.',
+    daily_quota:
+      'Hoy ya no podemos enviar más códigos porque se agotó el cupo diario de correos. Inténtalo después de las 19:00 (hora de Perú).',
+    monthly_quota:
+      'Se agotó el cupo mensual de correos y ahora no podemos enviarte el código. Escríbenos desde Ayuda para resolverlo.',
+  },
   profile: { payment_phone_invalid: 'Usa exactamente 9 dígitos para el número de pago.' },
   request: {
     rate_limited: 'Alcanzaste el límite de solicitudes. Espera antes de reintentar.',
@@ -97,6 +121,29 @@ const en = {
     replace_invalid: 'You can only correct a receipt you attached to this agreement.',
   },
   listing: { unavailable: 'The listing is no longer available.' },
+  contact: { closed: 'You cannot contact this person or continue this conversation.' },
+  block: { self: 'You cannot block your own account.' },
+  report: {
+    self: 'You cannot report your own account.',
+    person_already_open: 'You already have an open report about this person.',
+  },
+  terms: {
+    acceptance_required: 'Accept the current terms of use to continue.',
+    version_outdated: 'There is a newer version of the terms. Reload the page to read it.',
+  },
+  account: { open_deals: 'Cancel or complete your open agreements before deleting your account.' },
+  auth: {
+    code_wait: 'Wait a minute before requesting another code.',
+    code_invalid: 'Invalid or expired code.',
+    code_expired: 'Invalid or expired code. Request a new one.',
+  },
+  mail: {
+    unavailable: 'The code could not be sent. Try again in a few minutes.',
+    daily_quota:
+      'We cannot send more codes today because the daily email quota ran out. Try again after 7:00 p.m. Peru time.',
+    monthly_quota:
+      'The monthly email quota ran out, so we cannot send your code right now. Contact us from Help to sort it out.',
+  },
   profile: { payment_phone_invalid: 'Use exactly 9 digits for the payment number.' },
   request: {
     rate_limited: 'You reached the request limit. Wait before retrying.',

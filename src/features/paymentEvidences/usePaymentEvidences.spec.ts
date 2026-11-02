@@ -81,6 +81,8 @@ const row: Conversation = {
   createdAt: receipt.createdAt,
   lastActivityAt: receipt.createdAt,
   unreadCount: 0,
+  contactClosed: false,
+  blockedByMe: false,
   reviews: [],
   messages: [],
   deal,

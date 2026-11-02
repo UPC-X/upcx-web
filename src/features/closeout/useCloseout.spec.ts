@@ -50,6 +50,8 @@ const row: Conversation = {
   createdAt: '2026-10-08T12:00:00Z',
   lastActivityAt: '2026-10-08T12:00:00Z',
   unreadCount: 0,
+  contactClosed: false,
+  blockedByMe: false,
   messages: [],
   reviews: [],
   deal: agreed,

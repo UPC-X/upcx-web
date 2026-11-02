@@ -19,6 +19,8 @@ export function mapConversationSummary(row: ApiConversationSummary): Conversatio
     createdAt: row.created_at,
     lastActivityAt: row.last_activity_at,
     unreadCount: row.unread_count ?? 0,
+    contactClosed: Boolean(row.contact_closed),
+    blockedByMe: Boolean(row.blocked_by_me),
   };
 }
 export function mapConversation(row: ApiConversationDetail): Conversation {

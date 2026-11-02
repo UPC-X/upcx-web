@@ -78,6 +78,7 @@ export function mapStudent(row: ApiStudentProfile): StudentProfile {
     activeListingsCount: Number(row.active_listings_count ?? 0),
     noShowDeclarations: Number(row.no_show_declarations ?? 0),
     ratingBreakdown: ratingBreakdown(row.rating_breakdown),
+    blockedByMe: Boolean(row.blocked_by_me),
     reviews: row.reviews.map((review) => ({
       id: review.id,
       reviewerName: review.reviewer_name,

@@ -8,6 +8,7 @@ import Textarea from 'primevue/textarea';
 import AppShell from '@/layouts/AppShell.vue';
 import ListingDetailContent from '@/components/catalog/ListingDetailContent.vue';
 import ListingConfirmation from '@/components/listings/ListingConfirmation.vue';
+import StudentSafetyDialog from '@/components/safety/StudentSafetyDialog.vue';
 import { marketplaceService } from '@/services/marketplaceService';
 import { currentStudent } from '@/services/authService';
 import { listingDetails } from '@/mappers/marketplace';
@@ -28,6 +29,7 @@ const loading = ref(true),
   withdrawing = ref(false),
   selling = ref(false),
   showProfile = ref(false),
+  safetyOpen = ref(false),
   reporting = ref(false),
   reportReason = ref('misleading'),
   reportDetail = ref(''),
@@ -81,6 +83,13 @@ async function load() {
   } finally {
     loading.value = false;
   }
+}
+function openSafety() {
+  showProfile.value = false;
+  safetyOpen.value = true;
+}
+function blockChanged(blocked: boolean) {
+  if (student.value) student.value = { ...student.value, blockedByMe: blocked };
 }
 async function sendReport() {
   if (!listing.value || busy.value || reportId.value) return;
@@ -297,9 +306,19 @@ onMounted(() => void load());
         />
       </form>
     </Dialog>
+    <StudentSafetyDialog
+      v-if="student"
+      v-model="safetyOpen"
+      :student="{ id: student.id, name: student.name }"
+      :blocked="student.blockedByMe"
+      @block-change="blockChanged"
+    />
     <Dialog v-model:visible="showProfile" modal :header="t('market.sellerProfile')"
       ><template v-if="student"
         ><h2>{{ student.name }}</h2>
+        <p v-if="student.blockedByMe" role="status">
+          {{ t('safety.blockedNote', { name: student.name }) }}
+        </p>
         <p>
           {{
             student.reviewCount
@@ -312,6 +331,14 @@ onMounted(() => void load());
         <RouterLink :to="{ name: 'catalog', query: { seller_id: student.id } }">{{
           t('market.sellerListings')
         }}</RouterLink>
+        <Button
+          v-if="!isOwn"
+          :label="t('safety.action')"
+          icon="pi pi-flag"
+          severity="secondary"
+          text
+          @click="openSafety"
+        />
         <article v-for="review in student.reviews" :key="review.id">
           <h3>{{ review.reviewerName }} · {{ review.rating }}/5</h3>
           <p v-if="review.comment">{{ review.comment }}</p>

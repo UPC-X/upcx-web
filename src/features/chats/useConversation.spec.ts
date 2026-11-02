@@ -19,6 +19,8 @@ const row = (ids: string[] = []): Conversation => ({
   createdAt: '2026-10-08T10:00:00Z',
   lastActivityAt: '2026-10-08T10:00:00Z',
   unreadCount: 0,
+  contactClosed: false,
+  blockedByMe: false,
   campus: 'Villa',
   price: 12,
   listingStatus: 'available',
@@ -49,6 +51,36 @@ afterEach(() => {
 });
 const start = () => scope.run(() => useConversation('chat', 'buyer'))!;
 describe('conversation lifecycle', () => {
+  it.each(['contact.closed', 'terms.acceptance_required'])(
+    'keeps the conversation readable when a message is refused with %s',
+    async (code) => {
+      const state = start();
+      await state.load();
+      vi.mocked(chatService.send).mockRejectedValue(new ApiError('Refused', 403, code));
+      expect(await state.send('Texto de prueba')).toBe(false);
+      expect(state.sendRefusal.value).toBe(code);
+      expect(state.sendError.value).toBe(true);
+      expect(state.error.value).toBeNull();
+      expect(state.conversation.value?.id).toBe('chat');
+    },
+  );
+  it('still loses the conversation when access to it was really denied', async () => {
+    const state = start();
+    await state.load();
+    vi.mocked(chatService.send).mockRejectedValue(new ApiError('Denied', 403));
+    await state.send('Texto de prueba');
+    expect(state.sendRefusal.value).toBe('');
+    expect(state.error.value).toBe(403);
+    expect(state.conversation.value).toBeNull();
+  });
+  it('keeps the conversation when a deal step is refused for a closed contact', async () => {
+    const state = start();
+    await state.load();
+    await expect(
+      state.perform(() => Promise.reject(new ApiError('Closed', 403, 'contact.closed'))),
+    ).rejects.toThrow('Closed');
+    expect(state.conversation.value?.id).toBe('chat');
+  });
   it('marks the detail as read without an inbox counter and only once per activity', async () => {
     const state = start();
     await state.load();

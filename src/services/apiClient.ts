@@ -28,6 +28,11 @@ let unauthorizedHandler: (() => void) | undefined;
 export function onUnauthorized(handler: () => void) {
   unauthorizedHandler = handler;
 }
+let termsRequiredHandler: (() => void) | undefined;
+/** Runs when the API refuses an action because the student has not accepted the current terms. */
+export function onTermsRequired(handler: () => void) {
+  termsRequiredHandler = handler;
+}
 export async function getApiBase() {
   return (await loadRuntimeConfig()).apiBase;
 }
@@ -116,6 +121,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
       data && typeof data === 'object' && 'code' in data && typeof data.code === 'string'
         ? data.code
         : undefined;
+    if (response.status === 403 && code === 'terms.acceptance_required') termsRequiredHandler?.();
     const retryAfter = response.headers?.get('Retry-After');
     const seconds = retryAfter == null ? NaN : Number(retryAfter);
     throw new ApiError(
