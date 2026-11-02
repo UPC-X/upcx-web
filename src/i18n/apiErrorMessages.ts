@@ -58,6 +58,8 @@ const es = {
   account: { open_deals: 'Cancela o completa tus acuerdos abiertos antes de eliminar tu cuenta.' },
   auth: {
     code_wait: 'Espera un minuto antes de solicitar otro código.',
+    code_daily_limit:
+      'Llegaste al límite de códigos de hoy. Revisa tu carpeta de spam o inténtalo mañana.',
     code_invalid: 'Código inválido o vencido.',
     code_expired: 'Código inválido o vencido. Solicita uno nuevo.',
   },
@@ -134,6 +136,8 @@ const en = {
   account: { open_deals: 'Cancel or complete your open agreements before deleting your account.' },
   auth: {
     code_wait: 'Wait a minute before requesting another code.',
+    code_daily_limit:
+      'You reached the limit of codes for today. Check your spam folder, or try again tomorrow.',
     code_invalid: 'Invalid or expired code.',
     code_expired: 'Invalid or expired code. Request a new one.',
   },

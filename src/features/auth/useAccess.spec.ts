@@ -139,6 +139,24 @@ describe('W-01 access state machine', () => {
     expect(access.notice.value).toBe(notice);
     expect(access.state.value).toBe('form');
   });
+  it.each([
+    ['auth.code_daily_limit', 'codeDailyLimit'],
+    ['auth.too_many_codes', 'tooManyCodes'],
+  ])('does not ask to wait a minute for %s', async (code, notice) => {
+    mocks.requestRecovery.mockRejectedValue(new ApiError('Limit', 429, code));
+    const access = mount('forgot');
+    access.email.value = 'student@upc.edu.pe';
+    await access.submit();
+    expect(access.notice.value).toBe(notice);
+    expect(access.state.value).toBe('form');
+  });
+  it('asks to wait a minute for any other limit', async () => {
+    mocks.requestRecovery.mockRejectedValue(new ApiError('Wait', 429, 'auth.code_wait'));
+    const access = mount('forgot');
+    access.email.value = 'student@upc.edu.pe';
+    await access.submit();
+    expect(access.notice.value).toBe('rateLimit');
+  });
   it('does not turn a failed registration into success', async () => {
     mocks.register.mockRejectedValue(new ApiError('Existing', 409));
     const access = mount('register');
