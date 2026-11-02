@@ -21,6 +21,7 @@ const titles: Record<string, [string, string]> = {
   help: ['Ayuda', 'Help'],
   terms: ['Términos', 'Terms'],
   support: ['Soporte', 'Support'],
+  'account-deletion': ['Eliminar cuenta', 'Delete account'],
   'not-found': ['Página no encontrada', 'Page not found'],
   'session-error': ['Reintentar sesión', 'Retry session'],
 };

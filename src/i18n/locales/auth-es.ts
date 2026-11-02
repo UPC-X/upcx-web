@@ -106,6 +106,14 @@ export default {
     registered: 'Inicia sesión, o pide un código a tu correo si no recuerdas la contraseña.',
     networkTitle: 'No pudimos conectar',
     network: 'Revisa tu conexión o espera unos minutos y vuelve a intentarlo.',
+    mailDailyQuotaTitle: 'Se agotó el cupo de correos de hoy',
+    mailDailyQuota:
+      'Hoy ya no podemos enviar más códigos. Inténtalo después de las 19:00 (hora de Perú).',
+    mailMonthlyQuotaTitle: 'Se agotó el cupo de correos del mes',
+    mailMonthlyQuota:
+      'Ahora no podemos enviarte el código. Escríbenos desde Ayuda para resolverlo.',
+    mailUnavailableTitle: 'No pudimos enviar el código',
+    mailUnavailable: 'Inténtalo de nuevo en unos minutos.',
     rateLimitTitle: 'Espera un momento',
     rateLimit: 'Espera un minuto antes de solicitar otro código.',
     requestFailedTitle: 'No pudimos completar la solicitud',

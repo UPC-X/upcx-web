@@ -100,6 +100,11 @@ export const router = createRouter({
     { path: '/ayuda', name: 'help', component: () => import('@/views/HelpView.vue') },
     { path: '/terminos', name: 'terms', component: () => import('@/views/TermsView.vue') },
     { path: '/soporte', name: 'support', component: () => import('@/views/SupportView.vue') },
+    {
+      path: '/eliminar-cuenta',
+      name: 'account-deletion',
+      component: () => import('@/views/AccountDeletionView.vue'),
+    },
     { path: '/sesion/reintentar', name: 'session-error', component: SessionErrorView },
     {
       path: '/',

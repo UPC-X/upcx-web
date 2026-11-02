@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Message } from '@/types/chat';
 const props = defineProps<{ messages: Message[]; studentId: string; otherName: string }>();
+const emit = defineEmits<{ report: [messageId: string] }>();
 const { t, locale } = useI18n();
 const history = ref<HTMLElement>();
 const language = computed(() => (locale.value === 'en_US' ? 'en-US' : 'es-PE'));
@@ -58,7 +59,17 @@ watch(
         <p>{{ row.message.content }}</p>
         <footer>
           <span>{{ row.message.senderId === studentId ? t('chat.you') : otherName }}</span
-          ><time :datetime="row.message.createdAt">{{ time(row.message.createdAt) }}</time>
+          ><time :datetime="row.message.createdAt">{{ time(row.message.createdAt) }}</time
+          ><button
+            v-if="row.message.senderId !== studentId"
+            type="button"
+            class="chat-message-report"
+            :aria-label="t('safety.reportMessage')"
+            :title="t('safety.reportMessage')"
+            @click="emit('report', row.message.id)"
+          >
+            <i class="pi pi-flag" aria-hidden="true" />
+          </button>
         </footer>
       </article>
     </template>

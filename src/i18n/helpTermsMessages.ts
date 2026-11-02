@@ -10,6 +10,7 @@ const es = {
   helpName: 'Centro de ayuda',
   terms: 'Términos y privacidad',
   support: 'Contactar soporte',
+  accountDeletion: 'Eliminar cuenta',
   helpTitle: '¿En qué podemos ayudarte?',
   helpSubtitle: 'Respuestas claras para comprar y vender dentro de tu comunidad.',
   faqTitle: 'Preguntas frecuentes',
@@ -48,6 +49,16 @@ const es = {
       question: '¿Cómo busco un aviso y contacto a quien lo publica?',
       answer:
         'En Inicio busca por texto y filtra por campus o categoría. Abre el detalle para revisar precio, estado y descripción. Puedes guardar un aviso y consultarlo en Guardados. Contactar abre o recupera la conversación con quien publica cuando el aviso está disponible y no es tuyo.',
+    },
+    safety: {
+      question: '¿Cómo bloqueo o reporto a una persona?',
+      answer:
+        'En una conversación elige Reportar o bloquear, o marca un mensaje recibido. También puedes hacerlo desde el perfil de quien publica un aviso. Un bloqueo cierra el contacto en ambos sentidos y no se avisa a la otra persona; lo levantas desde Perfil → Personas bloqueadas. Un reporte queda registrado para su revisión y no aplica una sanción automática.',
+    },
+    deletion: {
+      question: '¿Cómo elimino mi cuenta?',
+      answer:
+        'Desde Perfil → Datos y preferencias → Eliminar mi cuenta, con un código enviado a tu correo. Antes debes cancelar o completar tus acuerdos abiertos. La página Eliminar cuenta explica qué se borra y qué se conserva, y qué hacer si ya no tienes acceso a tu correo.',
     },
     evidence: {
       question: '¿Cómo comparto una evidencia de pago y quién puede verla?',
@@ -102,6 +113,7 @@ const en = {
   helpName: 'Help center',
   terms: 'Terms and privacy',
   support: 'Contact support',
+  accountDeletion: 'Delete account',
   helpTitle: 'How can we help you?',
   helpSubtitle: 'Clear answers for buying and selling within your community.',
   faqTitle: 'Frequently asked questions',
@@ -140,6 +152,16 @@ const en = {
       question: 'How do I find a listing and contact its author?',
       answer:
         'On Home, search by text and filter by campus or category. Open the details to check the price, status and description. You can save a listing and find it in Saved. Contact opens or retrieves the conversation with the author when the listing is available and does not belong to you.',
+    },
+    safety: {
+      question: 'How do I block or report someone?',
+      answer:
+        'In a conversation choose Report or block, or flag a message you received. You can also do it from the profile of the person who published a listing. A block ends the contact both ways and the other person is not told; you lift it from Profile → Blocked people. A report is recorded for review and applies no automatic penalty.',
+    },
+    deletion: {
+      question: 'How do I delete my account?',
+      answer:
+        'From Profile → Details and preferences → Delete my account, with a code sent to your email. First cancel or complete your open agreements. The Delete account page explains what is deleted and what is kept, and what to do if you no longer have access to your email.',
     },
     evidence: {
       question: 'How do I share payment evidence and who can see it?',

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { TERMS_VERSION } from '../src/features/auth/terms';
 
 test.beforeEach(async ({ context }) => {
   // Catch every backend request, including those from the internal page opened in another tab.
@@ -98,7 +99,7 @@ test('registration modal opens the existing public terms draft and translates wi
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['upcx-locale']);
 });
 
-test('registration checkbox stays mandatory and mock registration sends the original contract only', async ({
+test('registration checkbox stays mandatory and mock registration sends the accepted version', async ({
   page,
 }) => {
   let payload: unknown;
@@ -127,5 +128,6 @@ test('registration checkbox stays mandatory and mock registration sends the orig
     name: 'Persona ficticia',
     email: 'persona@upc.edu.pe',
     password: 'Fictitious-pass-123',
+    termsVersion: TERMS_VERSION,
   });
 });

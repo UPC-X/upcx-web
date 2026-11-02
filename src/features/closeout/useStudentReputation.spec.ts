@@ -13,6 +13,7 @@ const profile: StudentProfile = {
   salesCount: 0,
   noShowDeclarations: 0,
   ratingBreakdown: {},
+  blockedByMe: false,
   reviews: Array.from({ length: 20 }, (_, i) => ({
     id: String(i),
     reviewerName: 'Bruno',

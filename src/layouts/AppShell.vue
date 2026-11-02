@@ -11,6 +11,9 @@ import {
   watchUnread,
 } from '@/features/chats/unreadStore';
 import LogoutConfirmation from '@/components/profile/LogoutConfirmation.vue';
+import TermsAcceptance from '@/components/auth/TermsAcceptance.vue';
+import { installApiErrorMessages } from '@/i18n/apiErrorMessages';
+import { installSafetyMessages } from '@/i18n/safetyMessages';
 import { installProfileMessages } from '@/i18n/profileMessages';
 import { installHelpTermsMessages } from '@/i18n/helpTermsMessages';
 import { installChatMessages } from '@/i18n/chatMessages';
@@ -19,12 +22,16 @@ import { ref } from 'vue';
 import '@/assets/styles/marketplace.css';
 import '@/assets/styles/listing-detail.css';
 import '@/assets/styles/publication.css';
+import '@/assets/styles/safety.css';
 installMarketplaceMessages();
 installProfileMessages();
 installHelpTermsMessages();
 // The unread badge is on every page, not only in the chats.
 installChatMessages();
 installNotificationMessages();
+// The terms can come up on any page, and the chat and the profile share the safety actions.
+installApiErrorMessages();
+installSafetyMessages();
 defineProps<{ publicPage?: boolean }>();
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -141,6 +148,7 @@ function active(name: string) {
       </nav>
     </header>
     <main id="main-content" class="preview-main" tabindex="-1">
+      <TermsAcceptance />
       <slot :requestLogout="requestLogout" />
     </main>
     <footer class="preview-footer">
@@ -149,6 +157,9 @@ function active(name: string) {
         <RouterLink :to="{ name: 'help' }">{{ t('information.help') }}</RouterLink>
         <RouterLink :to="{ name: 'terms' }">{{ t('information.terms') }}</RouterLink>
         <RouterLink :to="{ name: 'support' }">{{ t('information.support') }}</RouterLink>
+        <RouterLink :to="{ name: 'account-deletion' }">{{
+          t('information.accountDeletion')
+        }}</RouterLink>
         <button type="button" @click="setLocale(locale === 'en_US' ? 'es_419' : 'en_US')">
           {{ t('app.language') }}</button
         ><button

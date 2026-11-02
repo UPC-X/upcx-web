@@ -87,6 +87,7 @@ export interface ApiStudentProfile {
   active_listings_count?: number;
   no_show_declarations?: number;
   rating_breakdown?: Record<string, number>;
+  blocked_by_me?: boolean;
   reviews: {
     id: string;
     reviewer_name: string;
@@ -109,6 +110,7 @@ export interface StudentProfile {
   /** Deals a counterpart closed declaring that this student did not come; a declaration, not a sanction. */
   noShowDeclarations: number;
   ratingBreakdown: RatingBreakdown;
+  blockedByMe: boolean;
   reviews: {
     id: string;
     reviewerName: string;

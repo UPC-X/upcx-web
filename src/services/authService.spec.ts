@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, resetRuntimeConfigForTests } from './apiClient';
+import { TERMS_VERSION } from '@/features/auth/terms';
+import { ApiError, apiRequest, resetRuntimeConfigForTests } from './apiClient';
 import {
   authService,
   restoreSession,
   currentStudent,
   recoveryChallenge,
+  termsPrompt,
   verificationChallenge,
 } from './authService';
 
@@ -17,11 +19,85 @@ beforeEach(() => {
   currentStudent.value = null;
   verificationChallenge.value = null;
   recoveryChallenge.value = null;
+  termsPrompt.value = false;
   localStorage.clear();
 });
 afterEach(() => {
   resetRuntimeConfigForTests();
   vi.unstubAllGlobals();
+});
+
+describe('the current terms', () => {
+  const student = { id: 'student-id', name: 'Student', email: 'student@upc.edu.pe' };
+  it('come up when a session starts without them, and only then', async () => {
+    fetcher.mockResolvedValueOnce(ok({ ...student, terms_accepted: false }));
+    await restoreSession();
+    expect(termsPrompt.value).toBe(true);
+    termsPrompt.value = false;
+    await restoreSession();
+    expect(termsPrompt.value).toBe(false);
+  });
+  it('stay away from a student who already accepted them or an API that does not say', async () => {
+    fetcher.mockResolvedValueOnce(ok({ ...student, terms_accepted: true }));
+    await restoreSession();
+    expect(termsPrompt.value).toBe(false);
+    currentStudent.value = null;
+    fetcher.mockResolvedValueOnce(ok(student));
+    await restoreSession();
+    expect(termsPrompt.value).toBe(false);
+  });
+  it('are accepted with the version this build shows', async () => {
+    currentStudent.value = { ...student, terms_accepted: false };
+    termsPrompt.value = true;
+    fetcher.mockResolvedValueOnce(ok({ message: 'OK' }));
+    await authService.acceptTerms();
+    expect(fetcher.mock.calls[1]?.[0]).toBe('/api/me/terms');
+    expect(JSON.parse((fetcher.mock.calls[1]?.[1] as RequestInit).body as string)).toEqual({
+      version: TERMS_VERSION,
+    });
+    expect(currentStudent.value?.terms_accepted).toBe(true);
+    expect(termsPrompt.value).toBe(false);
+  });
+  it('come back when the API refuses an action for them', async () => {
+    currentStudent.value = { ...student, terms_accepted: true };
+    fetcher.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      headers: new Headers(),
+      json: async () => ({ message: 'Terms', code: 'terms.acceptance_required' }),
+    });
+    await expect(apiRequest('/listings', { method: 'POST' })).rejects.toThrow('Terms');
+    expect(currentStudent.value?.terms_accepted).toBe(false);
+    expect(termsPrompt.value).toBe(true);
+  });
+});
+
+describe('closing the account', () => {
+  it('requests the code and then ends the session', async () => {
+    currentStudent.value = { id: 'student-id', name: 'Student', email: 'student@upc.edu.pe' };
+    fetcher.mockResolvedValueOnce(ok({ challengeId: 'deletion-id' }));
+    await expect(authService.requestDeletionCode()).resolves.toBe('deletion-id');
+    expect(fetcher.mock.calls[1]?.[0]).toBe('/api/me/deletion/code');
+    fetcher.mockResolvedValueOnce(ok({ message: 'OK' }));
+    await authService.deleteAccount('deletion-id', '123456');
+    expect(fetcher.mock.calls[2]?.[0]).toBe('/api/me/deletion');
+    expect(JSON.parse((fetcher.mock.calls[2]?.[1] as RequestInit).body as string)).toEqual({
+      challengeId: 'deletion-id',
+      code: '123456',
+    });
+    expect(currentStudent.value).toBeNull();
+  });
+  it('keeps the session when the code is refused', async () => {
+    currentStudent.value = { id: 'student-id', name: 'Student', email: 'student@upc.edu.pe' };
+    fetcher.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      headers: new Headers(),
+      json: async () => ({ message: 'Wrong', code: 'auth.code_invalid' }),
+    });
+    await expect(authService.deleteAccount('deletion-id', '123456')).rejects.toThrow('Wrong');
+    expect(currentStudent.value?.id).toBe('student-id');
+  });
 });
 
 describe('authService uses the existing cookie-based client', () => {

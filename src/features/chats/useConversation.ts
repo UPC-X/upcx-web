@@ -5,6 +5,14 @@ import { refreshUnread } from './unreadStore';
 import type { Conversation, Message } from '@/types/chat';
 export const CHAT_POLL_MS = 5000;
 export const MESSAGE_LIMIT = 2000;
+// These refuse one action, not the conversation: what was already said stays readable.
+const ACTION_REFUSALS = ['contact.closed', 'terms.acceptance_required'];
+function refusal(cause: unknown) {
+  return cause instanceof ApiError && ACTION_REFUSALS.includes(cause.code ?? '') ? cause.code! : '';
+}
+function losesAccess(cause: unknown) {
+  return cause instanceof ApiError && [401, 403, 404].includes(cause.status) && !refusal(cause);
+}
 export function useConversation(id: string, studentId: string, onRead?: () => void) {
   const conversation = shallowRef<Conversation | null>(null);
   const loading = ref(false),
@@ -13,7 +21,8 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     error = ref<number | null>(null);
   const sendError = ref(false),
     draft = ref(''),
-    failedContent = ref('');
+    failedContent = ref(''),
+    sendRefusal = ref('');
   let disposed = false,
     generation = 0,
     timer: ReturnType<typeof setTimeout> | undefined;
@@ -129,6 +138,7 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     loading.value = false;
     sending.value = true;
     sendError.value = false;
+    sendRefusal.value = '';
     sendController = new AbortController();
     try {
       if (attempt?.content !== content) attempt = { content, clientId: crypto.randomUUID() };
@@ -143,7 +153,8 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
       if (!disposed) {
         sendError.value = true;
         failedContent.value = content;
-        if (cause instanceof ApiError && [401, 403, 404].includes(cause.status)) fail(cause);
+        sendRefusal.value = refusal(cause);
+        if (losesAccess(cause)) fail(cause);
       }
       return false;
     } finally {
@@ -163,8 +174,7 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
       const result = await operation(mutationController.signal);
       return disposed ? null : result;
     } catch (cause) {
-      if (!disposed && cause instanceof ApiError && [401, 403, 404].includes(cause.status))
-        fail(cause);
+      if (!disposed && losesAccess(cause)) fail(cause);
       throw cause;
     } finally {
       if (!disposed) {
@@ -200,6 +210,7 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     error,
     sendError,
     failedContent,
+    sendRefusal,
     draft,
     load,
     send,
