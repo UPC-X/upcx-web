@@ -54,7 +54,8 @@ afterEach(() => {
 describe('closeout endpoints', () => {
   it('maps both real confirmation flags without inventing completion; confirm names its deal', async () => {
     fetcher.mockResolvedValueOnce(ok(detail));
-    const signal = new AbortController().signal;
+    const controller = new AbortController();
+    const signal = controller.signal;
     const row = await service.confirm('chat/id', 'deal', signal);
     expect(row.deal).toMatchObject({
       buyerConfirmed: true,
@@ -66,7 +67,9 @@ describe('closeout endpoints', () => {
     expect(url).toBe('http://localhost:8080/api/conversations/chat%2Fid/deal/confirm');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ dealId: 'deal' });
-    expect(init.signal).toBe(signal);
+    expect(init.signal.aborted).toBe(false);
+    controller.abort();
+    expect(init.signal.aborted).toBe(true);
     expect(init.credentials).toBe('include');
     expect(new Headers(init.headers).get('X-UPCX-Client')).toBe('web');
   });

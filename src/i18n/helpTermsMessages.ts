@@ -85,7 +85,7 @@ const es = {
     'Los avisos, el nombre de quien publica y la reputación se consultan desde el marketplace con sesión. El API limita las conversaciones, sus acuerdos y las imágenes de evidencia a sus participantes. Las fotografías de avisos tienen un endpoint público: evita incluir información sensible. No envíes claves, PIN ni documentos de identidad en mensajes o imágenes.',
   pendingTitle: 'Contenido legal pendiente de validación',
   pendingText:
-    'Faltan aprobación y definición de la política definitiva: responsable del tratamiento, bases y alcance del uso de datos, conservación y eliminación, destinatarios y canales para ejercer derechos. No se establecen aquí plazos de conservación, garantías ni compromisos adicionales. Esta aplicación todavía no ofrece edición o eliminación de cuenta ni configuración de datos de cobro.',
+    'Faltan aprobación y definición de la política definitiva: responsable del tratamiento, bases y alcance del uso de datos, conservación y eliminación, destinatarios y canales para ejercer derechos. No se establecen aquí plazos de conservación, garantías ni compromisos adicionales. Puedes editar tu perfil y configurar un número de cobro privado; la eliminación de cuenta todavía no está disponible.',
   consultationTitle: 'Consulta y soporte',
   consultationText:
     'Contactar soporte registra consultas con un número de recepción. La cuenta permite consultar únicamente sus propias solicitudes y estados; las consultas sin cuenta no aparecen en ese historial. Los reportes y tickets se revisan por el equipo autorizado. Registrar una consulta no garantiza resolución ni un plazo de respuesta. El correo externo sigue disponible como alternativa.',
@@ -176,7 +176,7 @@ const en = {
     'Listings, author names and reputation are available from the marketplace after signing in. The API restricts conversations, their agreements and payment evidence images to participants. Listing photos have a public endpoint: avoid sensitive information. Do not send passwords, PINs or identity documents in messages or images.',
   pendingTitle: 'Legal content pending validation',
   pendingText:
-    'The final policy still needs approval and definition: the data controller, grounds and scope of data use, retention and deletion, recipients, and channels for exercising rights. This summary does not set retention periods, guarantees or additional commitments. This application does not yet provide account editing or deletion or payment detail settings.',
+    'The final policy still needs approval and definition: the data controller, grounds and scope of data use, retention and deletion, recipients, and channels for exercising rights. This summary does not set retention periods, guarantees or additional commitments. You can edit your profile and set a private payment phone number; account deletion is not yet available.',
   consultationTitle: 'Questions and support',
   consultationText:
     'Contact support records questions with a receipt number. An account can view only its own requests and statuses; guest requests are not added to that history. The authorised team reviews reports and tickets. Registering a question does not guarantee resolution or a response time. External email remains available as an alternative.',

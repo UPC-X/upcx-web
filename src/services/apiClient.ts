@@ -7,16 +7,19 @@ interface RuntimeConfig {
 let runtimeConfigPromise: Promise<RuntimeConfig> | undefined;
 
 async function loadRuntimeConfig(): Promise<RuntimeConfig> {
-  runtimeConfigPromise ??= fetch('/config.json')
-    .then(async (response) => {
+  runtimeConfigPromise ??= withDeadline(
+    async (signal) => {
+      const response = await fetch('/config.json', { signal });
       if (!response.ok) throw new Error('No se pudo cargar la configuración de la aplicación.');
       const config = (await response.json()) as Partial<RuntimeConfig>;
       return { apiBase: config.apiBase?.replace(/\/$/, '') ?? '' };
-    })
-    .catch((error: unknown) => {
-      runtimeConfigPromise = undefined;
-      throw error;
-    });
+    },
+    undefined,
+    10_000,
+  ).catch((error: unknown) => {
+    runtimeConfigPromise = undefined;
+    throw error;
+  });
 
   return runtimeConfigPromise;
 }
@@ -40,6 +43,49 @@ export class ApiError extends Error {
   ) {
     super(message);
     this.name = 'ApiError';
+  }
+}
+
+async function withDeadline<T>(
+  operation: (signal: AbortSignal) => Promise<T>,
+  signal?: AbortSignal | null,
+  milliseconds = 30_000,
+): Promise<T> {
+  const controller = new AbortController();
+  const combined = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new ApiError(
+          'El servidor tardó demasiado en responder. Comprueba el resultado antes de reintentar.',
+          0,
+          'request.timeout',
+        ),
+      );
+      controller.abort();
+    }, milliseconds);
+  });
+  try {
+    // Include both the response headers and its body. A response that stops
+    // streaming must release the loading state, without retrying a mutation.
+    return await Promise.race([operation(combined), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readJson<T>(response: Response): Promise<T> {
+  if (response.status === 204) return undefined as T;
+  try {
+    return (await response.json()) as T;
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error;
+    throw new ApiError(
+      'La respuesta del servidor no se pudo confirmar. Comprueba el resultado antes de reintentar.',
+      502,
+      'response.invalid',
+    );
   }
 }
 
@@ -85,7 +131,10 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  return (await request(path, init)).json().catch(() => undefined) as Promise<T>;
+  return withDeadline(
+    async (signal) => readJson<T>(await request(path, { ...init, signal })),
+    init.signal,
+  );
 }
 
 /** Like apiRequest, plus the X-Total-Count header that list endpoints send. */
@@ -93,18 +142,22 @@ export async function apiRequestPage<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<{ data: T; total: number | null }> {
-  const response = await request(path, init);
-  const data = (await response.json().catch(() => undefined)) as T;
-  const header = response.headers?.get('X-Total-Count');
-  const total = header == null ? Number.NaN : Number(header);
-  return { data, total: Number.isFinite(total) ? total : null };
+  return withDeadline(async (signal) => {
+    const response = await request(path, { ...init, signal });
+    const data = await readJson<T>(response);
+    const header = response.headers?.get('X-Total-Count');
+    const total = header == null ? Number.NaN : Number(header);
+    return { data, total: Number.isFinite(total) ? total : null };
+  }, init.signal);
 }
 export async function apiImageRequest(path: string, signal?: AbortSignal): Promise<Blob> {
-  const response = await request(path, { signal, cache: 'no-store' });
-  const blob = await response.blob();
-  if (blob.type !== 'image/png' && blob.type !== 'image/jpeg')
-    throw new ApiError('Invalid image', 400);
-  return blob;
+  return withDeadline(async (combined) => {
+    const response = await request(path, { signal: combined, cache: 'no-store' });
+    const blob = await response.blob();
+    if (blob.type !== 'image/png' && blob.type !== 'image/jpeg')
+      throw new ApiError('Invalid image', 400);
+    return blob;
+  }, signal);
 }
 export function resetRuntimeConfigForTests() {
   runtimeConfigPromise = undefined;

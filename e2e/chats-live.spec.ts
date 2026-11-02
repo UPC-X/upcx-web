@@ -31,7 +31,10 @@ test('real W09/W10: two accounts contact, inbox, send, reply, polling, access co
   let listingId = '';
   try {
     await loginLocalAccount(seller, 'Chat estudiante A');
-    await seller.getByRole('link', { name: 'Publicar aviso', exact: true }).click();
+    await seller
+      .getByRole('navigation', { name: 'Navegación del marketplace', exact: true })
+      .getByRole('link', { name: 'Publicar aviso', exact: true })
+      .click();
     await seller.getByLabel('Título', { exact: true }).fill(title);
     await seller.getByLabel('Categoría', { exact: true }).selectOption({ label: 'Libros' });
     await seller.getByLabel('Precio en soles', { exact: true }).fill('25.50');

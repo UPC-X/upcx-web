@@ -108,7 +108,9 @@ describe('real chat API contract', () => {
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ content: 'Hola' });
     expect(init.credentials).toBe('include');
-    expect(init.signal).toBe(controller.signal);
+    expect(init.signal.aborted).toBe(false);
+    controller.abort();
+    expect(init.signal.aborted).toBe(true);
     expect(new Headers(init.headers).get('X-UPCX-Client')).toBe('web');
   });
   it.each([401, 403, 404])(

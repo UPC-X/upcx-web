@@ -50,7 +50,10 @@ test('W12 real: private evidence, counterpart reading, access control and cancel
   }
   try {
     await loginLocalAccount(a, 'W12 Estudiante A');
-    await a.getByRole('link', { name: 'Publicar aviso', exact: true }).click();
+    await a
+      .getByRole('navigation', { name: 'Navegación del marketplace', exact: true })
+      .getByRole('link', { name: 'Publicar aviso', exact: true })
+      .click();
     await a.getByLabel('Título', { exact: true }).fill(title);
     await a.getByLabel('Categoría', { exact: true }).selectOption({ label: 'Libros' });
     await a.getByLabel('Precio en soles', { exact: true }).fill('25.50');
