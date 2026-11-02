@@ -12,6 +12,9 @@ const MAIL_NOTICES: Record<string, string> = {
   'mail.daily_quota': 'mailDailyQuota',
   'mail.monthly_quota': 'mailMonthlyQuota',
   'mail.unavailable': 'mailUnavailable',
+  // Waiting a minute would not help with these two.
+  'auth.code_daily_limit': 'codeDailyLimit',
+  'auth.too_many_codes': 'tooManyCodes',
 };
 
 export function useAccess(mode: AccessMode) {
