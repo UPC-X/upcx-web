@@ -1,0 +1,121 @@
+@layer controls {
+  .p-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid var(--upcx-primary);
+    border-radius: 0.5rem;
+    padding: 0.6rem 1rem;
+    color: white;
+    background: var(--upcx-primary);
+    font-weight: 500;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+  .p-button:hover:not(:disabled) {
+    background: var(--upcx-primary-mid);
+    border-color: var(--upcx-primary-mid);
+  }
+  .p-button:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .p-button-secondary {
+    background: var(--upcx-secondary);
+    border-color: var(--upcx-secondary);
+    color: var(--upcx-foreground);
+  }
+  .p-button-secondary:hover:not(:disabled) {
+    background: var(--upcx-border);
+    border-color: var(--upcx-border);
+  }
+  .p-button-text,
+  .p-button-outlined {
+    background: transparent;
+    color: var(--upcx-primary);
+  }
+  .p-button-text {
+    border-color: transparent;
+  }
+  .p-button-text:hover:not(:disabled),
+  .p-button-outlined:hover:not(:disabled) {
+    background: var(--upcx-secondary);
+  }
+  .p-button-text:hover:not(:disabled) {
+    border-color: transparent;
+  }
+  .p-button-outlined:hover:not(:disabled) {
+    border-color: var(--upcx-primary);
+  }
+  .p-button-rounded {
+    border-radius: 50%;
+  }
+  .p-button-sm {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.875rem;
+  }
+  .p-inputtext,
+  .p-textarea {
+    font: inherit;
+    padding: 0.6rem 0.75rem;
+    background: white;
+    color: var(--upcx-foreground);
+    border: 1px solid var(--upcx-border);
+    border-radius: 0.5rem;
+  }
+  .p-textarea {
+    resize: vertical;
+  }
+  .p-invalid {
+    border-color: var(--upcx-primary);
+  }
+  .p-dialog {
+    width: min(38rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 1rem;
+    background: var(--upcx-card);
+    color: var(--upcx-foreground);
+    box-shadow: var(--upcx-shadow-card);
+  }
+  .p-dialog::backdrop {
+    background: #0007;
+  }
+  .p-dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.5rem;
+  }
+  .p-dialog-title {
+    font-size: 1.4rem;
+  }
+  .p-dialog-close-button {
+    display: grid;
+    place-items: center;
+    flex: 0 0 2rem;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    background: transparent;
+    border-radius: 50%;
+    cursor: pointer;
+    color: inherit;
+  }
+  .p-dialog-close-button:hover {
+    background: var(--upcx-secondary);
+  }
+  .p-dialog-content {
+    padding: 0 1.5rem 1.5rem;
+  }
+  .p-dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0 1.5rem 1.5rem;
+  }
+}

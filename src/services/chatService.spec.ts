@@ -102,9 +102,9 @@ describe('real chat API contract', () => {
     });
     expect(fetcher.mock.calls[1]![0]).toBe('http://localhost:8080/api/conversations/chat%2Fid');
     const sent = await chatService.send('chat/id', 'Hola', controller.signal);
-    expect(sent.sellerId).toBe('seller');
+    expect('sellerId' in sent && sent.sellerId).toBe('seller');
     const [url, init] = fetcher.mock.calls[2]!;
-    expect(url).toBe('http://localhost:8080/api/conversations/chat%2Fid/messages');
+    expect(url).toBe('http://localhost:8080/api/conversations/chat%2Fid/messages?return=message');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ content: 'Hola' });
     expect(init.credentials).toBe('include');
@@ -135,5 +135,21 @@ describe('real chat API contract', () => {
     const [url, init] = fetcher.mock.calls[1]!;
     expect(url).toMatch(/\/api\/conversations\/chat\/read$/);
     expect(init.method).toBe('POST');
+  });
+  it('stops offering a validator once told its messages were not read', async () => {
+    const answered = (etag: string) => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ ETag: etag }),
+      json: async () => detail,
+    });
+    fetcher.mockResolvedValueOnce(answered('"v1"')).mockResolvedValueOnce(answered('"v2"'));
+    fetcher.mockResolvedValueOnce(answered('"v3"'));
+    await chatService.conversation('chat', undefined, false);
+    await chatService.conversation('chat', undefined, false);
+    expect(fetcher.mock.calls.at(-1)![1].headers.get('If-None-Match')).toBe('"v1"');
+    chatService.forgetValidator('chat');
+    await chatService.conversation('chat', undefined, false);
+    expect(fetcher.mock.calls.at(-1)![1].headers.get('If-None-Match')).toBeNull();
   });
 });

@@ -1,9 +1,9 @@
-import { requestConversation } from './chatService';
+import { requestConversation, requestDealStep } from './chatService';
 import type { ReviewInput } from '@/types/review';
 const path = (id: string) => '/conversations/' + encodeURIComponent(id);
 export const closeoutService = {
   confirm: (id: string, dealId: string, signal?: AbortSignal) =>
-    requestConversation(path(id) + '/deal/confirm', {
+    requestDealStep(path(id) + '/deal/confirm', {
       method: 'POST',
       body: JSON.stringify({ dealId }),
       signal,

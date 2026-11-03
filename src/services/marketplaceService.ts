@@ -1,5 +1,8 @@
+import { currentStudent, onSessionCleared } from './authService';
+import type { Listing } from '@/types/marketplace';
 import { shallowRef } from 'vue';
-import { apiRequest, apiRequestPage, getApiBase } from './apiClient';
+import { apiRequest, apiRequestPage, getApiBase, getMediaBase } from './apiClient';
+import { notifyListingsChanged } from './listingChanges';
 import { mapHistory, mapListing, mapStudent } from '@/mappers/marketplace';
 import type {
   ApiCategory,
@@ -15,6 +18,30 @@ import type {
   ListingInput,
   ListingStatus,
 } from '@/types/marketplace';
+const knownListings = new Map<string, Listing>();
+let listingGeneration = 0;
+export function cachedListing(id: string) {
+  return knownListings.get(id);
+}
+onSessionCleared(() => {
+  knownListings.clear();
+  listingGeneration++;
+});
+async function mapped(row: ApiListing, saved = false, generation?: number) {
+  const listing = mapListing(row, await getApiBase(), saved, await getMediaBase());
+  if (generation === listingGeneration && currentStudent.value) {
+    if (knownListings.size >= 200) knownListings.delete(knownListings.keys().next().value!);
+    knownListings.set(listing.id, listing);
+  }
+  return listing;
+}
+/** What the student just changed replaces the remembered copy and every remembered list. */
+async function changed(request: Promise<ApiListing>) {
+  const generation = listingGeneration;
+  const listing = await mapped(await request, false, generation);
+  notifyListingsChanged();
+  return listing;
+}
 export const pendingConversation = shallowRef<ConversationTarget | null>(null);
 export interface ListingQuery {
   q?: string;
@@ -37,9 +64,9 @@ function queryString(query: ListingQuery) {
   return params.size ? '?' + params.toString() : '';
 }
 async function list(path: string, query: ListingQuery = {}, saved = false, signal?: AbortSignal) {
+  const generation = listingGeneration;
   const rows = await apiRequest<ApiListing[]>(path + queryString(query), { signal });
-  const base = await getApiBase();
-  return rows.map((row) => mapListing(row, base, saved));
+  return Promise.all(rows.map((row) => mapped(row, saved, generation)));
 }
 async function listPage(
   path: string,
@@ -47,9 +74,12 @@ async function listPage(
   saved = false,
   signal?: AbortSignal,
 ) {
+  const generation = listingGeneration;
   const page = await apiRequestPage<ApiListing[]>(path + queryString(query), { signal });
-  const base = await getApiBase();
-  return { items: page.data.map((row) => mapListing(row, base, saved)), total: page.total };
+  return {
+    items: await Promise.all(page.data.map((row) => mapped(row, saved, generation))),
+    total: page.total,
+  };
 }
 const idPath = (id: string) => '/listings/' + encodeURIComponent(id);
 export const marketplaceService = {
@@ -60,19 +90,20 @@ export const marketplaceService = {
     listPage('/me/listings', query, false, signal),
   /** One page of the catalog plus the total number of matches. */
   async listingsPage(query: ListingQuery, signal?: AbortSignal) {
+    const generation = listingGeneration;
     const page = await apiRequestPage<ApiListing[]>('/listings' + queryString(query), { signal });
-    const base = await getApiBase();
-    return { items: (page.data ?? []).map((row) => mapListing(row, base)), total: page.total };
+    return {
+      items: await Promise.all((page.data ?? []).map((row) => mapped(row, false, generation))),
+      total: page.total,
+    };
   },
-  async setStatus(id: string, status: ApiStatusChange) {
-    return mapListing(
-      await apiRequest<ApiListing>(idPath(id) + '/status', {
+  setStatus: (id: string, status: ApiStatusChange) =>
+    changed(
+      apiRequest<ApiListing>(idPath(id) + '/status', {
         method: 'PUT',
         body: JSON.stringify({ status }),
       }),
-      await getApiBase(),
-    );
-  },
+    ),
   /** Completed agreements of the signed-in student, newest first. */
   async history(
     role: 'buying' | 'selling',
@@ -90,7 +121,8 @@ export const marketplaceService = {
   ownListings: (query: ListingQuery = {}, signal?: AbortSignal) =>
     list('/me/listings', query, false, signal),
   async listing(id: string, signal?: AbortSignal) {
-    return mapListing(await apiRequest<ApiListing>(idPath(id), { signal }), await getApiBase());
+    const generation = listingGeneration;
+    return mapped(await apiRequest<ApiListing>(idPath(id), { signal }), false, generation);
   },
   async student(id: string, signal?: AbortSignal, page: { limit?: number; offset?: number } = {}) {
     return mapStudent(
@@ -104,10 +136,14 @@ export const marketplaceService = {
     await apiRequest('/me/favorites/' + encodeURIComponent(id), {
       method: saved ? 'PUT' : 'DELETE',
     });
+    const known = knownListings.get(id);
+    if (known) knownListings.set(id, { ...known, saved });
+    notifyListingsChanged();
   },
-  async uploadImage(file: File) {
+  async uploadImage(file: File, thumb?: File) {
     const body = new FormData();
     body.append('file', file);
+    if (thumb) body.append('thumb', thumb);
     const result = await apiRequest<{ id: string; url: string }>('/images', {
       method: 'POST',
       body,
@@ -115,24 +151,11 @@ export const marketplaceService = {
     if (!result.id) throw new Error('Invalid image response');
     return result.id;
   },
-  async publish(input: ListingInput) {
-    return mapListing(
-      await apiRequest<ApiListing>('/listings', { method: 'POST', body: JSON.stringify(input) }),
-      await getApiBase(),
-    );
-  },
-  async update(id: string, input: ListingInput) {
-    return mapListing(
-      await apiRequest<ApiListing>(idPath(id), { method: 'PUT', body: JSON.stringify(input) }),
-      await getApiBase(),
-    );
-  },
-  async withdraw(id: string) {
-    return mapListing(
-      await apiRequest<ApiListing>(idPath(id), { method: 'DELETE' }),
-      await getApiBase(),
-    );
-  },
+  publish: (input: ListingInput) =>
+    changed(apiRequest<ApiListing>('/listings', { method: 'POST', body: JSON.stringify(input) })),
+  update: (id: string, input: ListingInput) =>
+    changed(apiRequest<ApiListing>(idPath(id), { method: 'PUT', body: JSON.stringify(input) })),
+  withdraw: (id: string) => changed(apiRequest<ApiListing>(idPath(id), { method: 'DELETE' })),
   async report(id: string, reason: string, detail?: string) {
     return apiRequest<{ id: string; status: string }>(idPath(id) + '/reports', {
       method: 'POST',

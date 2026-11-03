@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { installMarketplaceMessages } from '@/i18n/marketplaceMessages';
+installMarketplaceMessages();
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 const { t } = useI18n(),
   route = useRoute(),

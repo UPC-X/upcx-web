@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import AppShell from '@/layouts/AppShell.vue';
 import { installNotificationMessages } from '@/i18n/notificationMessages';
 import { useNotifications } from '@/features/notifications/useNotifications';

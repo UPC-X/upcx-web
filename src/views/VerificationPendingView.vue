@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { installMarketplaceMessages } from '@/i18n/marketplaceMessages';
+installMarketplaceMessages();
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import AuthNotice from '@/components/auth/AuthNotice.vue';
 import AuthField from '@/components/auth/AuthField.vue';

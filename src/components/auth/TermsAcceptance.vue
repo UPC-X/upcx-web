@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
-import Dialog from 'primevue/dialog';
+import Button from '@/components/ui/Button.vue';
+import Dialog from '@/components/ui/Dialog.vue';
 import { useTermsAcceptance } from '@/features/auth/useTermsAcceptance';
 import { termsPrompt } from '@/services/authService';
 const { t } = useI18n();

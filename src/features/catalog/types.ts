@@ -17,7 +17,7 @@ export interface CatalogListing {
   price: number;
   createdAt: number;
   seller: { name: string; verified: boolean };
-  image: { src: string; alt: string };
+  image: { src: string; alt: string; full?: string; thumb?: string };
   saved: boolean;
   status?: 'available' | 'paused' | 'reserved' | 'sold' | 'withdrawn';
 }

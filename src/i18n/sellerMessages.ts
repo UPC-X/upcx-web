@@ -54,6 +54,9 @@ const es = {
   recurring:
     'Las entregas completadas no cierran automáticamente este aviso. Puedes pausarlo o retirarlo cuando no tengas disponibilidad.',
   photos: {
+    queued: 'Esperando turno…',
+    uploading: 'Subiendo foto…',
+    uploadFailed: 'No se pudo subir.',
     title: 'Muestra lo que ofreces',
     intro: 'Elige una portada clara. Puedes cambiarla antes de publicar.',
     add: 'Añadir otra fotografía',
@@ -190,6 +193,9 @@ const en = {
   recurring:
     'Completed exchanges do not automatically close this listing. You can pause or remove it when you are no longer available.',
   photos: {
+    queued: 'Waiting…',
+    uploading: 'Uploading photo…',
+    uploadFailed: 'Upload failed.',
     title: 'Show what you offer',
     intro: 'Choose a clear cover photo. You can change it before posting.',
     add: 'Add another photo',

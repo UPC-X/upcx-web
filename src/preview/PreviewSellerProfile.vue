@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import type { CatalogListing, ListingDetails } from '@/features/catalog/types';
 import ListingReferenceCard from '@/components/catalog/ListingReferenceCard.vue';
 defineProps<{ listing: CatalogListing; details: ListingDetails; price: string }>();

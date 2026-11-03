@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import CatalogCard from '@/components/catalog/CatalogCard.vue';
 import { previewSession } from '@/mocks/previewSession';
 import PreviewLayout from './PreviewLayout.vue';

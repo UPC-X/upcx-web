@@ -61,11 +61,16 @@ function challenge(result: { challengeId: string }, email: string): AuthChalleng
 
 export const sessionLoading = ref(false);
 let restoring: Promise<Student> | undefined;
+let restoreController: AbortController | undefined;
 const sessionClearHandlers = new Set<() => void>();
 export function onSessionCleared(handler: () => void) {
   sessionClearHandlers.add(handler);
+  return () => sessionClearHandlers.delete(handler);
 }
 export function clearSession() {
+  restoreController?.abort();
+  restoring = undefined;
+  sessionLoading.value = false;
   currentStudent.value = null;
   verificationChallenge.value = null;
   pendingVerificationEmail.value = '';
@@ -73,12 +78,16 @@ export function clearSession() {
   termsPrompt.value = false;
   sessionClearHandlers.forEach((handler) => handler());
 }
-export async function restoreSession(): Promise<Student> {
+export async function restoreSession(background = false): Promise<Student> {
   if (currentStudent.value) return currentStudent.value;
   if (restoring) return restoring;
-  sessionLoading.value = true;
-  restoring = apiRequest<Student>('/auth/me')
+  sessionLoading.value = !background;
+  const controller = new AbortController();
+  restoreController = controller;
+  let task!: Promise<Student>;
+  task = apiRequest<Student>('/auth/me', { signal: controller.signal })
     .then((student) => {
+      controller.signal.throwIfAborted();
       currentStudent.value = student;
       termsPrompt.value = student.terms_accepted === false;
       return student;
@@ -88,10 +97,14 @@ export async function restoreSession(): Promise<Student> {
       throw error;
     })
     .finally(() => {
-      sessionLoading.value = false;
-      restoring = undefined;
+      if (restoring === task) {
+        sessionLoading.value = false;
+        restoring = undefined;
+        restoreController = undefined;
+      }
     });
-  return restoring;
+  restoring = task;
+  return task;
 }
 export const authService = {
   async verify(code: string) {
@@ -128,9 +141,12 @@ export const authService = {
     );
   },
   async login(payload: { email: string; password: string }) {
-    await post('/auth/login', payload);
+    const result = await post<{ student?: Student }>('/auth/login', payload);
     clearSession();
-    await restoreSession();
+    if (result?.student) {
+      currentStudent.value = result.student;
+      termsPrompt.value = result.student.terms_accepted === false;
+    } else await restoreSession();
   },
   async requestRecovery(email: string) {
     recoveryChallenge.value = challenge(

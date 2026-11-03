@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { loginLocalAccount, webOrigin } from './helpers/localAccount';
 
 async function openAccountMenu(page: import('@playwright/test').Page) {

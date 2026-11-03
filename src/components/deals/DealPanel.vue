@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
-import InputText from 'primevue/inputtext';
-import Textarea from 'primevue/textarea';
-import Dialog from 'primevue/dialog';
+import Button from '@/components/ui/Button.vue';
+import InputText from '@/components/ui/InputText.vue';
+import Textarea from '@/components/ui/Textarea.vue';
+import Dialog from '@/components/ui/Dialog.vue';
 import { campuses } from '@/features/catalog/types';
 import type { useDeal } from '@/features/deals/useDeal';
 import { CANCEL_REASON_LIMIT } from '@/features/deals/validation';

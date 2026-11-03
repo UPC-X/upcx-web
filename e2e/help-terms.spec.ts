@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 const apiRequests = new WeakMap<Page, string[]>();
 const browserErrors = new WeakMap<Page, string[]>();

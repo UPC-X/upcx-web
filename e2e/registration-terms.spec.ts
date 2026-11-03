@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { TERMS_VERSION } from '../src/features/auth/terms';
 
 test.beforeEach(async ({ context }) => {
@@ -25,7 +25,7 @@ test('registration terms modal keeps draft and checkbox, traps focus and closes 
   await expect(dialog.locator('a')).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(dialog.locator('a[href*="figma"], a[href*="github"]')).toHaveCount(0);
   await expect(checkbox).not.toBeChecked();
-  // PrimeVue transfers focus after the opening transition, rather than at initial visibility.
+  // Opening the native modal moves keyboard focus into it.
   await expect
     .poll(() => dialog.evaluate((element) => element.contains(document.activeElement)))
     .toBe(true);

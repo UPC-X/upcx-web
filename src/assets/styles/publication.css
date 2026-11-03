@@ -469,3 +469,27 @@
     }
   }
 }
+
+@layer app {
+  .seller-photo-progress {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    max-width: calc(100% - 20px);
+    z-index: 2;
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: var(--upcx-foreground);
+    background: #fffffff0;
+    font-size: 12px;
+  }
+  .seller-photo-progress button {
+    margin-left: 6px;
+    padding: 0;
+    border: 0;
+    color: var(--upcx-primary);
+    background: transparent;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}

@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import PreviewLayout from './PreviewLayout.vue';
 import PublicationForm from '@/components/listings/PublicationForm.vue';
 import PublicationPhotos from '@/components/listings/PublicationPhotos.vue';

@@ -2,8 +2,8 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import Button from 'primevue/button';
-import Dialog from 'primevue/dialog';
+import Button from '@/components/ui/Button.vue';
+import Dialog from '@/components/ui/Dialog.vue';
 import type { AppLocale } from '@/i18n';
 import { getMockListingDetails } from '@/mocks/listingDetails';
 import ListingDetailContent from '@/components/catalog/ListingDetailContent.vue';

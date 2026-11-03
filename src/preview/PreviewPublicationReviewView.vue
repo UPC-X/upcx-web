@@ -2,7 +2,7 @@
 import { nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import PreviewLayout from './PreviewLayout.vue';
 import ListingDetailContent from '@/components/catalog/ListingDetailContent.vue';
 import SellerResult from '@/components/listings/SellerResult.vue';

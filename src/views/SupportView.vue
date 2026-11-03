@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onScopeDispose, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
-import Textarea from 'primevue/textarea';
+import Button from '@/components/ui/Button.vue';
+import Textarea from '@/components/ui/Textarea.vue';
 import AppShell from '@/layouts/AppShell.vue';
 import AuthField from '@/components/auth/AuthField.vue';
 import { useSupportTicket } from '@/features/support/useSupportTicket';
@@ -50,7 +50,7 @@ async function recoverSession() {
   restoring.value = true;
   sessionFailed.value = false;
   try {
-    await restoreSession();
+    await restoreSession(true);
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 401)) sessionFailed.value = true;
   } finally {

@@ -1,7 +1,8 @@
 import { mockCommunication } from './helpers/communication';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 async function openAccountMenu(page: import('@playwright/test').Page) {
+  await expect(page.locator('.profile-sidebar')).toBeVisible();
   const summary = page.locator('.profile-sidebar summary');
   if (
     (await summary.isVisible()) &&
@@ -275,7 +276,7 @@ test('W14 next-page failure preserves rows and retries the failed offset', async
   await page.route('**/api/me/listings?*', (route) => {
     const offset = Number(new URL(route.request().url()).searchParams.get('offset'));
     if (offset === 20 && ++attempts === 1)
-      return route.fulfill({ status: 503, json: { message: 'Offline' } });
+      return route.fulfill({ status: 500, json: { message: 'Offline' } });
     return route.fulfill({ json: pagination(route.request().url(), listings) });
   });
   await page.goto('/perfil?section=publicaciones');

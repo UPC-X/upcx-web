@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { mockCommunication } from './helpers/communication';
 
 const buyer = { id: 'buyer', name: 'Bruno Ficticio', email: 'buyer@upc.edu.pe' };
@@ -126,7 +126,7 @@ test('a message refused because the contact closed keeps the conversation on scr
 }) => {
   await mockSession(page);
   await mockConversation(page, () => detail);
-  await page.route('**/api/conversations/chat/messages', (route) =>
+  await page.route('**/api/conversations/chat/messages*', (route) =>
     route.fulfill({
       status: 403,
       json: { message: 'Closed', code: 'contact.closed' },
@@ -272,7 +272,7 @@ test('an action refused for the terms brings them back, and an old build asks to
 }) => {
   await mockSession(page, { ...buyer, terms_version: '2026-11', terms_accepted: true });
   await mockConversation(page, () => detail);
-  await page.route('**/api/conversations/chat/messages', (route) =>
+  await page.route('**/api/conversations/chat/messages*', (route) =>
     route.fulfill({
       status: 403,
       json: { message: 'Terms', code: 'terms.acceptance_required' },

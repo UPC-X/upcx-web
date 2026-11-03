@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import { productionCategories } from '@/mappers/marketplace';
 import { campuses, categories } from '@/features/catalog/types';
 import type { DraftErrors, ListingDraft } from '@/features/listings/types';

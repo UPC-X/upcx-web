@@ -51,6 +51,7 @@ export interface Message {
   content: string;
   createdAt: string;
   clientId?: string;
+  pending?: boolean;
 }
 export interface Conversation extends ConversationSummary {
   sellerId: string;

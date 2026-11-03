@@ -1,3 +1,4 @@
+import { prepareListingPhoto } from '@/services/imagePreparation';
 import { ref } from 'vue';
 import { onSessionCleared } from '@/services/authService';
 import { marketplaceService, pendingConversation } from '@/services/marketplaceService';
@@ -22,12 +23,84 @@ export const newDraft = (): ListingDraft => ({
 });
 export const publicationDraft = ref<ListingDraft>(newDraft());
 export const publicationStep = ref<1 | 2>(1);
-// Local files not uploaded yet, keyed by draft photo id. Read only on confirm, so it stays out of reactivity.
+// Local files survive a failed upload, and uploaded ids survive a failed publication.
 export const publicationFiles = new Map<string, File>();
 export const editingListingId = ref('');
 export const publishing = ref(false);
+let epoch = 0;
+let activeUploads = 0;
+const uploads = new Map<string, Promise<void>>();
+function revoke(src: string) {
+  if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+}
+function pumpUploads() {
+  for (const photo of publicationDraft.value.photos) {
+    if (activeUploads >= 2) return;
+    if (photo.uploadState !== 'queued' || !publicationFiles.has(photo.id)) continue;
+    const localId = photo.id;
+    const file = publicationFiles.get(localId)!;
+    const generation = epoch;
+    photo.uploadState = 'uploading';
+    activeUploads++;
+    let task!: Promise<void>;
+    task = (async () => {
+      try {
+        const { full, thumb } = await prepareListingPhoto(file);
+        if (generation !== epoch || !publicationFiles.has(localId)) return;
+        const preview = publicationDraft.value.photos.find((item) => item.id === localId);
+        if (preview && typeof URL.createObjectURL === 'function') {
+          revoke(preview.src);
+          preview.src = URL.createObjectURL(thumb);
+        }
+        const id = await marketplaceService.uploadImage(full, thumb);
+        if (!id) throw new Error('Invalid upload response');
+        const current = publicationDraft.value.photos.find((item) => item.id === localId);
+        if (generation === epoch && current) {
+          current.id = id;
+          current.uploadState = 'uploaded';
+          publicationFiles.delete(localId);
+        }
+      } catch {
+        const current = publicationDraft.value.photos.find((item) => item.id === localId);
+        if (generation === epoch && current) current.uploadState = 'error';
+      } finally {
+        activeUploads--;
+        if (uploads.get(localId) === task) uploads.delete(localId);
+        pumpUploads();
+      }
+    })();
+    uploads.set(localId, task);
+  }
+}
+export function retryPublicationPhoto(id: string) {
+  const photo = publicationDraft.value.photos.find((item) => item.id === id);
+  if (photo?.uploadState === 'error') {
+    photo.uploadState = 'queued';
+    pumpUploads();
+  }
+}
+async function finishUploads() {
+  for (const photo of publicationDraft.value.photos) {
+    if (photo.uploadState === 'error') photo.uploadState = 'queued';
+  }
+  pumpUploads();
+  while (
+    publicationDraft.value.photos.some(
+      (photo) => photo.uploadState === 'queued' || photo.uploadState === 'uploading',
+    )
+  ) {
+    // A photo that nothing is sending will not change state: waiting would hang the tab.
+    if (!uploads.size) throw new Error('Photo upload failed');
+    await Promise.all([...uploads.values()]);
+    pumpUploads();
+  }
+  if (publicationDraft.value.photos.some((photo) => photo.uploadState === 'error'))
+    throw new Error('Photo upload failed');
+}
 
 export function resetPublication() {
+  epoch++;
+  publicationDraft.value.photos.forEach((photo) => revoke(photo.src));
   publicationDraft.value = newDraft();
   publicationStep.value = 1;
   publicationFiles.clear();
@@ -63,10 +136,13 @@ export function beginRepublish(listing: Listing) {
 export function addPublicationPhoto(photo: ListingPhoto, file: File) {
   if (publicationDraft.value.photos.length >= maxListingPhotos) return;
   publicationFiles.set(photo.id, file);
-  publicationDraft.value.photos.push(photo);
+  publicationDraft.value.photos.push({ ...photo, uploadState: 'queued' });
+  queueMicrotask(pumpUploads);
 }
 
 export function removePublicationPhoto(id: string) {
+  const photo = publicationDraft.value.photos.find((item) => item.id === id);
+  if (photo) revoke(photo.src);
   publicationFiles.delete(id);
   publicationDraft.value.photos = publicationDraft.value.photos.filter((photo) => photo.id !== id);
 }
@@ -113,14 +189,8 @@ export async function confirmPublication() {
   const draft = publicationDraft.value;
   const editId = editingListingId.value;
   try {
-    // Upload only photos still held locally. A failed attempt keeps the ids it already got, so a retry skips them.
-    for (const photo of draft.photos) {
-      const localId = photo.id;
-      const file = publicationFiles.get(localId);
-      if (!file) continue;
-      photo.id = await marketplaceService.uploadImage(file);
-      publicationFiles.delete(localId);
-    }
+    await finishUploads();
+    if (publicationDraft.value !== draft) throw new Error('Publication cancelled');
     const input: ListingInput = {
       title: draft.title.trim(),
       description: draft.description.trim(),

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { mockCommunication } from './helpers/communication';
 import { TERMS_VERSION } from '../src/features/auth/terms';
 

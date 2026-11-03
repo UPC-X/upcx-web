@@ -15,6 +15,10 @@ import {
 import { marketplaceService } from '@/services/marketplaceService';
 import { clearSession } from '@/services/authService';
 
+vi.mock('@/services/imagePreparation', () => ({
+  prepareListingPhoto: vi.fn(async (file: File) => ({ full: file, thumb: file })),
+}));
+
 vi.mock('@/services/marketplaceService', () => ({
   pendingConversation: { value: null },
   marketplaceService: { uploadImage: vi.fn(), publish: vi.fn(), update: vi.fn() },
@@ -23,9 +27,10 @@ vi.mock('@/services/marketplaceService', () => ({
 const photo = (id: string) => ({ id, name: `${id}.png`, src: `data:image/png;base64,${id}` });
 const file = (name: string) => new File(['png'], name, { type: 'image/png' });
 
-beforeEach(() => {
+beforeEach(async () => {
   resetPublication();
   vi.clearAllMocks();
+  vi.mocked(marketplaceService.uploadImage).mockReset().mockResolvedValue('image-1');
   publicationDraft.value = {
     title: 'Libro',
     description: 'Texto',
@@ -38,6 +43,7 @@ beforeEach(() => {
     photos: [],
   };
   addPublicationPhoto(photo('local-1'), file('local-1.png'));
+  await vi.waitFor(() => expect(publicationDraft.value.photos[0]?.uploadState).toBe('uploaded'));
 });
 
 describe('production publication draft', () => {
@@ -56,23 +62,21 @@ describe('production publication draft', () => {
     } as never);
     vi.mocked(marketplaceService.publish).mockResolvedValue({ id: 'new' } as never);
     await confirmPublication();
-    expect(marketplaceService.uploadImage).not.toHaveBeenCalled();
+    expect(marketplaceService.uploadImage).toHaveBeenCalledTimes(1);
     expect(marketplaceService.update).not.toHaveBeenCalled();
     expect(marketplaceService.publish).toHaveBeenCalledWith(
       expect.objectContaining({ price: 0, imageIds: ['existing'] }),
     );
   });
-  it('keeps W-07/W-08 in memory and does no upload before confirmation', () => {
+  it('uploads while the draft stays in memory and waits for confirmation before publishing', () => {
     expect(validatePublication(undefined, true)).toEqual({});
-    expect(marketplaceService.uploadImage).not.toHaveBeenCalled();
+    expect(marketplaceService.uploadImage).toHaveBeenCalledTimes(1);
     expect(marketplaceService.publish).not.toHaveBeenCalled();
   });
 
   it('uploads each local photo in order, then publishes the product payload', async () => {
     addPublicationPhoto(photo('local-2'), file('local-2.png'));
-    vi.mocked(marketplaceService.uploadImage)
-      .mockResolvedValueOnce('image-1')
-      .mockResolvedValueOnce('image-2');
+    vi.mocked(marketplaceService.uploadImage).mockResolvedValueOnce('image-2');
     vi.mocked(marketplaceService.publish).mockResolvedValue({ id: 'created' } as never);
     expect(await confirmPublication()).toMatchObject({ id: 'created' });
     expect(marketplaceService.uploadImage).toHaveBeenCalledTimes(2);
@@ -124,7 +128,7 @@ describe('production publication draft', () => {
     } as never);
     vi.mocked(marketplaceService.update).mockResolvedValue({ id: 'own' } as never);
     await confirmPublication();
-    expect(marketplaceService.uploadImage).not.toHaveBeenCalled();
+    expect(marketplaceService.uploadImage).toHaveBeenCalledTimes(1);
     expect(marketplaceService.update).toHaveBeenCalledWith(
       'own',
       expect.objectContaining({ imageIds: ['existing', 'second'] }),
@@ -179,5 +183,10 @@ describe('production publication draft', () => {
     clearSession();
     expect(publicationDraft.value.title).toBe('');
     expect(publicationFiles.size).toBe(0);
+  });
+  it('refuses a photo that nothing is sending instead of waiting for it forever', async () => {
+    publicationDraft.value.photos = [{ ...photo('orphan'), uploadState: 'queued' }];
+    await expect(confirmPublication()).rejects.toThrow('Photo upload failed');
+    expect(marketplaceService.publish).not.toHaveBeenCalled();
   });
 });

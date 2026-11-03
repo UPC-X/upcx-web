@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
-import InputText from 'primevue/inputtext';
-import Dialog from 'primevue/dialog';
+import Button from '@/components/ui/Button.vue';
+import InputText from '@/components/ui/InputText.vue';
+import Dialog from '@/components/ui/Dialog.vue';
 import PreviewLayout from './PreviewLayout.vue';
 import CatalogFilters from '@/components/catalog/CatalogFilters.vue';
 import CatalogCard from '@/components/catalog/CatalogCard.vue';

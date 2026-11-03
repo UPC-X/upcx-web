@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import AppShell from '@/layouts/AppShell.vue';
 import ListingDetailContent from '@/components/catalog/ListingDetailContent.vue';
 import PublicationSteps from '@/components/listings/PublicationSteps.vue';
