@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { loginLocalAccount, webOrigin } from './helpers/localAccount';
 test.skip(process.env.UPCX_LIVE_API !== '1', 'Local API and Mailpit; synthetic accounts only.');
 test.setTimeout(120_000);

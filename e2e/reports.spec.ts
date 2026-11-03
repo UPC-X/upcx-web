@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mockCommunication } from './helpers/communication';
 
 const buyer = { id: 'buyer', name: 'Comprador ficticio', email: 'buyer@upc.edu.pe' };

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 const student = { id: 'student', name: 'Estudiante ficticio', email: 'synthetic@upc.edu.pe' };
 test('notifications use exact summary badges, filter unread, preserve deal links and mark all read', async ({
   page,

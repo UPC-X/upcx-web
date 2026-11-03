@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { loginLocalAccount, webOrigin } from './helpers/localAccount';
 test.skip(
   process.env.UPCX_LIVE_API !== '1',

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { mockCommunication } from './helpers/communication';
 const student = { id: 'student', name: 'Student', email: 'student@upc.edu.pe' };
 test('protected startup restores the HttpOnly session before loading catalog', async ({ page }) => {
@@ -60,21 +60,20 @@ test('401 during startup and during a protected API call redirects to login', as
   await expect(page).toHaveURL(/\/acceso\/iniciar-sesion$/);
   await expect(page.getByRole('button', { name: 'Iniciar sesión', exact: true })).toBeVisible();
 });
-test('network failure while restoring session is retryable and does not pretend the user signed out', async ({
-  page,
-}) => {
-  await page.route('**/api/auth/me', (route) =>
-    route.fulfill({ status: 503, json: { message: 'Offline' } }),
-  );
-  await page.goto('/perfil');
-  await expect(page).toHaveURL(/\/sesion\/reintentar/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('No se pudo comprobar');
-  await page.route('**/api/auth/me', (route) => route.fulfill({ json: student }));
+test('a sleeping server is retried before session restoration fails', async ({ page }) => {
+  let attempts = 0;
+  await page.route('**/api/auth/me', (route) => {
+    attempts++;
+    return attempts < 3
+      ? route.fulfill({ status: 503, json: { message: 'Starting' } })
+      : route.fulfill({ json: student });
+  });
   await mockCommunication(page);
   await page.route('**/api/students/student?*', (route) =>
     route.fulfill({ json: { ...student, rating: 0, review_count: 0, reviews: [] } }),
   );
-  await page.getByRole('button', { name: 'Volver a intentar', exact: true }).click();
-  await expect(page).toHaveURL(/\/perfil$/);
+  await page.goto('/perfil');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tu espacio en UPC-X.');
+  expect(attempts).toBe(3);
+  await expect(page).toHaveURL(/\/perfil$/);
 });

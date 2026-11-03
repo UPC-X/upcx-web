@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('unknown addresses show a public not-found page with no session or API requests', async ({
   page,

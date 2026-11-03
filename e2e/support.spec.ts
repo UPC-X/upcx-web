@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { mockCommunication } from './helpers/communication';
 
 test.beforeEach(async ({ page }) => {
@@ -110,7 +110,9 @@ test('restores the session on direct entry and reload, lists only private pagina
   await expect(page.locator('.support-prepared')).toContainText('own-receipt');
 });
 test('a failed session check offers retry before exposing a guest form', async ({ page }) => {
-  await page.route('**/api/auth/me', (route) => route.abort());
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ status: 500, json: { message: 'Unavailable' } }),
+  );
   await page.goto('/soporte');
   await expect(page.getByRole('alert')).toContainText('No se pudo comprobar la sesión');
   await expect(page.getByRole('button', { name: 'Enviar consulta', exact: true })).toHaveCount(0);
