@@ -5,7 +5,13 @@ import { chatService } from '@/services/chatService';
 import { ApiError } from '@/services/apiClient';
 import type { Conversation } from '@/types/chat';
 vi.mock('@/services/chatService', () => ({
-  chatService: { conversation: vi.fn(), messages: vi.fn(), send: vi.fn(), markRead: vi.fn() },
+  chatService: {
+    forgetValidator: vi.fn(),
+    conversation: vi.fn(),
+    messages: vi.fn(),
+    send: vi.fn(),
+    markRead: vi.fn(),
+  },
 }));
 vi.mock('./unreadStore', () => ({ refreshUnread: vi.fn().mockResolvedValue(undefined) }));
 const row = (ids: string[] = []): Conversation => ({
@@ -316,9 +322,7 @@ describe('conversation lifecycle', () => {
       .mockResolvedValueOnce(row(['old']))
       .mockRejectedValueOnce(new Error('Offline'))
       .mockResolvedValueOnce(row(['old', 'new']));
-    vi.mocked(chatService.messages)
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce(row(['new']).messages);
+    vi.mocked(chatService.messages).mockResolvedValueOnce(row(['new']).messages);
     const state = start();
     await state.load();
     await vi.advanceTimersByTimeAsync(CHAT_POLL_MS);
@@ -352,5 +356,71 @@ describe('conversation lifecycle', () => {
     await state.load();
     expect(state.error.value).toBe(403);
     expect(state.conversation.value).toBeNull();
+  });
+  it('skips message downloads on a 304 and pauses polling in a hidden tab', async () => {
+    const state = start();
+    await state.load();
+    vi.mocked(chatService.conversation).mockResolvedValue(null);
+    await state.load(true);
+    expect(chatService.messages).not.toHaveBeenCalled();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const count = vi.mocked(chatService.conversation).mock.calls.length;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(chatService.conversation).toHaveBeenCalledTimes(count);
+    vi.restoreAllMocks();
+  });
+  it('shows a pending message immediately and reconciles the single-message response', async () => {
+    const state = start();
+    await state.load();
+    let finish!: (message: import('@/types/chat').Message) => void;
+    vi.mocked(chatService.send).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    state.draft.value = 'Instantáneo';
+    const sending = state.send();
+    expect(state.conversation.value?.messages[0]).toMatchObject({
+      content: 'Instantáneo',
+      pending: true,
+    });
+    expect(state.draft.value).toBe('');
+    finish({ ...row(['saved']).messages[0]!, content: 'Instantáneo' });
+    await sending;
+    expect(state.conversation.value?.messages).toHaveLength(1);
+    expect(state.conversation.value?.messages[0]?.id).toBe('saved');
+    expect(state.conversation.value?.messages[0]?.pending).toBeUndefined();
+  });
+  it('asks for the messages again when the ones behind a validator could not be read', async () => {
+    const state = start();
+    await state.load();
+    vi.mocked(chatService.messages).mockRejectedValueOnce(new Error('Down'));
+    await state.load(true);
+    expect(chatService.forgetValidator).toHaveBeenCalledWith('chat');
+  });
+  it('asks again when a newer read replaced the one holding those messages', async () => {
+    const state = start();
+    await state.load();
+    let finish!: (rows: []) => void;
+    vi.mocked(chatService.messages).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const replaced = state.load(true);
+    await vi.advanceTimersByTimeAsync(0);
+    const newer = state.load(true);
+    finish([]);
+    await Promise.all([replaced, newer]);
+    expect(chatService.forgetValidator).toHaveBeenCalledWith('chat');
+  });
+  it('keeps the validator once its messages are on screen or nothing changed', async () => {
+    const state = start();
+    await state.load();
+    await state.load(true);
+    vi.mocked(chatService.conversation).mockResolvedValueOnce(null as never);
+    await state.load(true);
+    expect(chatService.forgetValidator).not.toHaveBeenCalled();
   });
 });

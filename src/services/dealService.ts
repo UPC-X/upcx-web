@@ -1,13 +1,13 @@
-import { requestConversation } from './chatService';
+import { requestDealStep } from './chatService';
 import type { DealInput } from '@/types/deal';
 const path = (id: string) => '/conversations/' + encodeURIComponent(id) + '/deal';
 const post = (url: string, body: object, signal?: AbortSignal) =>
-  requestConversation(url, { method: 'POST', body: JSON.stringify(body), signal });
+  requestDealStep(url, { method: 'POST', body: JSON.stringify(body), signal });
 // Every step names the deal the screen shows, so it never lands on another deal of the conversation.
 export const dealService = {
   propose: (id: string, input: DealInput, signal?: AbortSignal) => post(path(id), input, signal),
   update: (id: string, dealId: string, input: DealInput, signal?: AbortSignal) =>
-    requestConversation(path(id), {
+    requestDealStep(path(id), {
       method: 'PUT',
       body: JSON.stringify({ ...input, dealId }),
       signal,

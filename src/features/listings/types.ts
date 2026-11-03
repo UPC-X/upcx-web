@@ -5,6 +5,7 @@ export interface ListingPhoto {
   id: string;
   src: string;
   name: string;
+  uploadState?: 'queued' | 'uploading' | 'uploaded' | 'error';
 }
 export interface ListingDraft {
   title: string;

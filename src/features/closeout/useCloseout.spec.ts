@@ -8,7 +8,13 @@ import { ApiError } from '@/services/apiClient';
 import type { Conversation } from '@/types/chat';
 import type { Deal } from '@/types/deal';
 vi.mock('@/services/chatService', () => ({
-  chatService: { conversation: vi.fn(), messages: vi.fn(), send: vi.fn(), markRead: vi.fn() },
+  chatService: {
+    conversation: vi.fn(),
+    messages: vi.fn(),
+    send: vi.fn(),
+    forgetValidator: vi.fn(),
+    markRead: vi.fn(),
+  },
 }));
 vi.mock('@/features/chats/unreadStore', () => ({
   refreshUnread: vi.fn().mockResolvedValue(undefined),

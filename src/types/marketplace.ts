@@ -32,7 +32,7 @@ export interface Listing extends CatalogListing {
   sellerId: string;
   description: string;
   imageId: string;
-  gallery: { id: string; src: string }[];
+  gallery: { id: string; src: string; thumb?: string }[];
   continuous: boolean;
   status: ListingStatus;
   underReview?: boolean;

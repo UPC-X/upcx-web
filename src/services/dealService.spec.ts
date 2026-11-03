@@ -1,6 +1,8 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { dealService } from './dealService';
 import { ApiError, onUnauthorized, resetRuntimeConfigForTests } from './apiClient';
+import { onListingsChanged } from './listingChanges';
+import { closeoutService } from './closeoutService';
 const fetcher = vi.fn();
 const record = {
   id: 'deal',
@@ -214,5 +216,14 @@ describe('real deal contract', () => {
         createdAt: '2026-10-15T15:30:00Z',
       },
     ]);
+  });
+  it('tells the remembered lists that a step may have changed the listing', async () => {
+    const changes = vi.fn<() => void>();
+    const stop = onListingsChanged(changes);
+    fetcher.mockResolvedValueOnce(ok(detail)).mockResolvedValueOnce(ok(detail));
+    await dealService.accept('chat', 'deal', 1);
+    await closeoutService.confirm('chat', 'deal');
+    stop();
+    expect(changes).toHaveBeenCalledTimes(2);
   });
 });
