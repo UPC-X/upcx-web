@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import Button from 'primevue/button';
-import Dialog from 'primevue/dialog';
-import Textarea from 'primevue/textarea';
+import Button from '@/components/ui/Button.vue';
+import Dialog from '@/components/ui/Dialog.vue';
+import Textarea from '@/components/ui/Textarea.vue';
 import AppShell from '@/layouts/AppShell.vue';
 import ListingDetailContent from '@/components/catalog/ListingDetailContent.vue';
 import ListingConfirmation from '@/components/listings/ListingConfirmation.vue';
 import StudentSafetyDialog from '@/components/safety/StudentSafetyDialog.vue';
-import { marketplaceService } from '@/services/marketplaceService';
+import { marketplaceService, cachedListing } from '@/services/marketplaceService';
 import { currentStudent } from '@/services/authService';
 import { listingDetails } from '@/mappers/marketplace';
 import { beginEdit, beginRepublish } from '@/features/listings/publicationState';
@@ -19,9 +19,9 @@ const props = defineProps<{ own?: boolean }>();
 const route = useRoute(),
   router = useRouter();
 const { t, locale } = useI18n();
-const listing = ref<Listing | null>(null),
+const listing = ref<Listing | null>(cachedListing(String(route.params.id)) ?? null),
   student = ref<StudentProfile | null>(null);
-const loading = ref(true),
+const loading = ref(!listing.value),
   error = ref(''),
   actionError = ref(''),
   sellerError = ref(false),
@@ -65,7 +65,7 @@ async function loadSeller() {
   }
 }
 async function load() {
-  loading.value = true;
+  loading.value = !listing.value;
   error.value = '';
   try {
     listing.value = await marketplaceService.listing(String(route.params.id));
@@ -77,7 +77,8 @@ async function load() {
       await router.replace({ name: 'own-listing', params: { id: listing.value.id } });
       return;
     }
-    await loadSeller();
+    loading.value = false;
+    void loadSeller();
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : t('market.loadError');
   } finally {
@@ -111,8 +112,14 @@ async function action(kind: 'save' | 'contact' | 'withdraw') {
   actionError.value = '';
   try {
     if (kind === 'save') {
-      await marketplaceService.setFavorite(listing.value.id, !listing.value.saved);
-      listing.value.saved = !listing.value.saved;
+      const wasSaved = listing.value.saved;
+      listing.value.saved = !wasSaved;
+      try {
+        await marketplaceService.setFavorite(listing.value.id, !wasSaved);
+      } catch (error) {
+        listing.value.saved = wasSaved;
+        throw error;
+      }
     } else if (kind === 'contact') {
       const target = await marketplaceService.contact(listing.value.id);
       await router.push({ name: 'conversation', params: { id: target.id } });
@@ -150,6 +157,14 @@ async function republish() {
   await router.push({ name: 'publication' });
 }
 onMounted(() => void load());
+watch(
+  () => route.params.id,
+  () => {
+    listing.value = cachedListing(String(route.params.id)) ?? null;
+    student.value = null;
+    void load();
+  },
+);
 </script>
 <template>
   <AppShell>

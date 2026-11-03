@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { ref } from 'vue';
-import Dialog from 'primevue/dialog';
-import Button from 'primevue/button';
+import Dialog from '@/components/ui/Dialog.vue';
+import Button from '@/components/ui/Button.vue';
 import { setLocale } from '@/i18n';
 import AuthStory from '@/components/auth/AuthStory.vue';
 import BrandMark from '@/components/common/BrandMark.vue';

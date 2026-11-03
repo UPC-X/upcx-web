@@ -2,9 +2,9 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import Button from 'primevue/button';
-import InputText from 'primevue/inputtext';
-import Dialog from 'primevue/dialog';
+import Button from '@/components/ui/Button.vue';
+import InputText from '@/components/ui/InputText.vue';
+import Dialog from '@/components/ui/Dialog.vue';
 import AppShell from '@/layouts/AppShell.vue';
 import CatalogFilters from '@/components/catalog/CatalogFilters.vue';
 import CatalogCard from '@/components/catalog/CatalogCard.vue';

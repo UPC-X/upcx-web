@@ -13,6 +13,7 @@ import {
   editingListingId,
   publishing,
   addPublicationPhoto,
+  retryPublicationPhoto,
   makePublicationCover,
   removePublicationPhoto,
   validatePublication,
@@ -73,6 +74,7 @@ async function cancel() {
         :photos="draft.photos"
         :missing="!!errors.photos"
         @file="addPublicationPhoto"
+        @retry="retryPublicationPhoto"
         @remove="removePublicationPhoto"
         @cover="makePublicationCover"
         @back="step = 1"

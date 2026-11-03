@@ -2,9 +2,9 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import Button from 'primevue/button';
-import Textarea from 'primevue/textarea';
-import Dialog from 'primevue/dialog';
+import Button from '@/components/ui/Button.vue';
+import Textarea from '@/components/ui/Textarea.vue';
+import Dialog from '@/components/ui/Dialog.vue';
 import { PAYMENT_PHONE } from '@/features/profile/useAccountForm';
 import AppShell from '@/layouts/AppShell.vue';
 import ConversationHistory from '@/components/chats/ConversationHistory.vue';
