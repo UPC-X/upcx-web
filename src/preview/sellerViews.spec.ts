@@ -1,8 +1,7 @@
 import { createApp, h, nextTick, type App } from 'vue';
 import { createRouter, createMemoryHistory, RouterView, type Router } from 'vue-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import PrimeVue from 'primevue/config';
-import { i18n } from '@/i18n';
+import { i18n, setLocale } from '@/i18n';
 import { createPreviewRoutes } from '@/router/previewRoutes';
 import { sellerSession } from '@/mocks/sellerSession';
 import { currentStudent, verificationChallenge, recoveryChallenge } from '@/services/authService';
@@ -36,7 +35,7 @@ async function mount(path: string) {
   await router.push(path);
   app = createApp({ render: () => h(RouterView) })
     .use(i18n)
-    .use(PrimeVue, { unstyled: true })
+
     .use(router);
   app.mount(element);
   await nextTick();
@@ -198,7 +197,7 @@ describe('seller preview views', () => {
     await mount('/preview/mi-aviso');
     expect(button('Reservar')).toBeUndefined();
     expect(button('Marcar vendido')).toBeUndefined();
-    i18n.global.locale.value = 'en_US';
+    await setLocale('en_US');
     await nextTick();
     expect(element.textContent).toContain('Ongoing offer');
     expect(element.textContent).toContain('Not applicable to tutoring');

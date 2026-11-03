@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import { computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { productionCategories } from '@/mappers/marketplace';

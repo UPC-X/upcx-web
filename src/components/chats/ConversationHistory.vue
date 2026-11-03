@@ -55,11 +55,14 @@ watch(
         class="chat-message"
         :class="{ 'chat-message--sent': row.message.senderId === studentId }"
         :data-message-id="row.message.id"
+        :aria-busy="row.message.pending || undefined"
       >
         <p>{{ row.message.content }}</p>
         <footer>
           <span>{{ row.message.senderId === studentId ? t('chat.you') : otherName }}</span
-          ><time :datetime="row.message.createdAt">{{ time(row.message.createdAt) }}</time
+          ><time :datetime="row.message.createdAt">{{
+            row.message.pending ? t('chat.sending') : time(row.message.createdAt)
+          }}</time
           ><button
             v-if="row.message.senderId !== studentId"
             type="button"

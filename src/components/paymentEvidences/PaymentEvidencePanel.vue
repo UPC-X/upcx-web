@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
-import Dialog from 'primevue/dialog';
-import InputText from 'primevue/inputtext';
-import Textarea from 'primevue/textarea';
+import Button from '@/components/ui/Button.vue';
+import Dialog from '@/components/ui/Dialog.vue';
+import InputText from '@/components/ui/InputText.vue';
+import Textarea from '@/components/ui/Textarea.vue';
 import type { Conversation } from '@/types/chat';
 import type { PaymentEvidence } from '@/types/paymentEvidence';
 import { participantName } from '@/types/chat';

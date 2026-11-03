@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
-import Textarea from 'primevue/textarea';
-import Dialog from 'primevue/dialog';
+import Button from '@/components/ui/Button.vue';
+import Textarea from '@/components/ui/Textarea.vue';
+import Dialog from '@/components/ui/Dialog.vue';
 import type { Conversation } from '@/types/chat';
 import type { useCloseout } from '@/features/closeout/useCloseout';
 import { REVIEW_COMMENT_LIMIT } from '@/features/closeout/validation';

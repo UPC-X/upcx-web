@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import CatalogCard from '@/components/catalog/CatalogCard.vue';
 import { marketplaceService } from '@/services/marketplaceService';
 import { useProfilePage } from '@/features/profile/useProfilePage';

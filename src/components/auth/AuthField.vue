@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import InputText from 'primevue/inputtext';
+import InputText from '@/components/ui/InputText.vue';
 
 withDefaults(
   defineProps<{

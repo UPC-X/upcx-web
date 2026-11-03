@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
-import Dialog from 'primevue/dialog';
-import Textarea from 'primevue/textarea';
+import Button from '@/components/ui/Button.vue';
+import Dialog from '@/components/ui/Dialog.vue';
+import Textarea from '@/components/ui/Textarea.vue';
 import { REPORT_DETAIL_LIMIT, useStudentSafety } from '@/features/safety/useStudentSafety';
 import { PERSON_REPORT_REASONS } from '@/services/safetyService';
 const visible = defineModel<boolean>({ required: true });

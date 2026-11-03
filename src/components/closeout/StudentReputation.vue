@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import { useStudentReputation } from '@/features/closeout/useStudentReputation';
 import { closeoutErrorKey } from '@/i18n/closeoutMessages';
 const props = withDefaults(

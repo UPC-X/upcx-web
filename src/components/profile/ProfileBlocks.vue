@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import { useProfilePage } from '@/features/profile/useProfilePage';
 import { profileErrorKey } from '@/i18n/profileMessages';
 import { safetyService, type BlockedStudent } from '@/services/safetyService';

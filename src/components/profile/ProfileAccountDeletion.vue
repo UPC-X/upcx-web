@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import Button from 'primevue/button';
-import Dialog from 'primevue/dialog';
-import InputText from 'primevue/inputtext';
+import Button from '@/components/ui/Button.vue';
+import Dialog from '@/components/ui/Dialog.vue';
+import InputText from '@/components/ui/InputText.vue';
 import { useAccountDeletion } from '@/features/profile/useAccountDeletion';
 import { currentStudent } from '@/services/authService';
 const { t } = useI18n();
