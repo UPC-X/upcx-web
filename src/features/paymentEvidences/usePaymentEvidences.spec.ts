@@ -11,7 +11,13 @@ import type { Conversation } from '@/types/chat';
 import type { Deal } from '@/types/deal';
 import type { PaymentEvidence } from '@/types/paymentEvidence';
 vi.mock('@/services/chatService', () => ({
-  chatService: { conversation: vi.fn(), messages: vi.fn(), send: vi.fn(), markRead: vi.fn() },
+  chatService: {
+    forgetValidator: vi.fn(),
+    conversation: vi.fn(),
+    messages: vi.fn(),
+    send: vi.fn(),
+    markRead: vi.fn(),
+  },
 }));
 vi.mock('@/features/chats/unreadStore', () => ({
   refreshUnread: vi.fn().mockResolvedValue(undefined),
@@ -81,6 +87,8 @@ const row: Conversation = {
   createdAt: receipt.createdAt,
   lastActivityAt: receipt.createdAt,
   unreadCount: 0,
+  contactClosed: false,
+  blockedByMe: false,
   reviews: [],
   messages: [],
   deal,

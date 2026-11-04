@@ -2,17 +2,18 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { nextTick, watch } from 'vue';
 import { i18n } from '@/i18n';
 import { pageTitle } from './pageTitles';
+import { chunkLoaded, reloadOnceForStaleChunk } from './staleChunk';
 
-import AccessView from '@/views/AccessView.vue';
-import VerificationPendingView from '@/views/VerificationPendingView.vue';
+const AccessView = () => import('@/views/AccessView.vue');
+const VerificationPendingView = () => import('@/views/VerificationPendingView.vue');
 import { ApiError, onUnauthorized } from '@/services/apiClient';
 import { clearSession, currentStudent, restoreSession } from '@/services/authService';
-import MarketplaceView from '@/views/MarketplaceView.vue';
-import ListingView from '@/views/ListingView.vue';
-import PublicationView from '@/views/PublicationView.vue';
-import PublicationReviewView from '@/views/PublicationReviewView.vue';
-import ProfileView from '@/views/ProfileView.vue';
-import SessionErrorView from '@/views/SessionErrorView.vue';
+const MarketplaceView = () => import('@/views/MarketplaceView.vue');
+const ListingView = () => import('@/views/ListingView.vue');
+const PublicationView = () => import('@/views/PublicationView.vue');
+const PublicationReviewView = () => import('@/views/PublicationReviewView.vue');
+const ProfileView = () => import('@/views/ProfileView.vue');
+const SessionErrorView = () => import('@/views/SessionErrorView.vue');
 const ChatsView = () => import('@/views/ChatsView.vue');
 import { createPreviewRoutes } from './previewRoutes';
 
@@ -100,6 +101,11 @@ export const router = createRouter({
     { path: '/ayuda', name: 'help', component: () => import('@/views/HelpView.vue') },
     { path: '/terminos', name: 'terms', component: () => import('@/views/TermsView.vue') },
     { path: '/soporte', name: 'support', component: () => import('@/views/SupportView.vue') },
+    {
+      path: '/eliminar-cuenta',
+      name: 'account-deletion',
+      component: () => import('@/views/AccountDeletionView.vue'),
+    },
     { path: '/sesion/reintentar', name: 'session-error', component: SessionErrorView },
     {
       path: '/',
@@ -131,7 +137,8 @@ export const router = createRouter({
       component: () => import('@/views/NotFoundView.vue'),
     },
   ],
-  scrollBehavior: (to) => (to.hash ? { el: to.hash, top: 24 } : { top: 0 }),
+  scrollBehavior: (to, _from, savedPosition) =>
+    savedPosition ?? (to.hash ? { el: to.hash, top: 24 } : { top: 0 }),
 });
 
 onUnauthorized(() => {
@@ -156,7 +163,11 @@ router.beforeEach(async (to) => {
       : { name: 'session-error', query: { returnTo: to.fullPath } };
   }
 });
-router.afterEach((to) => {
+router.onError((error, to) => {
+  reloadOnceForStaleChunk(error, router.resolve(to.fullPath).href);
+});
+router.afterEach((to, _from, failure) => {
+  if (!failure) chunkLoaded();
   document.title = pageTitle(String(to.name), i18n.global.locale.value, to.meta.title);
   void nextTick(() =>
     (

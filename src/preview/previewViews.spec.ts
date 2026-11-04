@@ -1,8 +1,7 @@
 import { createApp, h, nextTick, type App } from 'vue';
 import { createRouter, createMemoryHistory, RouterView, type Router } from 'vue-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import PrimeVue from 'primevue/config';
-import { i18n } from '@/i18n';
+import { i18n, setLocale } from '@/i18n';
 import { currentStudent, verificationChallenge, recoveryChallenge } from '@/services/authService';
 import { previewSession } from '@/mocks/previewSession';
 import { createPreviewRoutes } from '@/router/previewRoutes';
@@ -36,7 +35,7 @@ async function mount(path: string) {
   await router.push(path);
   app = createApp({ render: () => h(RouterView) })
     .use(i18n)
-    .use(PrimeVue, { unstyled: true })
+
     .use(router);
   app.mount(element);
   await nextTick();
@@ -133,7 +132,7 @@ describe('real preview views with memory routing and mocks', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.query.perfil).toBe('1'));
     expect(element.querySelector('h1')?.textContent).toBe('Conoce a Camila.');
     expect(element.textContent).toContain('Puntual y producto según lo descrito.');
-    i18n.global.locale.value = 'en_US';
+    await setLocale('en_US');
     await nextTick();
     await nextTick();
     expect(element.querySelector('h1')?.textContent).toBe('Meet Camila.');

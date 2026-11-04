@@ -5,7 +5,7 @@ Aplicación web de UPC-X: marketplace para estudiantes UPC verificados con corre
 ## Stack
 
 - Vue 3 y Vite; Vue Router 5 en modo historial
-- PrimeVue 4.5.5 con el tema UPC-X. `primevue`, `@primeuix/themes` (1.2.2) y `primeicons` (7.0.0) están fijados a versiones exactas de licencia MIT para evitar el aviso de licencia; no subirlos sin revisarla.
+- Controles propios en `src/components/ui` (Button, Dialog, InputText y Textarea), con sus estilos en `src/assets/styles/controls.css`, y una fuente local con solo los iconos usados.
 - vue-i18n (`es_419` por defecto, `en_US`). Cada petición envía `Accept-Language` (`es-419` o `en-US`) según el idioma de la app.
 - Vitest (unitarias) y Playwright (e2e)
 
@@ -39,7 +39,7 @@ El e2e necesita Chromium: `npx playwright install chromium`. La suite simulada c
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.8.0 de `upcx-api`. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
+Funciona con el contrato 0.9.0 de `upcx-api` y aprovecha lo que agrega 0.10.0, que es el que corre en producción y staging. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code`, que `src/i18n/apiErrorMessages.ts` traduce en es y en.
@@ -73,7 +73,7 @@ Requiere el contrato 0.8.0 de `upcx-api`. La API decide las reglas; la web las m
 
 ## Sesión
 
-La sesión es la cookie HttpOnly `upcx_session` emitida por la API. Las peticiones usan `credentials: include` y la cabecera `X-UPCX-Client: web`; el navegador no guarda tokens.
+La sesión es la cookie HttpOnly `upcx_session` emitida por la API. Las peticiones usan `credentials: include`; las escrituras llevan `X-UPCX-Client: web` y GET/HEAD omiten esa cabecera para evitar preflights; el navegador no guarda tokens.
 
 ## Rutas
 
@@ -101,3 +101,19 @@ src/
 ├── views/            # vistas por ruta
 └── mocks/, preview/  # datos y vistas de ejemplo, solo en desarrollo
 ```
+
+## Eficiencia
+
+- Las lecturas, incluida `config.json` del staging que comparte proceso con la API, reintentan fallos de red y 502/503/504 hasta 150 segundos. A los cuatro segundos se anuncia el despertar. Antes de escribir tras diez minutos sin respuesta se comparte una sola sonda de salud; las escrituras se envían una sola vez. Cambiar de pantalla cancela la espera del solicitante.
+- `POST /auth/login` aprovecha `student` cuando viene en la respuesta y conserva compatibilidad con la API anterior. La web mantiene perfil y catálogo en memoria; no escribe datos de sesión en el disco del navegador. Las páginas del catálogo se reutilizan 60 segundos, comparten consultas en curso y se vacían al cerrar sesión, también si responde después una consulta anterior. Publicar, editar, retirar, cambiar el estado o guardar un aviso las vacía de inmediato. Mis avisos y Guardados muestran lo recordado y siempre vuelven a preguntar, porque un acuerdo puede reservar o vender un aviso desde el chat. Un error al refrescar conserva las filas.
+- Al elegir una foto se crean un JPEG de hasta 1600 px (calidad 80) y una miniatura de hasta 480 px (calidad 70). La orientación se corrige en el navegador y no se copia EXIF. Se suben dos fotos a la vez, con estado y reintento por foto. El borrador conserva los identificadores recibidos si publicar falla; las previsualizaciones usan `blob:` y se liberan al quitar la foto o descartar el borrador.
+- `config.json` acepta `mediaBase` opcional, por ejemplo `https://media.upcx.tech`; `scripts/write-runtime-config.mjs` la escribe cuando se define `UPCX_MEDIA_ORIGIN`. Se usa `listing/{UUID}/full` o `/thumb`, con tipo real JPEG/PNG. Sin esa opción las imágenes se piden a `/api/images/{UUID}` y `?variant=thumb`. Tarjetas usan miniaturas y `srcset`; la galería descarga la foto grande seleccionada. Los comprobantes mantienen su transporte autenticado y privado.
+- El chat presenta mensajes pendientes de inmediato, reconcilia el resultado por `clientId` y mantiene el mismo identificador al reintentar. Pide `?return=message`, con compatibilidad con respuestas anteriores. El sondeo usa ETag de detalle sin mensajes; un 304 evita descargar mensajes. Tras 30 segundos sin cambios pasa de 5 a 15 segundos, y tras dos minutos a 30. La pestaña oculta pausa las consultas. El validador se olvida si los mensajes que lo acompañaban no llegaron a la pantalla, para que un 304 no los oculte.
+- Las rutas se descargan a demanda. Button, Dialog, InputText y Textarea son componentes propios; Dialog usa el modal nativo para enfocar y contener el teclado, con cierre localizado. PrimeVue y Aura salen de dependencias. Los 38 iconos usados se sirven en una fuente local de 6072 bytes con su licencia MIT. Una pestaña abierta antes de un despliegue, que pide una ruta cuyo archivo ya no existe, recarga una sola vez hacia esa ruta; sin conexión se queda donde está.
+- `npm run check:bundle` comprueba que el JavaScript necesario para acceso, incluidos sus imports estáticos, no supere 90 KiB Brotli. Los mensajes de cada área se descargan con su ruta; el inglés base se carga solo al elegirlo (o al abrir con ese idioma guardado). En producción, `scripts/precompile-i18n.ts` convierte los catálogos TypeScript a AST de Intlify y se usa el runtime sin compilador. Un cambio de idioma espera su catálogo sin perder el anterior si falla la descarga. Se sigue la [optimización oficial de Vue I18n](https://vue-i18n.intlify.dev/guide/advanced/optimization).
+
+DNS, buckets públicos y purga del CDN siguen la configuración del runbook de `upcx-api`, activa en producción y staging desde el 3-nov-2026. Las pruebas de carga y de red lenta de producción siguen pendientes. CI admite `workflow_dispatch` para verificar un commit que solo cambió documentación, además de las comprobaciones por push y PR.
+
+Las mediciones locales y sus límites se registran en [docs/rendimiento.md](docs/rendimiento.md).
+
+`npm run test:e2e:production` inicia el preview del `dist` ya construido en 4201 y recorre las pantallas con los mensajes precompilados. CI usa ese recorrido, además de los 12 casos de preview de desarrollo, para no duplicar ambas suites completas.

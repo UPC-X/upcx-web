@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import { chatService } from '@/services/chatService';
 import { currentStudent } from '@/services/authService';
 import { participantName } from '@/types/chat';

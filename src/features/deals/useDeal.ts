@@ -43,9 +43,12 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
   );
   const attemptsLeft = computed(() => Math.max(0, MAX_UNSUCCESSFUL_DEALS - unsuccessful.value));
   // A new coordination opens once the previous one closed, while the listing is available and attempts remain.
+  // A closed contact still lets an open deal be cancelled, confirmed or closed, but it takes no new terms.
+  const contactOpen = computed(() => !chat.conversation.value?.contactClosed);
   const canPropose = computed(
     () =>
       member.value &&
+      contactOpen.value &&
       !open.value &&
       attemptsLeft.value > 0 &&
       chat.conversation.value?.listingStatus === 'available',
@@ -63,6 +66,7 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
   const canAccept = computed(
     () =>
       member.value &&
+      contactOpen.value &&
       deal.value?.status === 'proposed' &&
       !ownAccepted.value &&
       !meetingPassed.value &&
@@ -74,6 +78,7 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
   const canReschedule = computed(
     () =>
       member.value &&
+      contactOpen.value &&
       open.value &&
       !confirmed.value &&
       (chat.conversation.value?.listingStatus === 'available' || !!deal.value?.holdsReservation),

@@ -43,7 +43,16 @@ export function apiSort(sort: CatalogSort = 'recent'): ApiSort {
   return 'recent';
 }
 
-export function mapListing(row: ApiListing, apiBase = '', saved = false): Listing {
+export function mapListing(
+  row: ApiListing,
+  apiBase = '',
+  saved = false,
+  mediaBase?: string,
+): Listing {
+  const photoUrl = (id: string, variant: 'full' | 'thumb') =>
+    mediaBase
+      ? `${mediaBase}/listing/${encodeURIComponent(id)}/${variant}`
+      : `${apiBase}/api/images/${encodeURIComponent(id)}${variant === 'thumb' ? '?variant=thumb' : ''}`;
   const imageIds = row.image_ids?.length ? row.image_ids : [row.image_id];
   return {
     id: row.id,
@@ -51,7 +60,11 @@ export function mapListing(row: ApiListing, apiBase = '', saved = false): Listin
     description: row.description,
     sellerId: row.seller_id,
     imageId: row.image_id,
-    gallery: imageIds.map((id) => ({ id, src: apiBase + '/api/images/' + encodeURIComponent(id) })),
+    gallery: imageIds.map((id) => ({
+      id,
+      src: photoUrl(id, 'full'),
+      thumb: photoUrl(id, 'thumb'),
+    })),
     category: categoryKeys[row.category],
     campus: row.campus,
     offerType: row.type ?? 'product',
@@ -60,7 +73,11 @@ export function mapListing(row: ApiListing, apiBase = '', saved = false): Listin
     price: Number(row.price),
     createdAt: Date.parse(row.created_at),
     seller: { name: row.seller_name ?? '', verified: false },
-    image: { src: apiBase + '/api/images/' + encodeURIComponent(row.image_id), alt: row.title },
+    image: {
+      src: photoUrl(row.image_id, 'thumb'),
+      alt: row.title,
+      full: photoUrl(row.image_id, 'full'),
+    },
     saved: row.is_favorite ?? saved,
     status: row.status,
     ...(row.under_review === undefined ? {} : { underReview: row.under_review }),
@@ -78,6 +95,7 @@ export function mapStudent(row: ApiStudentProfile): StudentProfile {
     activeListingsCount: Number(row.active_listings_count ?? 0),
     noShowDeclarations: Number(row.no_show_declarations ?? 0),
     ratingBreakdown: ratingBreakdown(row.rating_breakdown),
+    blockedByMe: Boolean(row.blocked_by_me),
     reviews: row.reviews.map((review) => ({
       id: review.id,
       reviewerName: review.reviewer_name,
@@ -122,7 +140,7 @@ export function listingDetails(listing: Listing, student?: StudentProfile | null
     },
     paragraphs: listing.description.split(/\n+/),
     gallery: listing.gallery.length
-      ? listing.gallery.map((photo) => ({ src: photo.src, alt: listing.title }))
+      ? listing.gallery.map((photo) => ({ src: photo.src, thumb: photo.thumb, alt: listing.title }))
       : [listing.image],
     review: '',
   };

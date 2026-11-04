@@ -10,6 +10,7 @@ const es = {
   saved: 'Guardados',
   reputation: 'Mi reputación',
   preferences: 'Datos y preferencias',
+  blocks: 'Personas bloqueadas',
   verified: 'Correo UPC verificado',
   community: 'Comunidad UPC',
   name: 'Nombre',
@@ -155,6 +156,7 @@ const en: typeof es = {
     invalidPhone: 'Use exactly 9 digits without spaces or prefixes.',
   },
   logout: 'Sign out',
+  blocks: 'Blocked people',
   logoutTitle: 'Sign out of your account?',
   logoutText:
     'You can sign in again with your email and password. If you have unsaved changes, go back and save them before leaving.',

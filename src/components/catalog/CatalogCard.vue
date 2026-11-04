@@ -39,6 +39,13 @@ const price = computed(() =>
           :src="listing.image.src"
           alt=""
           loading="lazy"
+          decoding="async"
+          :srcset="
+            listing.image.full
+              ? listing.image.src + ' 480w, ' + listing.image.full + ' 1600w'
+              : undefined
+          "
+          sizes="(max-width: 600px) 45vw, 280px"
           @error="imageFailed = true"
         />
       </RouterLink>
@@ -47,6 +54,13 @@ const price = computed(() =>
         :src="listing.image.src"
         :alt="listing.image.alt"
         loading="lazy"
+        decoding="async"
+        :srcset="
+          listing.image.full
+            ? listing.image.src + ' 480w, ' + listing.image.full + ' 1600w'
+            : undefined
+        "
+        sizes="(max-width: 600px) 45vw, 280px"
         @error="imageFailed = true"
       />
       <span

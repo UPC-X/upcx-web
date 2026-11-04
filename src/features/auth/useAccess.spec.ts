@@ -2,6 +2,7 @@ import { createApp, h, type App } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/services/apiClient';
 import { pendingVerificationEmail, recoveryChallenge } from '@/services/authService';
+import { TERMS_VERSION } from './terms';
 import { useAccess, type AccessMode } from './useAccess';
 
 const mocks = vi.hoisted(() => ({
@@ -65,6 +66,7 @@ describe('W-01 access state machine', () => {
       name: 'Student',
       email: 'student@upc.edu.pe',
       password: 'valid-password',
+      termsVersion: TERMS_VERSION,
     });
     expect(mocks.push).toHaveBeenCalledWith({ name: 'verification-pending' });
     expect(access.password.value).toBe('');
@@ -124,6 +126,36 @@ describe('W-01 access state machine', () => {
     expect(access.notice.value).toBe('credentials');
     expect(pendingVerificationEmail.value).toBe('student@upc.edu.pe');
     expect(mocks.push).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['mail.daily_quota', 'mailDailyQuota'],
+    ['mail.monthly_quota', 'mailMonthlyQuota'],
+    ['mail.unavailable', 'mailUnavailable'],
+  ])('tells %s apart from a connection problem', async (code, notice) => {
+    mocks.requestRecovery.mockRejectedValue(new ApiError('Mail', 503, code));
+    const access = mount('forgot');
+    access.email.value = 'student@upc.edu.pe';
+    await access.submit();
+    expect(access.notice.value).toBe(notice);
+    expect(access.state.value).toBe('form');
+  });
+  it.each([
+    ['auth.code_daily_limit', 'codeDailyLimit'],
+    ['auth.too_many_codes', 'tooManyCodes'],
+  ])('does not ask to wait a minute for %s', async (code, notice) => {
+    mocks.requestRecovery.mockRejectedValue(new ApiError('Limit', 429, code));
+    const access = mount('forgot');
+    access.email.value = 'student@upc.edu.pe';
+    await access.submit();
+    expect(access.notice.value).toBe(notice);
+    expect(access.state.value).toBe('form');
+  });
+  it('asks to wait a minute for any other limit', async () => {
+    mocks.requestRecovery.mockRejectedValue(new ApiError('Wait', 429, 'auth.code_wait'));
+    const access = mount('forgot');
+    access.email.value = 'student@upc.edu.pe';
+    await access.submit();
+    expect(access.notice.value).toBe('rateLimit');
   });
   it('does not turn a failed registration into success', async () => {
     mocks.register.mockRejectedValue(new ApiError('Existing', 409));

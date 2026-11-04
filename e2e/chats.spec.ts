@@ -1,5 +1,5 @@
 import { mockCommunication } from './helpers/communication';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 const student = { id: 'buyer', name: 'Bruno', email: 'buyer@upc.edu.pe' };
 const summary = {
   id: 'chat',
@@ -56,7 +56,7 @@ test('seller confirms sharing a valid private number through an idempotent chat 
   await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
     route.fulfill({ json: { ...detail, messages } }),
   );
-  await page.route('**/api/conversations/chat/messages', (route) => {
+  await page.route('**/api/conversations/chat/messages*', (route) => {
     const payload = route.request().postDataJSON();
     sent.push(payload);
     if (sent.length === 1) return route.abort();
@@ -112,7 +112,7 @@ test('inbox error/loading/empty and retry do not fabricate conversations', async
   let fail = true;
   await page.route('**/api/conversations?*', async (route) => {
     await gate;
-    await route.fulfill({ status: fail ? 503 : 200, json: fail ? { message: 'Offline' } : [] });
+    await route.fulfill({ status: fail ? 500 : 200, json: fail ? { message: 'Offline' } : [] });
   });
   await page.goto('/chats');
   await expect(page.getByRole('status')).toContainText('Cargando');
@@ -131,7 +131,7 @@ test('send failure retains the draft, retry sends once and locale changes transl
   await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
     route.fulfill({ json: { ...detail, messages } }),
   );
-  await page.route('**/api/conversations/chat/messages', async (route) => {
+  await page.route('**/api/conversations/chat/messages*', async (route) => {
     attempts++;
     expect(route.request().headers()['x-upcx-client']).toBe('web');
     expect(route.request().postDataJSON()).toMatchObject({ content: '¿Sigue disponible?' });
@@ -183,7 +183,7 @@ test('conversation load error can recover, including an unavailable listing imag
 }) => {
   let fail = true;
   await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
-    route.fulfill({ status: fail ? 503 : 200, json: fail ? { message: 'Offline' } : detail }),
+    route.fulfill({ status: fail ? 500 : 200, json: fail ? { message: 'Offline' } : detail }),
   );
   await page.route('**/api/listings/listing', (route) =>
     route.fulfill({ status: 404, json: { message: 'Withdrawn' } }),

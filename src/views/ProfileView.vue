@@ -10,6 +10,8 @@ import ProfileListings from '@/components/profile/ProfileListings.vue';
 import ProfileConversations from '@/components/profile/ProfileConversations.vue';
 import ProfileHistory from '@/components/profile/ProfileHistory.vue';
 import ProfileAccountForm from '@/components/profile/ProfileAccountForm.vue';
+import ProfileAccountDeletion from '@/components/profile/ProfileAccountDeletion.vue';
+import ProfileBlocks from '@/components/profile/ProfileBlocks.vue';
 import { installCloseoutMessages } from '@/i18n/closeoutMessages';
 import { installProfileMessages } from '@/i18n/profileMessages';
 import '@/assets/styles/closeout.css';
@@ -37,6 +39,7 @@ const sections = [
   { id: 'guardados', key: 'saved', icon: 'pi-heart' },
   { id: 'reputacion', key: 'reputation', icon: 'pi-star' },
   { id: 'preferencias', key: 'preferences', icon: 'pi-pencil' },
+  { id: 'bloqueos', key: 'blocks', icon: 'pi-ban' },
 ];
 const section = computed(
   () => sections.find((item) => item.id === route.query.section) ?? sections[0]!,
@@ -139,6 +142,7 @@ function language(event: Event) {
         />
         <ProfileConversations v-if="section.id === 'conversaciones'" />
         <ProfileHistory v-if="section.id === 'historial'" />
+        <ProfileBlocks v-if="section.id === 'bloqueos'" />
         <section
           v-if="section.id === '' || section.id === 'reputacion'"
           class="profile-card profile-reputation"
@@ -171,6 +175,7 @@ function language(event: Event) {
             <option value="en_US">{{ t('profile.english') }}</option>
           </select>
           <p id="profile-language-help" class="profile-muted">{{ t('profile.localHelp') }}</p>
+          <ProfileAccountDeletion />
         </section>
       </div>
     </div>

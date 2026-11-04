@@ -1,7 +1,9 @@
+import { clearSession } from '@/services/authService';
 import { effectScope } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMarketplace } from './useMarketplace';
 import { marketplaceService } from '@/services/marketplaceService';
+import { notifyListingsChanged } from '@/services/listingChanges';
 vi.mock('@/services/marketplaceService', () => ({
   marketplaceService: {
     listingsPage: vi.fn(),
@@ -16,6 +18,7 @@ const item = (id: string, saved = false) => ({ id, title: id, saved }) as never;
 const page = (rows: unknown[], total: number | null = null) => ({ items: rows as never[], total });
 let scope: ReturnType<typeof effectScope>;
 beforeEach(() => {
+  clearSession();
   scope = effectScope();
   vi.resetAllMocks();
   vi.mocked(marketplaceService.favoritesPage).mockResolvedValue(page([]));
@@ -68,8 +71,10 @@ describe('real collection state', () => {
           }),
       )
       .mockResolvedValueOnce(page([item('new')]));
-    const state = scope.run(() => useMarketplace('catalog'))!;
+    let query = 'old';
+    const state = scope.run(() => useMarketplace('catalog', () => ({ q: query })))!;
     const pending = state.load();
+    query = 'new';
     await state.load();
     resolve(page([item('old')]));
     await pending;
@@ -118,4 +123,65 @@ describe('real collection state', () => {
     expect(state.error.value).toBe(false);
     expect(state.listings.value).toHaveLength(0);
   });
+  it('reuses a fresh page on return, retains it on network failure and clears it on logout', async () => {
+    vi.mocked(marketplaceService.listingsPage).mockResolvedValue(page([item('cached')], 1));
+    const first = scope.run(() => useMarketplace('catalog'))!;
+    await first.load();
+    const returned = scope.run(() => useMarketplace('catalog'))!;
+    await returned.load();
+    expect(marketplaceService.listingsPage).toHaveBeenCalledTimes(1);
+    expect(returned.listings.value[0]?.id).toBe('cached');
+    vi.mocked(marketplaceService.listingsPage).mockRejectedValueOnce(new TypeError('Offline'));
+    await returned.load();
+    expect(returned.error.value).toBe(true);
+    expect(returned.listings.value[0]?.id).toBe('cached');
+    clearSession();
+    expect(returned.listings.value).toEqual([]);
+    const nextSession = scope.run(() => useMarketplace('catalog'))!;
+    await nextSession.load();
+    expect(marketplaceService.listingsPage).toHaveBeenCalledTimes(3);
+  });
+  it('forgets remembered lists when the student changes a listing or a favorite', async () => {
+    vi.mocked(marketplaceService.listingsPage).mockResolvedValue(page([item('old')], 1));
+    await scope.run(() => useMarketplace('catalog'))!.load();
+    notifyListingsChanged();
+    vi.mocked(marketplaceService.listingsPage).mockResolvedValue(
+      page([item('published'), item('old')], 2),
+    );
+    const returned = scope.run(() => useMarketplace('catalog'))!;
+    await returned.load();
+    expect(returned.listings.value.map((row) => row.id)).toEqual(['published', 'old']);
+  });
+  it('does not remember a reading that began before the change', async () => {
+    let finish!: (value: ReturnType<typeof page>) => void;
+    vi.mocked(marketplaceService.listingsPage).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const reading = scope.run(() => useMarketplace('catalog'))!.load();
+    notifyListingsChanged();
+    finish(page([item('old')], 1));
+    await reading;
+    vi.mocked(marketplaceService.listingsPage).mockResolvedValue(page([item('new')], 1));
+    const returned = scope.run(() => useMarketplace('catalog'))!;
+    await returned.load();
+    expect(returned.listings.value[0]?.id).toBe('new');
+  });
+  it.each(['own', 'saved'] as const)(
+    'shows the remembered %s listings at once and still asks again',
+    async (mode) => {
+      const read = () =>
+        mode === 'own' ? marketplaceService.ownListingsPage : marketplaceService.favoritesPage;
+      vi.mocked(read()).mockResolvedValue(page([item('reserved-by-a-deal')], 1));
+      await scope.run(() => useMarketplace(mode))!.load();
+      vi.mocked(read()).mockResolvedValue(page([item('now-sold')], 1));
+      const returned = scope.run(() => useMarketplace(mode))!;
+      const asking = returned.load();
+      expect(returned.listings.value[0]?.id).toBe('reserved-by-a-deal');
+      await asking;
+      expect(read()).toHaveBeenCalledTimes(2);
+      expect(returned.listings.value[0]?.id).toBe('now-sold');
+    },
+  );
 });

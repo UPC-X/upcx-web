@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 import type { ListingPhoto } from '@/features/listings/types';
 import { validPhotoFile } from '@/features/listings/validation';
 import PublicationSteps from './PublicationSteps.vue';
@@ -14,6 +14,7 @@ const emit = defineEmits<{
   add: [photos: ListingPhoto[]];
   file: [photo: ListingPhoto, file: File];
   remove: [id: string];
+  retry: [id: string];
   cover: [id: string];
   back: [];
   preview: [];
@@ -22,18 +23,6 @@ const { t } = useI18n();
 const fileInput = ref<HTMLInputElement>();
 const busy = ref(false);
 const error = ref(false);
-async function readPhoto(file: File): Promise<string> {
-  const src = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Photo read failed'));
-    reader.readAsDataURL(file);
-  });
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  return src;
-}
 async function selectFiles(event: Event) {
   const input = event.target as HTMLInputElement;
   const room = Math.max(props.limit - props.photos.length, 0);
@@ -45,7 +34,7 @@ async function selectFiles(event: Event) {
   for (const file of files) {
     try {
       if (!(await validPhotoFile(file))) throw new Error('Invalid image');
-      const photo = { id: crypto.randomUUID(), src: await readPhoto(file), name: file.name };
+      const photo = { id: crypto.randomUUID(), src: URL.createObjectURL(file), name: file.name };
       accepted.push(photo);
       emit('file', photo, file);
     } catch {
@@ -81,9 +70,26 @@ async function cover(id: string) {
     </aside>
     <div class="seller-photo-grid">
       <div v-for="(photo, index) in photos" :key="photo.id" class="seller-photo">
-        <img :src="photo.src" :alt="photo.name" /><span
-          v-if="index === 0"
-          class="preview-trust-badge"
+        <img :src="photo.src" :alt="photo.name" decoding="async" />
+        <span
+          v-if="photo.uploadState && photo.uploadState !== 'uploaded'"
+          class="seller-photo-progress"
+          role="status"
+        >
+          {{
+            t(
+              'seller.photos.' +
+                (photo.uploadState === 'error' ? 'uploadFailed' : photo.uploadState),
+            )
+          }}
+          <button
+            v-if="photo.uploadState === 'error'"
+            type="button"
+            @click="emit('retry', photo.id)"
+          >
+            {{ t('market.retry') }}
+          </button> </span
+        ><span v-if="index === 0" class="preview-trust-badge"
           ><i class="pi pi-check" aria-hidden="true" />{{ t('seller.photos.cover') }}</span
         ><button
           v-else

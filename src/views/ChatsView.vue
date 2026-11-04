@@ -2,9 +2,9 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import Button from 'primevue/button';
-import Textarea from 'primevue/textarea';
-import Dialog from 'primevue/dialog';
+import Button from '@/components/ui/Button.vue';
+import Textarea from '@/components/ui/Textarea.vue';
+import Dialog from '@/components/ui/Dialog.vue';
 import { PAYMENT_PHONE } from '@/features/profile/useAccountForm';
 import AppShell from '@/layouts/AppShell.vue';
 import ConversationHistory from '@/components/chats/ConversationHistory.vue';
@@ -12,7 +12,8 @@ import ConversationContext from '@/components/chats/ConversationContext.vue';
 import { currentStudent } from '@/services/authService';
 import { useInbox } from '@/features/chats/useInbox';
 import { MESSAGE_LIMIT, useConversation } from '@/features/chats/useConversation';
-import { participantName } from '@/types/chat';
+import { participantId, participantName } from '@/types/chat';
+import StudentSafetyDialog from '@/components/safety/StudentSafetyDialog.vue';
 import { installChatMessages } from '@/i18n/chatMessages';
 import '@/assets/styles/chats.css';
 import '@/assets/styles/deals.css';
@@ -62,6 +63,7 @@ const {
   error,
   sendError,
   failedContent,
+  sendRefusal,
   draft,
   load,
   send,
@@ -71,6 +73,12 @@ const {
 const otherName = computed(() =>
   conversation.value ? participantName(conversation.value, studentId) : '',
 );
+const safetyOpen = ref(false),
+  reportedMessage = ref('');
+function openSafety(messageId = '') {
+  reportedMessage.value = messageId;
+  safetyOpen.value = true;
+}
 const sharePhoneDialog = ref(false);
 const sellerCanShare = computed(() => conversation.value?.sellerId === studentId);
 const paymentPhone = computed(() => currentStudent.value?.payment_phone?.trim() ?? '');
@@ -321,6 +329,15 @@ onMounted(() => {
             <RouterLink :to="{ name: 'listing', params: { id: conversation.listingId } }"
               >{{ t('chat.viewListing') }}<i class="pi pi-arrow-up-right" aria-hidden="true"
             /></RouterLink>
+            <Button
+              class="chat-safety-action"
+              :label="t('safety.action')"
+              icon="pi pi-flag"
+              severity="secondary"
+              text
+              size="small"
+              @click="openSafety()"
+            />
           </header>
           <p v-if="error !== null" class="chat-notice" role="alert">
             {{ t('chat.pollError') }} <Button :label="t('market.retry')" text @click="load(true)" />
@@ -336,14 +353,33 @@ onMounted(() => {
             :messages="conversation.messages"
             :student-id="studentId"
             :other-name="otherName"
+            @report="openSafety"
           />
           <div v-if="sendError" class="chat-send-error" role="alert">
-            <p>{{ t('chat.sendError') }}</p>
+            <p>{{ t(sendRefusal ? 'api.' + sendRefusal : 'chat.sendError') }}</p>
             <blockquote>{{ failedContent }}</blockquote>
-            <strong>{{ t('chat.failed') }}</strong
-            ><Button :label="t('chat.retrySend')" text :disabled="sending" @click="retrySend" />
+            <template v-if="!sendRefusal">
+              <strong>{{ t('chat.failed') }}</strong
+              ><Button :label="t('chat.retrySend')" text :disabled="sending" @click="retrySend" />
+            </template>
           </div>
-          <form class="chat-composer" @submit.prevent="submit">
+          <div v-if="conversation.contactClosed" class="chat-closed" role="status">
+            <p>
+              {{
+                t(conversation.blockedByMe ? 'safety.closedByMe' : 'safety.closed', {
+                  name: otherName,
+                })
+              }}
+            </p>
+            <Button
+              v-if="conversation.blockedByMe"
+              :label="t('safety.manageBlock')"
+              severity="secondary"
+              text
+              @click="openSafety()"
+            />
+          </div>
+          <form v-else class="chat-composer" @submit.prevent="submit">
             <template v-if="sellerCanShare">
               <Button
                 v-if="validPaymentPhone"
@@ -398,6 +434,15 @@ onMounted(() => {
         ></ConversationContext
       >
     </div>
+    <StudentSafetyDialog
+      v-if="conversation"
+      v-model="safetyOpen"
+      :student="{ id: participantId(conversation, studentId), name: otherName }"
+      :blocked="conversation.blockedByMe"
+      :conversation-id="conversation.id"
+      :message-id="reportedMessage"
+      @block-change="load(true)"
+    />
     <Dialog
       v-model:visible="sharePhoneDialog"
       modal

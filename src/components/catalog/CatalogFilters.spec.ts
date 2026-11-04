@@ -1,6 +1,5 @@
 import { createApp, h, nextTick, type App } from 'vue';
 import { afterEach, describe, expect, it } from 'vitest';
-import PrimeVue from 'primevue/config';
 import { i18n } from '@/i18n';
 import { useCatalog } from '@/features/catalog/useCatalog';
 import { createMockCatalogSource } from '@/mocks/catalog';
@@ -26,9 +25,7 @@ async function mount() {
           onClear: catalog.clearFilters,
         });
     },
-  })
-    .use(i18n)
-    .use(PrimeVue, { unstyled: true });
+  }).use(i18n);
   app.mount(element);
   await catalog.load('es_419');
   return catalog;

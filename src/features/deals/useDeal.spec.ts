@@ -295,6 +295,15 @@ describe('agreement actions', () => {
       expect(state.busy.value).toBe(false);
     },
   );
+  it('takes no new terms once the contact closed, but an open deal can still close', () => {
+    const { state, chat } = start();
+    chat.conversation.value = { ...row(), contactClosed: true };
+    expect(state.canPropose.value).toBe(false);
+    chat.conversation.value = withDeals([agreement()], { contactClosed: true });
+    expect(state.canAccept.value).toBe(false);
+    expect(state.canReschedule.value).toBe(false);
+    expect(state.canCancel.value).toBe(true);
+  });
   it('hides actions for a non-member', async () => {
     const { state, chat } = start('outsider');
     expect(state.canPropose.value).toBe(false);

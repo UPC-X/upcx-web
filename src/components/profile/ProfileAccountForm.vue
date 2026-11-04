@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
-import InputText from 'primevue/inputtext';
+import Button from '@/components/ui/Button.vue';
+import InputText from '@/components/ui/InputText.vue';
 import { campuses } from '@/features/catalog/types';
 import {
   PROFILE_CAREER_MAX,

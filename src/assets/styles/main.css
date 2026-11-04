@@ -1,4 +1,4 @@
-@layer reset, primevue, app;
+@layer reset, controls, app;
 
 @layer reset {
   *,

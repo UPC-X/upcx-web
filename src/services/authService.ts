@@ -1,6 +1,7 @@
 import { ref, shallowRef } from 'vue';
 import type { Campus } from '@/features/catalog/types';
-import { ApiError, apiRequest } from '@/services/apiClient';
+import { TERMS_VERSION } from '@/features/auth/terms';
+import { ApiError, apiRequest, onTermsRequired } from '@/services/apiClient';
 
 export interface Student {
   id: string;
@@ -11,6 +12,8 @@ export interface Student {
   cycle?: string | null;
   language?: 'es' | 'en';
   payment_phone?: string | null;
+  terms_version?: string;
+  terms_accepted?: boolean;
 }
 /** Editable fields of the signed-in student; the email is not editable. */
 export interface ProfileInput {
@@ -34,6 +37,13 @@ export const verificationChallenge = shallowRef<AuthChallenge | null>(null);
 export const recoveryChallenge = shallowRef<AuthChallenge | null>(null);
 // Email of a failed sign-in, offered again if the account still needs verification.
 export const pendingVerificationEmail = ref('');
+// Whether the terms are on screen. Opens when a session starts without them, and again when the API asks for them.
+export const termsPrompt = ref(false);
+onTermsRequired(() => {
+  if (!currentStudent.value) return;
+  currentStudent.value = { ...currentStudent.value, terms_accepted: false };
+  termsPrompt.value = true;
+});
 
 function post<T>(path: string, payload: object): Promise<T> {
   return apiRequest<T>(path, { method: 'POST', body: JSON.stringify(payload) });
@@ -51,24 +61,35 @@ function challenge(result: { challengeId: string }, email: string): AuthChalleng
 
 export const sessionLoading = ref(false);
 let restoring: Promise<Student> | undefined;
+let restoreController: AbortController | undefined;
 const sessionClearHandlers = new Set<() => void>();
 export function onSessionCleared(handler: () => void) {
   sessionClearHandlers.add(handler);
+  return () => sessionClearHandlers.delete(handler);
 }
 export function clearSession() {
+  restoreController?.abort();
+  restoring = undefined;
+  sessionLoading.value = false;
   currentStudent.value = null;
   verificationChallenge.value = null;
   pendingVerificationEmail.value = '';
   recoveryChallenge.value = null;
+  termsPrompt.value = false;
   sessionClearHandlers.forEach((handler) => handler());
 }
-export async function restoreSession(): Promise<Student> {
+export async function restoreSession(background = false): Promise<Student> {
   if (currentStudent.value) return currentStudent.value;
   if (restoring) return restoring;
-  sessionLoading.value = true;
-  restoring = apiRequest<Student>('/auth/me')
+  sessionLoading.value = !background;
+  const controller = new AbortController();
+  restoreController = controller;
+  let task!: Promise<Student>;
+  task = apiRequest<Student>('/auth/me', { signal: controller.signal })
     .then((student) => {
+      controller.signal.throwIfAborted();
       currentStudent.value = student;
+      termsPrompt.value = student.terms_accepted === false;
       return student;
     })
     .catch((error) => {
@@ -76,10 +97,14 @@ export async function restoreSession(): Promise<Student> {
       throw error;
     })
     .finally(() => {
-      sessionLoading.value = false;
-      restoring = undefined;
+      if (restoring === task) {
+        sessionLoading.value = false;
+        restoring = undefined;
+        restoreController = undefined;
+      }
     });
-  return restoring;
+  restoring = task;
+  return task;
 }
 export const authService = {
   async verify(code: string) {
@@ -104,16 +129,24 @@ export const authService = {
     await post('/auth/logout', {});
     clearSession();
   },
-  async register(payload: { name: string; email: string; password: string }) {
+  async register(payload: {
+    name: string;
+    email: string;
+    password: string;
+    termsVersion?: string;
+  }) {
     verificationChallenge.value = challenge(
       await post<{ challengeId: string }>('/auth/register', payload),
       payload.email,
     );
   },
   async login(payload: { email: string; password: string }) {
-    await post('/auth/login', payload);
+    const result = await post<{ student?: Student }>('/auth/login', payload);
     clearSession();
-    await restoreSession();
+    if (result?.student) {
+      currentStudent.value = result.student;
+      termsPrompt.value = result.student.terms_accepted === false;
+    } else await restoreSession();
   },
   async requestRecovery(email: string) {
     recoveryChallenge.value = challenge(
@@ -134,5 +167,23 @@ export const authService = {
       method: 'PUT',
       body: JSON.stringify(input),
     });
+  },
+  /** Records that the student accepted the version of the terms this build shows. */
+  async acceptTerms() {
+    await post('/me/terms', { version: TERMS_VERSION });
+    if (currentStudent.value)
+      currentStudent.value = { ...currentStudent.value, terms_accepted: true };
+    termsPrompt.value = false;
+  },
+  /** Sends the code that confirms closing the account to the student's mailbox. */
+  async requestDeletionCode() {
+    const result = await post<{ challengeId: string }>('/me/deletion/code', {});
+    if (!result?.challengeId) throw new Error('Invalid challenge response');
+    return result.challengeId;
+  },
+  /** Closes the account for good. The API ends every session of the student. */
+  async deleteAccount(challengeId: string, code: string) {
+    await post('/me/deletion', { challengeId, code });
+    clearSession();
   },
 };

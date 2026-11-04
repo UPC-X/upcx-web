@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('edited numeric inputs validate ranges and filter without console errors', async ({
   page,

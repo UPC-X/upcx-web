@@ -32,7 +32,7 @@ export interface Listing extends CatalogListing {
   sellerId: string;
   description: string;
   imageId: string;
-  gallery: { id: string; src: string }[];
+  gallery: { id: string; src: string; thumb?: string }[];
   continuous: boolean;
   status: ListingStatus;
   underReview?: boolean;
@@ -87,6 +87,7 @@ export interface ApiStudentProfile {
   active_listings_count?: number;
   no_show_declarations?: number;
   rating_breakdown?: Record<string, number>;
+  blocked_by_me?: boolean;
   reviews: {
     id: string;
     reviewer_name: string;
@@ -109,6 +110,7 @@ export interface StudentProfile {
   /** Deals a counterpart closed declaring that this student did not come; a declaration, not a sanction. */
   noShowDeclarations: number;
   ratingBreakdown: RatingBreakdown;
+  blockedByMe: boolean;
   reviews: {
     id: string;
     reviewerName: string;

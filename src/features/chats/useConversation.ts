@@ -5,6 +5,14 @@ import { refreshUnread } from './unreadStore';
 import type { Conversation, Message } from '@/types/chat';
 export const CHAT_POLL_MS = 5000;
 export const MESSAGE_LIMIT = 2000;
+// These refuse one action, not the conversation: what was already said stays readable.
+const ACTION_REFUSALS = ['contact.closed', 'terms.acceptance_required'];
+function refusal(cause: unknown) {
+  return cause instanceof ApiError && ACTION_REFUSALS.includes(cause.code ?? '') ? cause.code! : '';
+}
+function losesAccess(cause: unknown) {
+  return cause instanceof ApiError && [401, 403, 404].includes(cause.status) && !refusal(cause);
+}
 export function useConversation(id: string, studentId: string, onRead?: () => void) {
   const conversation = shallowRef<Conversation | null>(null);
   const loading = ref(false),
@@ -13,7 +21,8 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     error = ref<number | null>(null);
   const sendError = ref(false),
     draft = ref(''),
-    failedContent = ref('');
+    failedContent = ref(''),
+    sendRefusal = ref('');
   let disposed = false,
     generation = 0,
     timer: ReturnType<typeof setTimeout> | undefined;
@@ -24,6 +33,7 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     readController?.abort();
     generation++;
   }
+  let lastChangedAt = Date.now();
   let markedActivity = '';
   // Mutation responses contain only recent messages. Advance this cursor only after an incremental read.
   let messageCursor: string | undefined;
@@ -66,7 +76,12 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
   function schedule() {
     clearTimeout(timer);
     if (!disposed && ![401, 403, 404].includes(error.value ?? 0)) {
-      timer = setTimeout(() => void load(true), CHAT_POLL_MS);
+      const idleFor = Date.now() - lastChangedAt;
+      const interval = idleFor < 30_000 ? CHAT_POLL_MS : idleFor < 120_000 ? 15_000 : 30_000;
+      timer = setTimeout(() => {
+        if (document.visibilityState === 'hidden') schedule();
+        else void load(true);
+      }, interval);
     }
   }
   async function load(quiet = false) {
@@ -75,6 +90,8 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     const version = generation;
     readController = new AbortController();
     loading.value = !quiet || !conversation.value;
+    // A newer validator with its messages unread would answer 304 and hide them.
+    let validatorAhead = false;
     try {
       const current = conversation.value;
       let row: Conversation;
@@ -94,20 +111,26 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
             after = page.at(-1)!.id;
           }
         };
-        const [detail, messages] = await Promise.all([
-          chatService.conversation(id, signal, false),
-          updates(),
-        ]);
+        const detail = await chatService.conversation(id, signal, false);
+        if (!detail) {
+          error.value = null;
+          return;
+        }
+        validatorAhead = true;
+        const messages = await updates();
         row = { ...detail, messages };
         nextCursor = messages.at(-1)?.id ?? messageCursor;
       }
       if (!disposed && version === generation) {
+        if (row.lastActivityAt !== conversation.value?.lastActivityAt) lastChangedAt = Date.now();
         accept(row);
         messageCursor = nextCursor;
+        validatorAhead = false;
       }
     } catch (cause) {
       if (!disposed && version === generation) fail(cause);
     } finally {
+      if (validatorAhead) chatService.forgetValidator(id);
       if (!disposed && version === generation) {
         loading.value = false;
         schedule();
@@ -129,21 +152,58 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     loading.value = false;
     sending.value = true;
     sendError.value = false;
+    sendRefusal.value = '';
     sendController = new AbortController();
+    if (attempt?.content !== content) attempt = { content, clientId: crypto.randomUUID() };
+    const optimisticId = 'pending:' + attempt.clientId;
+    const clearsDraft = draft.value.trim() === content;
+    conversation.value = {
+      ...conversation.value,
+      messages: [
+        ...conversation.value.messages,
+        {
+          id: optimisticId,
+          clientId: attempt.clientId,
+          conversationId: id,
+          senderId: studentId,
+          content,
+          createdAt: new Date().toISOString(),
+          pending: true,
+        },
+      ],
+    };
+    if (clearsDraft) draft.value = '';
     try {
-      if (attempt?.content !== content) attempt = { content, clientId: crypto.randomUUID() };
       const row = await chatService.send(id, content, sendController.signal, attempt.clientId);
-      if (disposed) return false;
-      accept(row);
-      if (draft.value.trim() === content) draft.value = '';
+      if (disposed || !conversation.value) return false;
+      conversation.value = {
+        ...conversation.value,
+        messages: conversation.value.messages.filter((message) => message.id !== optimisticId),
+      };
+      if ('messages' in row) accept(row);
+      else {
+        conversation.value = {
+          ...conversation.value,
+          messages: mergeMessages(conversation.value.messages, [row]),
+          lastActivityAt: row.createdAt,
+        };
+      }
+      lastChangedAt = Date.now();
       failedContent.value = '';
       attempt = undefined;
       return true;
     } catch (cause) {
       if (!disposed) {
+        if (conversation.value)
+          conversation.value = {
+            ...conversation.value,
+            messages: conversation.value.messages.filter((message) => message.id !== optimisticId),
+          };
+        if (clearsDraft && !draft.value) draft.value = content;
         sendError.value = true;
         failedContent.value = content;
-        if (cause instanceof ApiError && [401, 403, 404].includes(cause.status)) fail(cause);
+        sendRefusal.value = refusal(cause);
+        if (losesAccess(cause)) fail(cause);
       }
       return false;
     } finally {
@@ -163,8 +223,7 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
       const result = await operation(mutationController.signal);
       return disposed ? null : result;
     } catch (cause) {
-      if (!disposed && cause instanceof ApiError && [401, 403, 404].includes(cause.status))
-        fail(cause);
+      if (!disposed && losesAccess(cause)) fail(cause);
       throw cause;
     } finally {
       if (!disposed) {
@@ -180,8 +239,16 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
       return row;
     });
   }
+  function visible() {
+    if (document.visibilityState === 'visible' && !disposed) {
+      lastChangedAt = Date.now();
+      void load(true);
+    }
+  }
+  document.addEventListener('visibilitychange', visible);
   function dispose() {
     disposed = true;
+    document.removeEventListener('visibilitychange', visible);
     stopRead();
     sendController?.abort();
     mutationController?.abort();
@@ -200,6 +267,7 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     error,
     sendError,
     failedContent,
+    sendRefusal,
     draft,
     load,
     send,

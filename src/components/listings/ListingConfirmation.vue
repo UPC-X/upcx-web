@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Button from 'primevue/button';
+import Button from '@/components/ui/Button.vue';
 defineProps<{
   busy?: boolean;
   title: string;

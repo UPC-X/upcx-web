@@ -3,9 +3,14 @@ on:
   workflow_dispatch:
   push:
     branches: [main, develop]
+    paths-ignore: ["**/*.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**/*.md", "docs/**"]
 permissions:
   contents: read
+concurrency:
+  group: web-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   web-checks:
     runs-on: ubuntu-latest
@@ -20,6 +25,7 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+      - run: npm run check:bundle
       - run: node scripts/check-preview-build.mjs
   web-e2e:
     runs-on: ubuntu-latest
@@ -31,11 +37,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run build
+      - run: npm run test:e2e -- preview.spec.ts
+      - run: npm run test:e2e:production
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-results
           path: test-results/
-          retention-days: 7
+          retention-days: 2

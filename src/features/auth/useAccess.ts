@@ -2,10 +2,20 @@ import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ApiError } from '@/services/apiClient';
 import { authService, pendingVerificationEmail, recoveryChallenge } from '@/services/authService';
+import { TERMS_VERSION } from './terms';
 import { institutionalEmailError, passwordError } from './validation';
 
 export type AccessMode = 'register' | 'login' | 'forgot' | 'reset';
 export type RecoveryState = 'form' | 'sent' | 'expired' | 'updated';
+// A full mailbox quota is not a connection problem: the student must know when it is worth trying again.
+const MAIL_NOTICES: Record<string, string> = {
+  'mail.daily_quota': 'mailDailyQuota',
+  'mail.monthly_quota': 'mailMonthlyQuota',
+  'mail.unavailable': 'mailUnavailable',
+  // Waiting a minute would not help with these two.
+  'auth.code_daily_limit': 'codeDailyLimit',
+  'auth.too_many_codes': 'tooManyCodes',
+};
 
 export function useAccess(mode: AccessMode) {
   const router = useRouter();
@@ -115,6 +125,7 @@ export function useAccess(mode: AccessMode) {
           name: name.value.trim(),
           email: normalized,
           password: password.value,
+          termsVersion: TERMS_VERSION,
         });
         if (!disposed) await router.push({ name: 'verification-pending' });
       } else if (mode === 'login') {
@@ -139,7 +150,9 @@ export function useAccess(mode: AccessMode) {
     } catch (error) {
       if (disposed) return;
       const status = error instanceof ApiError ? error.status : 0;
-      if (status === 429) notice.value = 'rateLimit';
+      const mailNotice = error instanceof ApiError ? MAIL_NOTICES[error.code ?? ''] : undefined;
+      if (mailNotice) notice.value = mailNotice;
+      else if (status === 429) notice.value = 'rateLimit';
       else if (status === 0 || status >= 500) notice.value = 'network';
       else if (mode === 'login' && status === 401) {
         notice.value = 'credentials';

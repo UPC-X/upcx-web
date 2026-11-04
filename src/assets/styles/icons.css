@@ -1,0 +1,145 @@
+/* PrimeIcons 7, MIT: only UPC-X glyphs. See ../fonts/PRIMEICONS-LICENSE.txt. */
+@font-face {
+  font-family: UPCXIcons;
+  src: url('../fonts/upcx-icons.woff') format('woff');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+.pi {
+  font-family: UPCXIcons;
+  font-style: normal;
+  font-weight: normal;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+  display: inline-block;
+  -webkit-font-smoothing: antialiased;
+}
+.pi-spin {
+  animation: upcx-spin 1s linear infinite;
+}
+@keyframes upcx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-spin {
+    animation: none;
+  }
+}
+.pi-angle-down:before {
+  content: '\e930';
+}
+.pi-arrow-left:before {
+  content: '\e91a';
+}
+.pi-arrow-right:before {
+  content: '\e91b';
+}
+.pi-arrow-up-right:before {
+  content: '\e9d4';
+}
+.pi-ban:before {
+  content: '\e935';
+}
+.pi-bell:before {
+  content: '\e97c';
+}
+.pi-calendar:before {
+  content: '\e927';
+}
+.pi-check:before {
+  content: '\e909';
+}
+.pi-check-circle:before {
+  content: '\e90a';
+}
+.pi-clock:before {
+  content: '\e940';
+}
+.pi-comment:before {
+  content: '\e97f';
+}
+.pi-comments:before {
+  content: '\e97e';
+}
+.pi-envelope:before {
+  content: '\e979';
+}
+.pi-exclamation-triangle:before {
+  content: '\e922';
+}
+.pi-flag:before {
+  content: '\e9c4';
+}
+.pi-globe:before {
+  content: '\e94f';
+}
+.pi-heart:before {
+  content: '\e984';
+}
+.pi-heart-fill:before {
+  content: '\e9e1';
+}
+.pi-home:before {
+  content: '\e925';
+}
+.pi-image:before {
+  content: '\e972';
+}
+.pi-info-circle:before {
+  content: '\e924';
+}
+.pi-lock:before {
+  content: '\e95f';
+}
+.pi-pencil:before {
+  content: '\e942';
+}
+.pi-plus:before {
+  content: '\e90d';
+}
+.pi-receipt:before {
+  content: '\ea06';
+}
+.pi-refresh:before {
+  content: '\e938';
+}
+.pi-search:before {
+  content: '\e908';
+}
+.pi-send:before {
+  content: '\e9ca';
+}
+.pi-shield:before {
+  content: '\e9b9';
+}
+.pi-shopping-bag:before {
+  content: '\e9e5';
+}
+.pi-sign-out:before {
+  content: '\e971';
+}
+.pi-sliders-h:before {
+  content: '\e992';
+}
+.pi-spinner:before {
+  content: '\e926';
+}
+.pi-star:before {
+  content: '\e937';
+}
+.pi-star-fill:before {
+  content: '\e936';
+}
+.pi-times:before {
+  content: '\e90b';
+}
+.pi-upload:before {
+  content: '\e934';
+}
+.pi-user:before {
+  content: '\e939';
+}

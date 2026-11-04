@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { TERMS_VERSION } from '../src/features/auth/terms';
 
 test.beforeEach(async ({ context }) => {
   // Catch every backend request, including those from the internal page opened in another tab.
@@ -24,7 +25,7 @@ test('registration terms modal keeps draft and checkbox, traps focus and closes 
   await expect(dialog.locator('a')).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(dialog.locator('a[href*="figma"], a[href*="github"]')).toHaveCount(0);
   await expect(checkbox).not.toBeChecked();
-  // PrimeVue transfers focus after the opening transition, rather than at initial visibility.
+  // Opening the native modal moves keyboard focus into it.
   await expect
     .poll(() => dialog.evaluate((element) => element.contains(document.activeElement)))
     .toBe(true);
@@ -98,7 +99,7 @@ test('registration modal opens the existing public terms draft and translates wi
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['upcx-locale']);
 });
 
-test('registration checkbox stays mandatory and mock registration sends the original contract only', async ({
+test('registration checkbox stays mandatory and mock registration sends the accepted version', async ({
   page,
 }) => {
   let payload: unknown;
@@ -127,5 +128,6 @@ test('registration checkbox stays mandatory and mock registration sends the orig
     name: 'Persona ficticia',
     email: 'persona@upc.edu.pe',
     password: 'Fictitious-pass-123',
+    termsVersion: TERMS_VERSION,
   });
 });

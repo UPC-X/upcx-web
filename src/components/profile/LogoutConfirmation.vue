@@ -2,8 +2,8 @@
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import Button from 'primevue/button';
-import Dialog from 'primevue/dialog';
+import Button from '@/components/ui/Button.vue';
+import Dialog from '@/components/ui/Dialog.vue';
 import { useLogout } from '@/features/profile/useLogout';
 const visible = defineModel<boolean>({ required: true });
 const router = useRouter();

@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 import { mockCommunication } from './helpers/communication';
+import { TERMS_VERSION } from '../src/features/auth/terms';
 
 const email = 'student@upc.edu.pe';
 const password = 'valid-password-123';
@@ -80,7 +81,7 @@ test('W-01: successful registration opens the verification form in W-02', async 
   await page.getByLabel('Correo institucional', { exact: true }).fill(' Student@UPC.EDU.PE ');
   await page.getByRole('button', { name: 'Crear cuenta y enviar código' }).click();
   await expect(page).toHaveURL(/\/acceso\/verificacion$/);
-  expect(payload).toEqual({ name: 'Student', email, password });
+  expect(payload).toEqual({ name: 'Student', email, password, termsVersion: TERMS_VERSION });
   await expect(page.getByLabel('Código de verificación', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Verificar correo', exact: true })).toBeVisible();
 });

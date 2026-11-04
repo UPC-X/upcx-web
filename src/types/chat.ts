@@ -7,6 +7,8 @@ export interface ApiConversationSummary extends ApiConversation {
   seller_name: string;
   buyer_name: string;
   unread_count?: number;
+  contact_closed?: boolean;
+  blocked_by_me?: boolean;
 }
 export interface ApiMessage {
   id: string;
@@ -37,6 +39,10 @@ export interface ConversationSummary {
   createdAt: string;
   lastActivityAt: string;
   unreadCount: number;
+  /** A block or a deleted account ended the contact, without saying who blocked. */
+  contactClosed: boolean;
+  /** Whether the signed-in student is the one who blocked, the only side it may reveal. */
+  blockedByMe: boolean;
 }
 export interface Message {
   id: string;
@@ -45,6 +51,7 @@ export interface Message {
   content: string;
   createdAt: string;
   clientId?: string;
+  pending?: boolean;
 }
 export interface Conversation extends ConversationSummary {
   sellerId: string;
@@ -62,6 +69,9 @@ export interface Conversation extends ConversationSummary {
 }
 export function participantName(row: ConversationSummary, studentId: string) {
   return row.buyerId === studentId ? row.sellerName : row.buyerName;
+}
+export function participantId(row: Conversation, studentId: string) {
+  return row.buyerId === studentId ? row.sellerId : row.buyerId;
 }
 /** A deal of the conversation by id, from its history or the latest one. */
 export function findDeal(row: Conversation | null | undefined, id: string) {

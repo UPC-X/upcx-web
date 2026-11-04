@@ -1,5 +1,5 @@
 import { mockCommunication } from './helpers/communication';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 const png = readFileSync(resolve('e2e/fixtures/local-test.png'));
@@ -459,9 +459,8 @@ test('W12 failed private image has no public fallback and can retry storage fail
       : route.fulfill({ body: png, contentType: 'image/png' }),
   );
   await page.goto('/conversaciones/chat/evidencias');
-  await expect(page.getByRole('alert')).toContainText('El almacenamiento no está disponible');
-  await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
   await expect(page.getByAltText('Imagen de la evidencia compartida por Ana')).toBeVisible();
+  expect(calls).toBe(2);
   expect(publicCalls).toBe(0);
 });
 

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { marketplaceService, pendingConversation } from './marketplaceService';
+import { cachedListing, marketplaceService, pendingConversation } from './marketplaceService';
+import { onListingsChanged } from './listingChanges';
+import { currentStudent } from './authService';
 import { onUnauthorized, resetRuntimeConfigForTests, apiRequest } from './apiClient';
 const fetcher = vi.fn();
 const row = {
@@ -62,7 +64,7 @@ describe('real marketplace contract', () => {
       condition: 'used',
       price: 12.5,
       status: 'sold',
-      image: { src: 'https://api.example.test/api/images/image' },
+      image: { src: 'https://api.example.test/api/images/image?variant=thumb' },
     });
   });
   it('loads saved listings from API and uses PUT/DELETE for favorites', async () => {
@@ -284,5 +286,61 @@ describe('real marketplace contract', () => {
     });
     await expect(apiRequest('/listings')).rejects.toThrow('Expired');
     expect(expired).toHaveBeenCalledTimes(1);
+  });
+  describe('changes made by the student', () => {
+    const input = {
+      title: 'Libro',
+      description: 'Edited',
+      price: 12,
+      campus: 'Villa' as const,
+      category: 'Libros' as const,
+      condition: 'Usado' as const,
+      type: 'product' as const,
+      continuous: false,
+      imageIds: ['image'],
+    };
+    const changes = vi.fn<() => void>();
+    let stop: () => void;
+    beforeEach(() => {
+      changes.mockReset();
+      const listener = onListingsChanged(changes);
+      stop = () => void listener();
+      currentStudent.value = { id: 'student' } as never;
+    });
+    afterEach(() => {
+      stop();
+      currentStudent.value = null;
+    });
+    it('announces each one so remembered lists are read again', async () => {
+      fetcher.mockResolvedValue(ok(row));
+      await marketplaceService.publish(input);
+      await marketplaceService.update('listing', input);
+      await marketplaceService.setStatus('listing', 'paused');
+      await marketplaceService.withdraw('listing');
+      await marketplaceService.setFavorite('listing', true);
+      expect(changes).toHaveBeenCalledTimes(5);
+    });
+    it('announces nothing the API refused', async () => {
+      fetcher.mockResolvedValue({
+        ok: false,
+        status: 400,
+        statusText: 'Bad Request',
+        json: async () => ({ message: 'Refused' }),
+      });
+      await expect(marketplaceService.withdraw('listing')).rejects.toThrow();
+      await expect(marketplaceService.setFavorite('listing', true)).rejects.toThrow();
+      expect(changes).not.toHaveBeenCalled();
+    });
+    it('replaces the remembered copy with what the API answered', async () => {
+      fetcher.mockResolvedValueOnce(ok({ ...row, title: 'Before' }));
+      await marketplaceService.listing('listing');
+      expect(cachedListing('listing')?.title).toBe('Before');
+      fetcher.mockResolvedValueOnce(ok({ ...row, title: 'After' }));
+      await marketplaceService.update('listing', input);
+      expect(cachedListing('listing')?.title).toBe('After');
+      fetcher.mockResolvedValueOnce(ok(undefined));
+      await marketplaceService.setFavorite('listing', true);
+      expect(cachedListing('listing')?.saved).toBe(true);
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { mockCommunication } from './helpers/communication';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 const summary = {
   id: 'chat',
   listing_id: 'listing',
