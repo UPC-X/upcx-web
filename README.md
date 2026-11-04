@@ -39,7 +39,7 @@ El e2e necesita Chromium: `npx playwright install chromium`. La suite simulada c
 
 ## Coordinación y cierre
 
-Funciona con el contrato 0.9.0 de `upcx-api` y aprovecha lo que agrega 0.10.0. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
+Funciona con el contrato 0.9.0 de `upcx-api` y aprovecha lo que agrega 0.10.0, que es el que corre en producción y staging. La API decide las reglas; la web las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code`, que `src/i18n/apiErrorMessages.ts` traduce en es y en.
@@ -112,7 +112,7 @@ src/
 - Las rutas se descargan a demanda. Button, Dialog, InputText y Textarea son componentes propios; Dialog usa el modal nativo para enfocar y contener el teclado, con cierre localizado. PrimeVue y Aura salen de dependencias. Los 38 iconos usados se sirven en una fuente local de 6072 bytes con su licencia MIT. Una pestaña abierta antes de un despliegue, que pide una ruta cuyo archivo ya no existe, recarga una sola vez hacia esa ruta; sin conexión se queda donde está.
 - `npm run check:bundle` comprueba que el JavaScript necesario para acceso, incluidos sus imports estáticos, no supere 90 KiB Brotli. Los mensajes de cada área se descargan con su ruta; el inglés base se carga solo al elegirlo (o al abrir con ese idioma guardado). En producción, `scripts/precompile-i18n.ts` convierte los catálogos TypeScript a AST de Intlify y se usa el runtime sin compilador. Un cambio de idioma espera su catálogo sin perder el anterior si falla la descarga. Se sigue la [optimización oficial de Vue I18n](https://vue-i18n.intlify.dev/guide/advanced/optimization).
 
-DNS, buckets públicos y purga del CDN requieren la configuración descrita en el runbook de `upcx-api`; no se activan por tener el código. Las pruebas de carga y de red lenta de producción siguen pendientes. CI admite `workflow_dispatch` para verificar un commit que solo cambió documentación, además de las comprobaciones por push y PR.
+DNS, buckets públicos y purga del CDN siguen la configuración del runbook de `upcx-api`, activa en producción y staging desde el 3-nov-2026. Las pruebas de carga y de red lenta de producción siguen pendientes. CI admite `workflow_dispatch` para verificar un commit que solo cambió documentación, además de las comprobaciones por push y PR.
 
 Las mediciones locales y sus límites se registran en [docs/rendimiento.md](docs/rendimiento.md).
 

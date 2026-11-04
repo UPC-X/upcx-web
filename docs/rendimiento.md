@@ -1,6 +1,6 @@
 # Rendimiento web y landing
 
-Mediciones locales del 3 de noviembre de 2026, sin publicar ni cambiar DNS. Los datos de las pruebas son sintéticos.
+Mediciones locales del 3 de noviembre de 2026, con datos sintéticos, anteriores a publicar. El mismo día la web y la landing llegaron a producción; lo comprobado allí está en el [rendimiento de la API](https://github.com/UPC-X/upcx-api/blob/main/docs/rendimiento.md).
 
 ## JavaScript de acceso
 
