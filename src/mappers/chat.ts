@@ -46,5 +46,7 @@ export function mapMessage(row: ApiMessage): Message {
     content: row.content,
     createdAt: row.created_at,
     ...(row.client_id ? { clientId: row.client_id } : {}),
+    ...(row.image_id ? { hasPhoto: true } : {}),
+    ...(row.reply_to_id ? { replyToId: row.reply_to_id } : {}),
   };
 }

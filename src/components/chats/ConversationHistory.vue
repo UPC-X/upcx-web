@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Message } from '@/types/chat';
+import ChatPhoto from './ChatPhoto.vue';
 const props = defineProps<{ messages: Message[]; studentId: string; otherName: string }>();
 const emit = defineEmits<{ report: [messageId: string] }>();
 const { t, locale } = useI18n();
@@ -15,9 +16,15 @@ function time(date: string) {
     new Date(date),
   );
 }
+const byId = computed(() => new Map(props.messages.map((message) => [message.id, message])));
+function author(message: Message) {
+  return message.senderId === props.studentId ? t('chat.you') : props.otherName;
+}
 const rows = computed(() =>
   props.messages.map((message, index) => ({
     message,
+    // Undefined when the answered message is older than the loaded ones.
+    quoted: message.replyToId ? byId.value.get(message.replyToId) : undefined,
     day:
       index === 0 || day(message.createdAt) !== day(props.messages[index - 1]!.createdAt)
         ? day(message.createdAt)
@@ -57,9 +64,20 @@ watch(
         :data-message-id="row.message.id"
         :aria-busy="row.message.pending || undefined"
       >
-        <p>{{ row.message.content }}</p>
+        <blockquote v-if="row.message.replyToId" class="chat-quote">
+          <template v-if="row.quoted">
+            <cite>{{ author(row.quoted) }}</cite>
+            {{ row.quoted.content || t('chat.photo') }}
+          </template>
+          <template v-else>{{ t('chat.earlierMessage') }}</template>
+        </blockquote>
+        <ChatPhoto
+          v-if="row.message.hasPhoto && !row.message.pending"
+          :message-id="row.message.id"
+        />
+        <p v-if="row.message.content">{{ row.message.content }}</p>
         <footer>
-          <span>{{ row.message.senderId === studentId ? t('chat.you') : otherName }}</span
+          <span>{{ author(row.message) }}</span
           ><time :datetime="row.message.createdAt">{{
             row.message.pending ? t('chat.sending') : time(row.message.createdAt)
           }}</time

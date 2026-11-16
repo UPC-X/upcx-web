@@ -131,6 +131,36 @@
     overflow-wrap: anywhere;
     margin: 0;
   }
+  .chat-quote {
+    margin: 0 0 8px;
+    padding: 4px 8px;
+    border-left: 3px solid var(--upcx-primary);
+    border-radius: 6px;
+    background: rgb(255 255 255 / 60%);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .chat-quote cite {
+    display: block;
+    font-style: normal;
+    font-weight: 700;
+    color: var(--upcx-primary);
+  }
+  .chat-photo {
+    display: block;
+    margin: 0 0 8px;
+  }
+  .chat-photo img {
+    display: block;
+    max-width: min(100%, 280px);
+    max-height: 320px;
+    border-radius: 10px;
+    object-fit: cover;
+  }
+  .chat-message > .chat-photo--waiting {
+    color: var(--upcx-muted-foreground);
+  }
   .chat-message footer {
     display: flex;
     flex-wrap: wrap;

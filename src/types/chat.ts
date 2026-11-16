@@ -17,6 +17,8 @@ export interface ApiMessage {
   content: string;
   created_at: string;
   client_id?: string | null;
+  image_id?: string | null;
+  reply_to_id?: string | null;
 }
 export interface ApiConversationDetail extends ApiConversationSummary {
   seller_id: string;
@@ -52,6 +54,10 @@ export interface Message {
   createdAt: string;
   clientId?: string;
   pending?: boolean;
+  /** The message carries a private photo, read through /messages/{id}/photo. */
+  hasPhoto?: boolean;
+  /** The earlier message of the conversation this one answers. */
+  replyToId?: string;
 }
 export interface Conversation extends ConversationSummary {
   sellerId: string;
