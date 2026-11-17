@@ -152,7 +152,9 @@ test('send failure retains the draft, retry sends once and locale changes transl
     await route.fulfill({ json: { ...detail, messages } });
   });
   await page.goto('/conversaciones/chat');
-  await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeDisabled();
+  // Without words the round button records a voice note; with them it sends.
+  await expect(page.getByRole('button', { name: 'Grabar nota de voz', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toHaveCount(0);
   await page.getByLabel('Escribe un mensaje…', { exact: true }).fill('¿Sigue disponible?');
   await page.getByRole('button', { name: 'Enviar', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('No se pudo confirmar el envío');

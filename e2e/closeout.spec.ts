@@ -162,11 +162,11 @@ test('W13 confirm dialog, duplicate guard, one-party pending, polling and review
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 const inactive = {
-  proposed: 'Primero ambos deben aceptar el encuentro.',
+  proposed: 'Primero ambos deben aceptar el trato.',
   cancelled:
-    'Este acuerdo se canceló. El chat y las evidencias existentes se conservan; no permite confirmar entregas ni publicar reseñas.',
+    'Este acuerdo se canceló. El chat se conserva; no permite confirmar entregas ni publicar reseñas.',
   no_show:
-    'Este acuerdo se cerró por inasistencia. El chat y las evidencias existentes se conservan; no permite confirmar entregas ni publicar reseñas.',
+    'Este acuerdo se cerró por inasistencia. El chat se conserva; no permite confirmar entregas ni publicar reseñas.',
 };
 for (const [state, text] of Object.entries(inactive))
   test('W13 inactive ' + state, async ({ page }) => {
@@ -259,7 +259,7 @@ test('W13 reviews an earlier purchase of a continuous offer while a new one is c
   await page.getByRole('link', { name: 'Ver el acuerdo actual', exact: true }).click();
   await expect(page).toHaveURL(/\/conversaciones\/chat\/cierre$/);
   await expect(
-    page.getByText('Primero ambos deben aceptar el encuentro.', { exact: true }),
+    page.getByText('Primero ambos deben aceptar el trato.', { exact: true }),
   ).toBeVisible();
 });
 for (const status of [400, 401, 403, 404, 409])

@@ -6,8 +6,9 @@ export type DealEventType =
 export interface DealInput {
   price: number;
   campus: Campus;
-  meetingPoint: string;
-  meetingAt: string;
+  /** Where and when are optional: without them the deal closes on the price alone. */
+  meetingPoint?: string;
+  meetingAt?: string;
 }
 export interface ApiDealEvent {
   id: string;
@@ -23,8 +24,10 @@ export interface ApiDeal {
   conversation_id: string;
   price: number;
   campus: Campus;
-  meeting_point: string;
-  meeting_at: string;
+  meeting_point: string | null;
+  meeting_at: string | null;
+  /** When both accepted; a deal without a time expires a week after it. */
+  agreed_at?: string | null;
   buyer_accepted: boolean;
   seller_accepted: boolean;
   buyer_confirmed: boolean;
@@ -50,8 +53,8 @@ export interface Deal {
   conversationId: string;
   price: number;
   campus: Campus;
-  meetingPoint: string;
-  meetingAt: string;
+  meetingPoint: string | null;
+  meetingAt: string | null;
   buyerConfirmed: boolean;
   sellerConfirmed: boolean;
   buyerAccepted: boolean;
@@ -71,6 +74,8 @@ export function isOpenDeal(deal: Pick<Deal, 'status'> | null | undefined) {
 export interface DealDraft {
   price: string;
   campus: string;
+  /** Whether the proposal fixes a place and a time; only then can a no-show be reported. */
+  withMeeting: boolean;
   meetingPoint: string;
   date: string;
   time: string;

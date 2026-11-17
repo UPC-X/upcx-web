@@ -3,13 +3,11 @@ import { i18n } from '@/i18n';
 import { apiErrorKey, installApiErrorMessages } from './apiErrorMessages';
 import { installCloseoutMessages } from './closeoutMessages';
 import { installDealMessages } from './dealMessages';
-import { installPaymentEvidenceMessages } from './paymentEvidenceMessages';
 import { installSafetyMessages } from './safetyMessages';
 installApiErrorMessages();
 installSafetyMessages();
 installDealMessages();
 installCloseoutMessages();
-installPaymentEvidenceMessages();
 /** Every leaf key of a message tree, as dotted paths. */
 function keys(tree: unknown, prefix = ''): string[] {
   if (typeof tree !== 'object' || tree === null) return [prefix];
@@ -20,7 +18,7 @@ function keys(tree: unknown, prefix = ''): string[] {
 const messages = (locale: 'es_419' | 'en_US') =>
   i18n.global.getLocaleMessage(locale) as Record<string, unknown>;
 describe('transaction messages', () => {
-  it.each(['api', 'deal', 'closeout', 'evidence', 'safety', 'deletion', 'termsGate'])(
+  it.each(['api', 'deal', 'closeout', 'safety', 'deletion', 'termsGate'])(
     'has the same %s texts in Spanish and English',
     (namespace) => {
       const es = keys(messages('es_419')[namespace]).sort();

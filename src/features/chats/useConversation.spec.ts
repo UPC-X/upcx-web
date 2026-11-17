@@ -10,6 +10,7 @@ vi.mock('@/services/chatService', () => ({
     conversation: vi.fn(),
     messages: vi.fn(),
     send: vi.fn(),
+    attach: vi.fn(),
     markRead: vi.fn(),
   },
 }));
@@ -266,6 +267,7 @@ describe('conversation lifecycle', () => {
       'hello',
       expect.any(AbortSignal),
       expect.any(String),
+      undefined,
     );
     expect(state.draft.value).toBe('');
   });
@@ -422,5 +424,66 @@ describe('conversation lifecycle', () => {
     vi.mocked(chatService.conversation).mockResolvedValueOnce(null as never);
     await state.load(true);
     expect(chatService.forgetValidator).not.toHaveBeenCalled();
+  });
+
+  it('answers a message: the reply names it and the answer clears it', async () => {
+    const state = start();
+    await state.load();
+    vi.mocked(chatService.send).mockResolvedValue({
+      id: 'answer',
+      conversationId: 'chat',
+      senderId: 'buyer',
+      content: 'Sí',
+      createdAt: '2026-10-08T10:05:00Z',
+      replyToId: 'question',
+    });
+    state.replyingTo.value = { ...row(['question']).messages[0]! };
+    state.draft.value = 'Sí';
+    expect(await state.send()).toBe(true);
+    expect(chatService.send).toHaveBeenCalledWith(
+      'chat',
+      'Sí',
+      expect.any(AbortSignal),
+      expect.any(String),
+      'question',
+    );
+    expect(state.replyingTo.value).toBeNull();
+  });
+  it('keeps one key per photo or voice note across retries and only offers a retry that can help', async () => {
+    const state = start();
+    await state.load();
+    const voice = new Blob(['ogg'], { type: 'audio/ogg' });
+    vi.mocked(chatService.attach).mockRejectedValueOnce(new TypeError('offline'));
+    expect(await state.sendAttachment('voice-notes', voice, { durationMs: '4200' })).toBe(false);
+    expect(state.failedAttachment.value).toMatchObject({ kind: 'voice-notes', retryable: true });
+    vi.mocked(chatService.attach).mockResolvedValueOnce({
+      id: 'voice',
+      conversationId: 'chat',
+      senderId: 'buyer',
+      content: '',
+      createdAt: '2026-10-08T10:06:00Z',
+      hasVoice: true,
+      voiceDurationMs: 4200,
+    });
+    expect(await state.retryAttachment()).toBe(true);
+    const [first, second] = vi.mocked(chatService.attach).mock.calls;
+    expect(second![3]).toEqual(first![3]);
+    expect(first![3]).toMatchObject({ durationMs: '4200', clientId: expect.any(String) });
+    expect(state.failedAttachment.value).toBeNull();
+    expect(state.conversation.value?.messages.at(-1)).toMatchObject({
+      id: 'voice',
+      hasVoice: true,
+    });
+
+    vi.mocked(chatService.attach).mockRejectedValueOnce(
+      new ApiError('Invalid', 400, 'image.format_invalid'),
+    );
+    expect(await state.sendAttachment('photos', new Blob(['x'], { type: 'image/jpeg' }))).toBe(
+      false,
+    );
+    expect(state.failedAttachment.value).toMatchObject({
+      code: 'image.format_invalid',
+      retryable: false,
+    });
   });
 });

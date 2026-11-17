@@ -19,6 +19,8 @@ export interface ApiMessage {
   client_id?: string | null;
   image_id?: string | null;
   reply_to_id?: string | null;
+  voice_note_id?: string | null;
+  voice_duration_ms?: number | null;
 }
 export interface ApiConversationDetail extends ApiConversationSummary {
   seller_id: string;
@@ -58,6 +60,9 @@ export interface Message {
   hasPhoto?: boolean;
   /** The earlier message of the conversation this one answers. */
   replyToId?: string;
+  /** The message is a private voice note, heard through /messages/{id}/voice. */
+  hasVoice?: boolean;
+  voiceDurationMs?: number;
 }
 export interface Conversation extends ConversationSummary {
   sellerId: string;

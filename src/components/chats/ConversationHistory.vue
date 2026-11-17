@@ -3,8 +3,15 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Message } from '@/types/chat';
 import ChatPhoto from './ChatPhoto.vue';
-const props = defineProps<{ messages: Message[]; studentId: string; otherName: string }>();
-const emit = defineEmits<{ report: [messageId: string] }>();
+import ChatVoice from './ChatVoice.vue';
+const props = defineProps<{
+  messages: Message[];
+  studentId: string;
+  otherName: string;
+  /** False once the contact closed: what was said stays readable, but nobody answers it. */
+  canReply?: boolean;
+}>();
+const emit = defineEmits<{ report: [messageId: string]; reply: [message: Message] }>();
 const { t, locale } = useI18n();
 const history = ref<HTMLElement>();
 const language = computed(() => (locale.value === 'en_US' ? 'en-US' : 'es-PE'));
@@ -67,7 +74,7 @@ watch(
         <blockquote v-if="row.message.replyToId" class="chat-quote">
           <template v-if="row.quoted">
             <cite>{{ author(row.quoted) }}</cite>
-            {{ row.quoted.content || t('chat.photo') }}
+            {{ row.quoted.content || t(row.quoted.hasVoice ? 'chat.voiceNote' : 'chat.photo') }}
           </template>
           <template v-else>{{ t('chat.earlierMessage') }}</template>
         </blockquote>
@@ -75,12 +82,26 @@ watch(
           v-if="row.message.hasPhoto && !row.message.pending"
           :message-id="row.message.id"
         />
+        <ChatVoice
+          v-if="row.message.hasVoice && !row.message.pending"
+          :message-id="row.message.id"
+          :duration-ms="row.message.voiceDurationMs ?? 0"
+        />
         <p v-if="row.message.content">{{ row.message.content }}</p>
         <footer>
           <span>{{ author(row.message) }}</span
           ><time :datetime="row.message.createdAt">{{
             row.message.pending ? t('chat.sending') : time(row.message.createdAt)
           }}</time
+          ><button
+            v-if="canReply && !row.message.pending"
+            type="button"
+            class="chat-message-report chat-message-reply"
+            :aria-label="t('chat.reply')"
+            :title="t('chat.reply')"
+            @click="emit('reply', row.message)"
+          >
+            <i class="pi pi-reply" aria-hidden="true" /></button
           ><button
             v-if="row.message.senderId !== studentId"
             type="button"

@@ -56,6 +56,11 @@ export async function prepareImage(file: File, sizes: { max: number; quality: nu
     release();
   }
 }
+/** A chat photo travels whole but reduced and without metadata; it has no thumbnail. */
+export async function prepareChatPhoto(file: File) {
+  const [full] = await prepareImage(file, [{ max: 1600, quality: 0.8 }]);
+  return full!;
+}
 export async function prepareListingPhoto(file: File) {
   const [full, thumb] = await prepareImage(file, [
     { max: 1600, quality: 0.8 },

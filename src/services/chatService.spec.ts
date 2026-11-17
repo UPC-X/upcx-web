@@ -152,4 +152,41 @@ describe('real chat API contract', () => {
     await chatService.conversation('chat', undefined, false);
     expect(fetcher.mock.calls.at(-1)![1].headers.get('If-None-Match')).toBeNull();
   });
+
+  it('sends a reply with its message and a voice note as a form with its length', async () => {
+    fetcher.mockResolvedValueOnce(
+      ok({ ...detail.messages[0], id: 'answer', reply_to_id: 'message' }),
+    );
+    const answer = await chatService.send('chat', 'Sí', undefined, 'key-1', 'message');
+    expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual({
+      content: 'Sí',
+      clientId: 'key-1',
+      replyTo: 'message',
+    });
+    expect(answer).toMatchObject({ id: 'answer', replyToId: 'message' });
+
+    fetcher.mockResolvedValueOnce(
+      ok({
+        ...detail.messages[0],
+        id: 'voice',
+        content: '',
+        voice_note_id: 'v',
+        voice_duration_ms: 4200,
+      }),
+    );
+    const voice = await chatService.attach(
+      'chat',
+      'voice-notes',
+      new Blob(['webm'], { type: 'audio/webm;codecs=opus' }),
+      { durationMs: '4200', clientId: 'key-2' },
+    );
+    const [url, init] = fetcher.mock.calls[2]!;
+    expect(url).toMatch(/\/api\/conversations\/chat\/voice-notes$/);
+    expect(init.method).toBe('POST');
+    const form = init.body as FormData;
+    expect(form.get('durationMs')).toBe('4200');
+    expect(form.get('clientId')).toBe('key-2');
+    expect((form.get('file') as File).name).toBe('nota.webm');
+    expect(voice).toMatchObject({ id: 'voice', hasVoice: true, voiceDurationMs: 4200 });
+  });
 });

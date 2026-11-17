@@ -18,12 +18,12 @@ const es = {
     payments: {
       question: '¿UPC-X procesa los pagos?',
       answer:
-        'No. El pago se realiza fuera de UPC-X mediante el canal que acuerden. La plataforma no procesa, verifica ni garantiza pagos. Una evidencia compartida no acredita por sí sola una transferencia.',
+        'No. El pago se realiza fuera de UPC-X mediante el canal que acuerden. La plataforma no procesa, verifica ni garantiza pagos. Un comprobante compartido no acredita por sí solo una transferencia.',
     },
     meetings: {
       question: '¿Dónde coordinamos la entrega?',
       answer:
-        'En un punto concurrido del campus del aviso, como la biblioteca, cafetería o rotonda. Confirmen sede, lugar, fecha y hora en la conversación. Una persona propone el encuentro y la otra lo acepta; al quedar acordado, el aviso se reserva. Solo confirmen la entrega cuando la hayan realizado o recibido.',
+        'En un punto concurrido del campus del aviso, como la biblioteca, cafetería o rotonda. Una persona propone el trato con su precio y la otra lo acepta; al quedar acordado, el aviso se reserva. Lugar y hora pueden fijarse en el trato o conversarse en el chat; solo con hora se puede reportar una inasistencia. Solo confirmen la entrega cuando la hayan realizado o recibido.',
     },
     identity: {
       question: '¿Quién puede usar UPC-X y qué significa correo UPC verificado?',
@@ -61,9 +61,9 @@ const es = {
         'Desde Perfil → Datos y preferencias → Eliminar mi cuenta, con un código enviado a tu correo. Antes debes cancelar o completar tus acuerdos abiertos. La página Eliminar cuenta explica qué se borra y qué se conserva, y qué hacer si ya no tienes acceso a tu correo.',
     },
     evidence: {
-      question: '¿Cómo comparto una evidencia de pago y quién puede verla?',
+      question: '¿Cómo comparto un comprobante de pago y quién puede verlo?',
       answer:
-        'Desde una conversación con un acuerdo aceptado y el aviso reservado para ese acuerdo, abre Evidencias. Puedes adjuntar JPEG o PNG de hasta 5 MB y 20 megapíxeles, revisar la imagen y confirmar. Ambos participantes pueden consultarla, incluso después de cancelar o completar el acuerdo. Adjuntar una imagen no confirma un pago. No compartas contraseñas, PIN ni documentos de identidad.',
+        'Envíalo como foto en la conversación: es privada para ustedes dos y queda en el chat. Puedes adjuntar JPEG o PNG de hasta 5 MB y 20 megapíxeles. Adjuntar una imagen no confirma un pago. No compartas contraseñas, PIN ni documentos de identidad.',
     },
   },
   supportTitle: '¿Necesitas más ayuda?',
@@ -121,12 +121,12 @@ const en = {
     payments: {
       question: 'Does UPC-X process payments?',
       answer:
-        'No. Payment takes place outside UPC-X through the channel you agree on. The platform does not process, verify or guarantee payments. A shared image does not prove a transfer on its own.',
+        'No. Payment takes place outside UPC-X through the channel you agree on. The platform does not process, verify or guarantee payments. A shared receipt does not prove a transfer on its own.',
     },
     meetings: {
       question: 'Where do we arrange the hand-off?',
       answer:
-        'In a busy area of the campus on the listing, such as the library, cafeteria or courtyard. Confirm the campus, meeting point, date and time in the conversation. One person proposes the meeting and the other accepts it; once agreed, the listing is reserved. Only confirm delivery after you have handed over or received the item.',
+        'In a busy area of the campus on the listing, such as the library, cafeteria or courtyard. One person proposes the deal with its price and the other accepts it; once agreed, the listing is reserved. The place and time can be set in the deal or talked over in the chat; only with a time can a no-show be reported. Only confirm delivery after you have handed over or received the item.',
     },
     identity: {
       question: 'Who can use UPC-X and what does verified UPC email mean?',
@@ -164,9 +164,9 @@ const en = {
         'From Profile → Details and preferences → Delete my account, with a code sent to your email. First cancel or complete your open agreements. The Delete account page explains what is deleted and what is kept, and what to do if you no longer have access to your email.',
     },
     evidence: {
-      question: 'How do I share payment evidence and who can see it?',
+      question: 'How do I share a payment receipt and who can see it?',
       answer:
-        'From a conversation with an accepted agreement and the listing reserved for that agreement, open Evidence. Attach a JPEG or PNG of up to 5 MB and 20 megapixels, preview it and confirm. Both participants can view it, including after the agreement is cancelled or completed. Attaching an image does not confirm payment. Do not share passwords, PINs or identity documents.',
+        'Send it as a photo in the conversation: it is private to the two of you and stays in the chat. You can attach a JPEG or PNG of up to 5 MB and 20 megapixels. Attaching an image does not confirm payment. Do not share passwords, PINs or identity documents.',
     },
   },
   supportTitle: 'Need more help?',

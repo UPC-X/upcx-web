@@ -3,11 +3,21 @@ import { validateDeal, dealInput, meetingDate, validateCancellation } from './va
 const valid = () => ({
   price: '12.50',
   campus: 'Villa',
+  withMeeting: true,
   meetingPoint: ' Biblioteca ',
   date: '2099-12-01',
   time: '15:30',
 });
 describe('meeting proposal validation', () => {
+  it('closes a deal on its price alone and leaves place and time out of it', () => {
+    const draft = { ...valid(), withMeeting: false, meetingPoint: '', date: '', time: '' };
+    expect(validateDeal(draft, 'Villa')).toEqual({});
+    expect(dealInput(draft)).toEqual({ price: 12.5, campus: 'Villa' });
+    // A past time kept in the form does not matter once the meeting is off.
+    expect(
+      validateDeal({ ...valid(), withMeeting: false }, 'Villa', Date.parse('2100-01-01')),
+    ).toEqual({});
+  });
   it('serializes only OpenAPI fields and converts local time to an offset-aware instant', () => {
     expect(validateDeal(valid(), 'Villa')).toEqual({});
     expect(dealInput(valid())).toEqual({

@@ -86,10 +86,10 @@ export const router = createRouter({
       meta: { requiresSession: true },
     },
     {
+      // Payment evidence now travels as a chat photo; old links open the closeout of the same deal.
       path: '/conversaciones/:id/evidencias',
       name: 'conversation-evidences',
-      component: ChatsView,
-      meta: { requiresSession: true },
+      redirect: (to) => ({ name: 'conversation-closeout', params: to.params, query: to.query }),
     },
     {
       path: '/conversaciones/:id/cierre',
