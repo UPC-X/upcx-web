@@ -15,7 +15,7 @@ const es = {
     meeting_passed: 'La fecha del encuentro ya pasó. Reprográmalo o cancélalo.',
     not_agreed: 'Primero ambos deben aceptar el encuentro.',
     attempts_exhausted:
-      'Esta conversación alcanzó el límite de encuentros que no se concretaron y ya no admite propuestas.',
+      'Esta conversación alcanzó el límite de tratos que no se concretaron y ya no admite propuestas.',
     id_required:
       'Esta conversación tiene varios acuerdos. Recarga la página y vuelve a intentarlo.',
     terms_changed: 'Las condiciones cambiaron. Revisa la nueva propuesta antes de aceptarla.',
@@ -107,7 +107,7 @@ const en = {
     meeting_passed: 'The meeting time has passed. Reschedule or cancel it.',
     not_agreed: 'Both people must accept the meeting first.',
     attempts_exhausted:
-      'This conversation reached the limit of meetings that fell through and takes no more proposals.',
+      'This conversation reached the limit of deals that fell through and takes no more proposals.',
     id_required: 'This conversation has several agreements. Reload the page and try again.',
     terms_changed: 'The terms changed. Review the new proposal before accepting it.',
     no_show_too_early: 'You can report a no-show once the waiting time after the meeting is over.',

@@ -83,8 +83,7 @@ const es = {
     confirmed: 'Entrega confirmada por {name}',
     cancelled: 'Cancelado por {name}',
     no_show_reported: 'Inasistencia declarada por {name}',
-    expired:
-      'Cancelado por {name}: nadie confirmó la entrega en los siete días posteriores al encuentro',
+    expired: 'Cancelado por {name}: nadie confirmó la entrega en siete días',
   },
   you: 'ti',
   system: 'UPC-X',
@@ -146,7 +145,7 @@ const en = {
   cancel: 'Cancel agreement',
   confirmCancel: 'Cancel this agreement?',
   cancelDescription:
-    'If this agreement reserved the listing, cancelling releases that reservation. You can then propose another meeting in this conversation.',
+    'If this agreement reserved the listing, cancelling releases that reservation. You can then propose another deal in this conversation.',
   reason: 'Reason (optional)',
   reasonHint: 'The other person will see it in the agreement steps. Up to 300 characters.',
   reasonError: 'Write a reason of up to 300 characters.',
@@ -179,12 +178,12 @@ const en = {
   rules:
     'Each conversation has at most one open agreement. If it is cancelled or falls through, you can propose another, up to three that fall through.',
   attemptsLeft:
-    'You can propose another meeting. 1 attempt is left before the conversation stops taking proposals. | You can propose another meeting. {count} attempts are left before the conversation stops taking proposals.',
+    'You can propose another deal. 1 attempt is left before the conversation stops taking proposals. | You can propose another deal. {count} attempts are left before the conversation stops taking proposals.',
   attemptsExhausted:
-    'This conversation reached the limit of meetings that fell through and takes no more proposals.',
+    'This conversation reached the limit of deals that fell through and takes no more proposals.',
   again: 'This is a continuous offer: you can coordinate another purchase in this conversation.',
   completedHint: 'Check the delivery and reviews in Manage delivery.',
-  unavailable: 'The listing is unavailable for another meeting proposal.',
+  unavailable: 'The listing is unavailable for another deal.',
   steps: 'Agreement steps',
   events: {
     proposed: 'Proposed by {name}',
@@ -193,7 +192,7 @@ const en = {
     confirmed: 'Delivery confirmed by {name}',
     cancelled: 'Cancelled by {name}',
     no_show_reported: 'No-show reported by {name}',
-    expired: 'Cancelled by {name}: nobody confirmed the delivery within seven days of the meeting',
+    expired: 'Cancelled by {name}: nobody confirmed the delivery within seven days',
   },
   you: 'you',
   system: 'UPC-X',
