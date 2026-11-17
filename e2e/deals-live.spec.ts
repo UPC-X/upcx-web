@@ -85,7 +85,7 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     await expect(b.locator('.chat-message')).toContainText('Hola, coordinemos');
     for (const body of [
       { ...input, price: -1 },
-      { ...input, meetingPoint: ' ' },
+      { ...input, meetingPoint: 'x'.repeat(201) },
       { ...input, campus: 'Villa' },
       { ...input, meetingAt: '2000-01-01T00:00:00Z' },
     ]) {

@@ -61,6 +61,8 @@ export interface Deal {
   sellerAccepted: boolean;
   status: DealStatus;
   revision: number;
+  /** When both accepted; null while proposed or if nobody ever accepted it. */
+  agreedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   holdsReservation: boolean;

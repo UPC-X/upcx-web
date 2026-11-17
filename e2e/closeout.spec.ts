@@ -262,6 +262,23 @@ test('W13 reviews an earlier purchase of a continuous offer while a new one is c
     page.getByText('Primero ambos deben aceptar el trato.', { exact: true }),
   ).toBeVisible();
 });
+test('W13 dates an earlier purchase without a meeting time by its agreement', async ({ page }) => {
+  // A deal closed on the price alone has no meeting: the day both accepted it names it.
+  const old = {
+    ...delivered,
+    id: 'old',
+    meeting_point: null,
+    meeting_at: null,
+    agreed_at: '2026-10-02T15:00:00Z',
+  };
+  const next = { ...deal, id: 'next', status: 'proposed', holds_reservation: false };
+  const offer = { listing_status: 'available', continuous: true };
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: withDeal(next, offer, [old]) }),
+  );
+  await page.goto('/conversaciones/chat/cierre?acuerdo=old');
+  await expect(page.getByText(/Estás viendo el acuerdo del 2 de octubre de 2026/)).toBeVisible();
+});
 for (const status of [400, 401, 403, 404, 409])
   test('W13 confirmation error ' + status, async ({ page }) => {
     let current: object = detail;

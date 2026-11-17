@@ -24,6 +24,7 @@ export function mapDeal(row: ApiDeal): Deal {
     sellerAccepted: row.seller_accepted,
     status: row.status,
     revision: row.revision,
+    agreedAt: row.agreed_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     holdsReservation: row.holds_reservation,
