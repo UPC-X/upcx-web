@@ -498,3 +498,18 @@
     transform: scaleX(-1);
   }
 }
+@layer app {
+  /* Under a message with a phone number: it forbids nothing, it says what stays behind outside UPC-X. */
+  .chat-outside-note {
+    width: fit-content;
+    max-width: 85%;
+    margin: -12px 0 18px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--upcx-muted-foreground);
+  }
+  .chat-outside-note--sent {
+    margin-left: auto;
+    text-align: right;
+  }
+}

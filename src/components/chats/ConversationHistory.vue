@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import type { Message } from '@/types/chat';
 import ChatPhoto from './ChatPhoto.vue';
 import ChatVoice from './ChatVoice.vue';
+import { mentionsPhone } from '@/features/chats/phoneMention';
 const props = defineProps<{
   messages: Message[];
   studentId: string;
@@ -114,6 +115,13 @@ watch(
           </button>
         </footer>
       </article>
+      <p
+        v-if="mentionsPhone(row.message.content)"
+        class="chat-outside-note"
+        :class="{ 'chat-outside-note--sent': row.message.senderId === studentId }"
+      >
+        {{ t('chat.outsideNote') }}
+      </p>
     </template>
     <p v-if="messages.length >= 200" class="chat-muted">{{ t('chat.recent') }}</p>
   </div>
