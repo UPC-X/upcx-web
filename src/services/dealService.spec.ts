@@ -100,6 +100,8 @@ describe('real deal contract', () => {
       sellerAccepted: false,
       status: 'proposed',
       revision: 2,
+      // A proposal nobody accepted yet has no agreement date.
+      agreedAt: null,
       createdAt: record.created_at,
       updatedAt: record.updated_at,
       holdsReservation: false,
