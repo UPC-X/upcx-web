@@ -64,7 +64,7 @@ Funciona con el contrato 0.12.0 de `upcx-api`, que agrega el trato sin lugar ni 
 - Los avisos vendidos o retirados se pueden republicar: se revisa un borrador precargado y se crea otro aviso con las mismas imágenes. Se admite precio 0 en publicación, edición y coordinación.
 - El detalle del vendedor muestra las ventas y los avisos activos exactos de su perfil público.
 - En mi reputación se muestra `completed_deals_count` (compras y ventas completadas, sin inferirlo de páginas del historial) y el porcentaje de reseñas de 4 o 5 estrellas sobre el total. Sin reseñas se muestra el estado vacío.
-- El vendedor puede revisar y confirmar que compartirá su número de pago como un mensaje privado. Usa el envío existente con `clientId` y conserva el borrador del chat. Solo se comparten números de 9 dígitos; los números legados sin cambiar pueden conservarse al editar otros datos, pero deben actualizarse para compartirlos.
+- El chat no ofrece compartir el número de pago, igual que la app: si un mensaje contiene algo con forma de celular peruano (9 dígitos que empiezan por 9, con o sin separadores), debajo aparece «Fuera de UPC-X no hay reseñas, apartado ni reportes.». La nota no bloquea el envío. El número del perfil se conserva y la API no cambia.
 - Los errores HTTP conservan `Retry-After` y `X-Request-Id` para esperar ante cuotas y correlacionar fallos. Los títulos del navegador siguen el idioma seleccionado.
 
 ## Reportes y soporte

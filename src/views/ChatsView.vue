@@ -4,8 +4,6 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import Button from '@/components/ui/Button.vue';
 import Textarea from '@/components/ui/Textarea.vue';
-import Dialog from '@/components/ui/Dialog.vue';
-import { PAYMENT_PHONE } from '@/features/profile/useAccountForm';
 import AppShell from '@/layouts/AppShell.vue';
 import ConversationHistory from '@/components/chats/ConversationHistory.vue';
 import ConversationContext from '@/components/chats/ConversationContext.vue';
@@ -82,17 +80,6 @@ function openSafety(messageId = '') {
   reportedMessage.value = messageId;
   safetyOpen.value = true;
 }
-const sharePhoneDialog = ref(false);
-const sellerCanShare = computed(() => conversation.value?.sellerId === studentId);
-const paymentPhone = computed(() => currentStudent.value?.payment_phone?.trim() ?? '');
-const validPaymentPhone = computed(() => PAYMENT_PHONE.test(paymentPhone.value));
-async function sharePaymentPhone() {
-  if (!sellerCanShare.value || !validPaymentPhone.value) return;
-  if (await send(t('chat.paymentPhoneMessage', { phone: paymentPhone.value }))) {
-    sharePhoneDialog.value = false;
-    void inbox.load();
-  }
-}
 const canSend = computed(
   () =>
     !!conversation.value &&
@@ -120,11 +107,14 @@ function initials(name: string) {
     .map((part) => part[0])
     .join('');
 }
+// No-break spaces keep «5:09 a. m.» whole in the narrow inbox column.
 function activity(date: string) {
   return new Intl.DateTimeFormat(locale.value === 'en_US' ? 'en-US' : 'es-PE', {
     dateStyle: 'short',
     timeStyle: 'short',
-  }).format(new Date(date));
+  })
+    .format(new Date(date))
+    .replace(/ /g, ' ');
 }
 async function submit() {
   if (await send()) void inbox.load();
@@ -418,18 +408,6 @@ onMounted(() => {
             />
           </div>
           <form v-else class="chat-composer" @submit.prevent="submit">
-            <template v-if="sellerCanShare">
-              <Button
-                v-if="validPaymentPhone"
-                :label="t('chat.sharePaymentPhone')"
-                severity="secondary"
-                :disabled="sending || mutating"
-                @click="sharePhoneDialog = true"
-              />
-              <RouterLink v-else :to="{ name: 'profile', query: { section: 'preferencias' } }">{{
-                t('chat.configurePaymentPhone')
-              }}</RouterLink>
-            </template>
             <div v-if="replyingTo" class="chat-replying">
               <p>
                 <strong>{{ t('chat.replyingTo', { name: authorOf(replyingTo) }) }}</strong
@@ -573,36 +551,5 @@ onMounted(() => {
       :message-id="reportedMessage"
       @block-change="load(true)"
     />
-    <Dialog
-      v-model:visible="sharePhoneDialog"
-      modal
-      :header="t('chat.sharePaymentPhone')"
-      :style="{ width: 'min(92vw, 32rem)' }"
-    >
-      <p>
-        {{
-          t('chat.sharePaymentPhoneConfirm', {
-            phone: validPaymentPhone ? paymentPhone : '',
-            name: otherName,
-          })
-        }}
-      </p>
-      <p>{{ t('chat.paymentDescription') }}</p>
-      <p v-if="sendError" role="alert">{{ t('chat.sendError') }}</p>
-      <template #footer>
-        <Button
-          :label="t('chat.cancelShare')"
-          severity="secondary"
-          :disabled="sending"
-          @click="sharePhoneDialog = false"
-        />
-        <Button
-          :label="t('chat.sharePaymentPhone')"
-          :disabled="!validPaymentPhone || sending || mutating"
-          :loading="sending"
-          @click="sharePaymentPhone"
-        />
-      </template>
-    </Dialog>
   </AppShell>
 </template>
