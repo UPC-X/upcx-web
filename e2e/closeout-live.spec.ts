@@ -375,7 +375,8 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
       .getByRole('link', { name: 'Reseñar esta entrega', exact: true })
       .click();
     await expect(b).toHaveURL(new RegExp('/cierre[?]acuerdo=' + purchase + '$'));
-    await expect(b.getByText('Estás viendo un acuerdo anterior.', { exact: true })).toBeVisible();
+    // A deal without a meeting time is dated by its agreement.
+    await expect(b.getByText(/Estás viendo el acuerdo del/)).toBeVisible();
     await b.getByRole('radio', { name: '3 estrellas', exact: true }).check();
     await b.getByRole('button', { name: 'Enviar reseña', exact: true }).click();
     await expect(b.getByText('Tu reseña fue enviada', { exact: true })).toBeVisible();
