@@ -133,6 +133,11 @@ describe('rescheduling an open agreement', () => {
 describe('agreement actions', () => {
   it('validates before posting and applies the real response without optimistic state', async () => {
     const { state, chat } = start();
+    state.draft.withMeeting = true;
+    await nextTick();
+    // Fixing a meeting proposes tomorrow at noon.
+    expect(state.draft.time).toBe('12:00');
+    state.draft.date = '';
     await state.run('propose');
     expect(dealService.propose).not.toHaveBeenCalled();
     expect(state.errors.value.meetingAt).toBe('futureError');
@@ -153,6 +158,29 @@ describe('agreement actions', () => {
     expect(state.canPropose.value).toBe(false);
     expect(state.canAccept.value).toBe(false);
     expect(state.canCancel.value).toBe(true);
+  });
+  it('closes a deal on its price alone: no no-show, no passed meeting, and a change keeps it so', async () => {
+    const { state, chat } = start();
+    vi.mocked(dealService.propose).mockResolvedValue(withDeals([agreement()]));
+    expect(await state.run('propose')).toBe(true);
+    expect(vi.mocked(dealService.propose).mock.calls[0]![1]).toEqual({
+      price: 20,
+      campus: 'Villa',
+    });
+    const priceOnly = {
+      ...agreement(),
+      status: 'agreed' as const,
+      sellerAccepted: true,
+      meetingPoint: null,
+      meetingAt: null,
+    };
+    chat.conversation.value = withDeals([priceOnly]);
+    expect(state.meetingPassed.value).toBe(false);
+    expect(state.noShowFrom.value).toBeNull();
+    expect(state.canReportNoShow.value).toBe(false);
+    state.startReschedule();
+    expect(state.draft.withMeeting).toBe(false);
+    expect(state.draft.meetingPoint).toBe('');
   });
   it('lets only the counterpart accept, naming the deal and the revision on screen', async () => {
     const { state, chat } = start('seller');
@@ -231,6 +259,7 @@ describe('agreement actions', () => {
     expect(state.draft).toEqual({
       price: '18',
       campus: 'Villa',
+      withMeeting: false,
       meetingPoint: 'Biblioteca',
       date: '',
       time: '',

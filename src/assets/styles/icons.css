@@ -95,8 +95,14 @@
 .pi-lock:before {
   content: '\e95f';
 }
+.pi-microphone:before {
+  content: '\e9fa';
+}
 .pi-pencil:before {
   content: '\e942';
+}
+.pi-play:before {
+  content: '\e9b3';
 }
 .pi-plus:before {
   content: '\e90d';
@@ -106,6 +112,9 @@
 }
 .pi-refresh:before {
   content: '\e938';
+}
+.pi-reply:before {
+  content: '\e9a7';
 }
 .pi-search:before {
   content: '\e908';
@@ -136,6 +145,9 @@
 }
 .pi-times:before {
   content: '\e90b';
+}
+.pi-trash:before {
+  content: '\e93d';
 }
 .pi-upload:before {
   content: '\e934';

@@ -26,4 +26,16 @@ describe('mapMessage', () => {
     expect(message.replyToId).toBe('m0');
     expect(JSON.stringify(message)).not.toContain('img-1');
   });
+
+  it('marks a voice note with its length and without its storage id', () => {
+    const message = mapMessage({
+      ...row,
+      content: '',
+      voice_note_id: 'voice-1',
+      voice_duration_ms: 4200,
+    });
+    expect(message).toMatchObject({ hasVoice: true, voiceDurationMs: 4200 });
+    expect(message.hasPhoto).toBeUndefined();
+    expect(JSON.stringify(message)).not.toContain('voice-1');
+  });
 });

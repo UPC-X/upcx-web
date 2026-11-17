@@ -25,20 +25,26 @@ export function validateDeal(draft: DealDraft, campus: Campus, now = Date.now())
     errors.price = 'priceError';
   if (!campuses.includes(draft.campus as Campus)) errors.campus = 'campusError';
   else if (draft.campus !== campus) errors.campus = 'campusMismatch';
-  if (!draft.meetingPoint.trim() || draft.meetingPoint.trim().length > 200)
-    errors.meetingPoint = 'pointError';
-  const at = meetingDate(draft);
-  if (!at || at.getTime() <= now) errors.meetingAt = 'futureError';
+  if (draft.withMeeting) {
+    if (!draft.meetingPoint.trim() || draft.meetingPoint.trim().length > 200)
+      errors.meetingPoint = 'pointError';
+    const at = meetingDate(draft);
+    if (!at || at.getTime() <= now) errors.meetingAt = 'futureError';
+  }
   return errors;
 }
 export function validateCancellation(reason: string): DealErrors {
   return reason.trim().length > CANCEL_REASON_LIMIT ? { reason: 'reasonError' } : {};
 }
 export function dealInput(draft: DealDraft): DealInput {
-  return {
+  const input: DealInput = {
     price: Number(draft.price.trim().replace(',', '.')),
     campus: draft.campus as Campus,
-    meetingPoint: draft.meetingPoint.trim(),
-    meetingAt: meetingDate(draft)!.toISOString(),
   };
+  // Without a meeting the terms leave place and time out, which also clears them on a change.
+  if (draft.withMeeting) {
+    input.meetingPoint = draft.meetingPoint.trim();
+    input.meetingAt = meetingDate(draft)!.toISOString();
+  }
+  return input;
 }

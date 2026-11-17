@@ -84,16 +84,46 @@ export const chatService = {
   async markRead(id: string) {
     await apiRequest(path(id) + '/read', { method: 'POST' });
   },
-  async send(id: string, content: string, signal?: AbortSignal, clientId?: string) {
+  async send(
+    id: string,
+    content: string,
+    signal?: AbortSignal,
+    clientId?: string,
+    replyTo?: string,
+  ) {
     const result = await apiRequest<ApiMessage | ApiConversationDetail>(
       path(id) + '/messages?return=message',
       {
         method: 'POST',
-        body: JSON.stringify({ content, ...(clientId ? { clientId } : {}) }),
+        body: JSON.stringify({
+          content,
+          ...(clientId ? { clientId } : {}),
+          ...(replyTo ? { replyTo } : {}),
+        }),
         signal,
       },
     );
     // Older API versions ignore the optional return mode and still return the conversation.
     return 'messages' in result ? mapConversation(result) : mapMessage(result);
+  },
+  /** A photo or a voice note for the conversation; the API answers with the stored message. */
+  async attach(
+    id: string,
+    kind: 'photos' | 'voice-notes',
+    file: Blob,
+    fields: Record<string, string>,
+    signal?: AbortSignal,
+  ) {
+    const form = new FormData();
+    const subtype = file.type.split(';')[0]!.split('/')[1] ?? '';
+    form.append(
+      'file',
+      file,
+      kind === 'photos' ? 'foto.jpg' : 'nota.' + (subtype === 'mp4' ? 'm4a' : subtype || 'webm'),
+    );
+    for (const [key, value] of Object.entries(fields)) form.append(key, value);
+    return mapMessage(
+      await apiRequest<ApiMessage>(path(id) + '/' + kind, { method: 'POST', body: form, signal }),
+    );
   },
 };

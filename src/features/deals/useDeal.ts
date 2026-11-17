@@ -6,7 +6,7 @@ import { isOpenDeal, type Deal, type DealDraft, type DealErrors } from '@/types/
 import { dealInput, validateCancellation, validateDeal } from './validation';
 /** Mirrors upcx.deals.max-unsuccessful: cancelled or no-show deals after which a conversation takes no more proposals. */
 export const MAX_UNSUCCESSFUL_DEALS = 3;
-/** Mirrors upcx.deals.no-show-wait: how long after the meeting time a participant waits before reporting a no-show. */
+/** Mirrors upcx.deals.no-show-wait: how long after the meeting time a participant waits before reporting a no-show. A deal without a time has no no-show. */
 export const NO_SHOW_WAIT_MS = 15 * 60_000;
 const CLOCK_MS = 30_000;
 export type DealAction = 'propose' | 'reschedule' | 'accept' | 'cancel' | 'noShow';
@@ -15,6 +15,7 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
   const draft = reactive<DealDraft>({
     price: '',
     campus: '',
+    withMeeting: false,
     meetingPoint: '',
     date: '',
     time: '',
@@ -61,7 +62,7 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
         : deal.value.sellerAccepted),
   );
   const meetingPassed = computed(
-    () => !!deal.value && Date.parse(deal.value.meetingAt) <= now.value,
+    () => !!deal.value?.meetingAt && Date.parse(deal.value.meetingAt) <= now.value,
   );
   const canAccept = computed(
     () =>
@@ -85,7 +86,7 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
   );
   /** When an agreed meeting nobody confirmed can be reported as a no-show, or null if it cannot. */
   const noShowFrom = computed(() =>
-    deal.value?.status === 'agreed' && !confirmed.value
+    deal.value?.status === 'agreed' && !confirmed.value && deal.value.meetingAt
       ? Date.parse(deal.value.meetingAt) + NO_SHOW_WAIT_MS
       : null,
   );
@@ -96,10 +97,21 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
   function prefill(from: Pick<Deal, 'price' | 'campus' | 'meetingPoint'>) {
     draft.price = String(from.price);
     draft.campus = from.campus;
-    draft.meetingPoint = from.meetingPoint;
+    draft.withMeeting = false;
+    draft.meetingPoint = from.meetingPoint ?? '';
     draft.date = '';
     draft.time = '';
   }
+  // Fixing a meeting proposes tomorrow at noon; the place comes from the campus suggestions.
+  watch(
+    () => draft.withMeeting,
+    (on) => {
+      if (!on || draft.date || draft.time) return;
+      const at = new Date(now.value + 86_400_000);
+      draft.date = [at.getFullYear(), pad(at.getMonth() + 1), pad(at.getDate())].join('-');
+      draft.time = '12:00';
+    },
+  );
   // A first proposal starts from the listing; the next one, from the terms of the deal that just closed.
   watch(
     [() => chat.conversation.value?.listingId, () => deal.value?.id, open],
@@ -122,10 +134,13 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
   function startReschedule() {
     const current = deal.value;
     if (!current || !canReschedule.value) return;
-    const at = new Date(current.meetingAt);
     prefill(current);
-    draft.date = [at.getFullYear(), pad(at.getMonth() + 1), pad(at.getDate())].join('-');
-    draft.time = [pad(at.getHours()), pad(at.getMinutes())].join(':');
+    if (current.meetingAt) {
+      const at = new Date(current.meetingAt);
+      draft.withMeeting = true;
+      draft.date = [at.getFullYear(), pad(at.getMonth() + 1), pad(at.getDate())].join('-');
+      draft.time = [pad(at.getHours()), pad(at.getMinutes())].join(':');
+    }
     errors.value = {};
     actionError.value = null;
     actionCode.value = null;
@@ -190,7 +205,14 @@ export function useDeal(chat: ReturnType<typeof useConversation>, studentId: str
   onScopeDispose(() => {
     disposed = true;
     clearInterval(clock);
-    Object.assign(draft, { price: '', campus: '', meetingPoint: '', date: '', time: '' });
+    Object.assign(draft, {
+      price: '',
+      campus: '',
+      withMeeting: false,
+      meetingPoint: '',
+      date: '',
+      time: '',
+    });
     cancelReason.value = '';
   });
   return {

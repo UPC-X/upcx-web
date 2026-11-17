@@ -393,3 +393,108 @@
   min-height: 44px;
   cursor: pointer;
 }
+@layer app {
+  .chat-voice {
+    margin: 0 0 6px;
+  }
+  .chat-voice audio {
+    display: block;
+    width: min(260px, 100%);
+    height: 40px;
+  }
+  .chat-voice-play {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 14px 0 10px;
+    border: 1px solid var(--upcx-border);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 70%);
+    color: var(--upcx-foreground);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .chat-voice-play:hover,
+  .chat-voice-play:focus-visible {
+    border-color: var(--upcx-primary);
+    color: var(--upcx-primary);
+  }
+  .chat-voice-length {
+    font-variant-numeric: tabular-nums;
+    color: var(--upcx-muted-foreground);
+  }
+  .chat-voice-error,
+  .chat-attachment-note {
+    margin: 6px 0 0;
+    font-size: 11px;
+    color: var(--upcx-muted-foreground);
+  }
+  .chat-replying {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    padding: 6px 6px 6px 10px;
+    border-left: 3px solid var(--upcx-primary);
+    border-radius: 8px;
+    background: #f0efec;
+  }
+  .chat-replying p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chat-replying strong {
+    margin-right: 6px;
+    color: var(--upcx-primary);
+  }
+  .chat-recording {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+  }
+  .chat-recording-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--upcx-muted-foreground);
+  }
+  .chat-recording-dot--on {
+    background: var(--upcx-primary);
+    animation: chat-recording-pulse 1.2s ease-in-out infinite;
+  }
+  .chat-recording-time {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .chat-recording-label {
+    flex: 1;
+    min-width: 0;
+    color: var(--upcx-muted-foreground);
+    font-size: 12px;
+  }
+  @keyframes chat-recording-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chat-recording-dot--on {
+      animation: none;
+    }
+  }
+}
+@layer app {
+  /* PrimeIcons' reply arrow turns right, which reads as forwarding; the chat answers to the left. */
+  .chat-message-reply .pi-reply {
+    transform: scaleX(-1);
+  }
+}

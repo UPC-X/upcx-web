@@ -57,7 +57,7 @@ test('notifications use exact summary badges, filter unread, preserve deal links
   ).toHaveText('2');
   await expect(page.locator('.notification-list li').nth(1).getByRole('link')).toHaveAttribute(
     'href',
-    '/conversaciones/chat/evidencias?acuerdo=previous-deal',
+    '/conversaciones/chat/cierre?acuerdo=previous-deal',
   );
   await page.getByRole('button', { name: 'Sin leer', exact: true }).click();
   await page.getByRole('button', { name: 'Marcar como leída', exact: true }).first().click();

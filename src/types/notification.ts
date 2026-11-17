@@ -38,9 +38,10 @@ export interface ActivitySummary {
 }
 export function notificationTarget(row: Notification) {
   if (!row.conversationId) return null;
-  const name = row.kind.startsWith('payment_evidence_')
-    ? 'conversation-evidences'
-    : ['deal_completed', 'review_received'].includes(row.kind)
+  // Earlier payment-evidence notices open the closeout: receipts now travel as chat photos.
+  const name =
+    row.kind.startsWith('payment_evidence_') ||
+    ['deal_completed', 'review_received'].includes(row.kind)
       ? 'conversation-closeout'
       : 'conversation-deal';
   return {

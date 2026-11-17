@@ -48,5 +48,6 @@ export function mapMessage(row: ApiMessage): Message {
     ...(row.client_id ? { clientId: row.client_id } : {}),
     ...(row.image_id ? { hasPhoto: true } : {}),
     ...(row.reply_to_id ? { replyToId: row.reply_to_id } : {}),
+    ...(row.voice_note_id ? { hasVoice: true, voiceDurationMs: row.voice_duration_ms ?? 0 } : {}),
   };
 }
