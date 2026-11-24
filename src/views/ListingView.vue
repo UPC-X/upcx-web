@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import Button from '@/components/ui/Button.vue';
@@ -14,6 +14,7 @@ import { currentStudent } from '@/services/authService';
 import { listingDetails } from '@/mappers/marketplace';
 import { beginEdit, beginRepublish } from '@/features/listings/publicationState';
 import { ApiError } from '@/services/apiClient';
+import { analyticsService, CONTACT_EXPERIMENT } from '@/services/analyticsService';
 import type { Listing, StudentProfile } from '@/types/marketplace';
 const props = defineProps<{ own?: boolean }>();
 const route = useRoute(),
@@ -79,6 +80,7 @@ async function load() {
     }
     loading.value = false;
     void loadSeller();
+    if (!isOwn.value) void startVisit();
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : t('market.loadError');
   } finally {
@@ -116,12 +118,17 @@ async function action(kind: 'save' | 'contact' | 'withdraw') {
       listing.value.saved = !wasSaved;
       try {
         await marketplaceService.setFavorite(listing.value.id, !wasSaved);
+        if (!wasSaved) {
+          visit.outcome = visit.outcome === 'contact' ? 'contact' : 'favorite';
+          analyticsService.track('listing_saved', { visit: visit.id });
+        }
       } catch (error) {
         listing.value.saved = wasSaved;
         throw error;
       }
     } else if (kind === 'contact') {
       const target = await marketplaceService.contact(listing.value.id);
+      visit.outcome = 'contact';
       await router.push({ name: 'conversation', params: { id: target.id } });
     } else {
       listing.value = await marketplaceService.withdraw(listing.value.id);
@@ -156,6 +163,42 @@ async function republish() {
   beginRepublish(listing.value);
   await router.push({ name: 'publication' });
 }
+/** EX02 (US53): condition B explains that the conversation continues inside UPC-X; both open the same chat. */
+const contactVariant = computed(() => analyticsService.variant(CONTACT_EXPERIMENT));
+const visit = { id: '', outcome: 'none' as 'contact' | 'favorite' | 'none', activeMs: 0, since: 0 };
+function visible() {
+  if (!visit.id) return;
+  if (document.visibilityState === 'hidden') {
+    if (visit.since) visit.activeMs += performance.now() - visit.since;
+    visit.since = 0;
+  } else if (!visit.since) visit.since = performance.now();
+}
+async function startVisit() {
+  endVisit();
+  await analyticsService.ensureLoaded();
+  visit.id = crypto.randomUUID();
+  visit.outcome = 'none';
+  visit.activeMs = 0;
+  visit.since = document.visibilityState === 'hidden' ? 0 : performance.now();
+  analyticsService.track('listing_detail_viewed', { visit: visit.id });
+  analyticsService.exposed(CONTACT_EXPERIMENT);
+}
+function endVisit() {
+  if (!visit.id) return;
+  if (visit.since) visit.activeMs += performance.now() - visit.since;
+  analyticsService.track('listing_detail_ended', {
+    visit: visit.id,
+    outcome: visit.outcome,
+    active_seconds: Math.round(visit.activeMs / 1000),
+  });
+  visit.id = '';
+  visit.since = 0;
+}
+document.addEventListener('visibilitychange', visible);
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', visible);
+  endVisit();
+});
 onMounted(() => void load());
 watch(
   () => route.params.id,
@@ -280,7 +323,7 @@ watch(
             >
             <template v-else
               ><Button
-                :label="t('market.contact')"
+                :label="t(contactVariant === 'B' ? 'market.contactInApp' : 'market.contact')"
                 icon="pi pi-comment"
                 :disabled="busy || listing.status !== 'available'"
                 :loading="busy"
@@ -298,6 +341,9 @@ watch(
                 @click="reporting = true"
             /></template>
           </div>
+          <p v-if="!isOwn && contactVariant === 'B'" class="contact-in-app-hint">
+            {{ t('market.contactInAppHint') }}
+          </p>
         </template>
       </ListingDetailContent>
     </template>
