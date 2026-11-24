@@ -320,3 +320,9 @@
     }
   }
 }
+
+.contact-in-app-hint {
+  margin: 0.5rem 0 0;
+  color: var(--color-text-muted, #5b5f66);
+  font-size: 0.875rem;
+}

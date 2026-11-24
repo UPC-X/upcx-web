@@ -11,6 +11,7 @@ import CatalogCard from '@/components/catalog/CatalogCard.vue';
 import { emptyFilters } from '@/features/catalog/types';
 import { apiCategory, apiCondition, apiSort } from '@/mappers/marketplace';
 import { currentStudent } from '@/services/authService';
+import { analyticsService } from '@/services/analyticsService';
 import { useMarketplace, type CollectionMode } from '@/features/catalog/useMarketplace';
 const props = withDefaults(defineProps<{ mode?: CollectionMode }>(), { mode: 'catalog' });
 const { t } = useI18n();
@@ -69,15 +70,34 @@ const title = computed(() =>
       ? t('market.own')
       : t('preview.title'),
 );
+/** A search the student asked for; only counts, never the text or the chosen values. */
+async function measured() {
+  await load();
+  if (props.mode !== 'catalog' || error.value) return;
+  await analyticsService.ensureLoaded();
+  const filters = [
+    applied.value.campus,
+    applied.value.categories.length,
+    applied.value.offerType,
+    applied.value.condition,
+    Number(applied.value.minPrice) > 0,
+    applied.value.maxPrice !== '',
+  ].filter(Boolean).length;
+  analyticsService.track('search_completed', {
+    filters,
+    results: total.value ?? listings.value.length,
+    has_query: Boolean(appliedQuery.value),
+  });
+}
 function search() {
   appliedQuery.value = query.value.trim();
-  void load();
+  void measured();
 }
 function apply() {
   if (invalidRange.value) return;
   applied.value = { ...draft, categories: [...draft.categories] };
   mobileFilters.value = false;
-  void load();
+  void measured();
 }
 function clear() {
   Object.assign(draft, emptyFilters());
