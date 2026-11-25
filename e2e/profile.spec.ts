@@ -96,6 +96,9 @@ test('W14 identity, account form, local language persistence and no mutations be
   await expect(
     page.getByText('Tu correo institucional no se puede cambiar.', { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Mejorar UPC-X con tu uso', exact: true }),
+  ).toBeVisible();
   await page.getByLabel('Idioma en este navegador', { exact: true }).selectOption('en_US');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your space in UPC-X.');
   await expect(
