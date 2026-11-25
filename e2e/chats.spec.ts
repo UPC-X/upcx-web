@@ -43,66 +43,43 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test('seller confirms sharing a valid private number through an idempotent chat message', async ({
+test('a phone number in the chat carries a note, and the chat never hands one over', async ({
   page,
 }) => {
+  // The seller keeps a number in the profile, but the chat offers no way to send it.
   await page.route('**/api/auth/me', (route) =>
     route.fulfill({
       json: { id: 'seller', name: 'Ana', email: 'a@upc.edu.pe', payment_phone: '987654321' },
     }),
   );
-  let messages: object[] = [];
-  const sent: { content: string; clientId: string }[] = [];
-  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
-    route.fulfill({ json: { ...detail, messages } }),
-  );
-  await page.route('**/api/conversations/chat/messages*', (route) => {
-    const payload = route.request().postDataJSON();
-    sent.push(payload);
-    if (sent.length === 1) return route.abort();
-    messages = [
-      {
-        id: 'phone-message',
-        conversation_id: 'chat',
-        sender_id: 'seller',
-        content: payload.content,
-        created_at: '2026-10-25T12:00:00Z',
-      },
-    ];
-    return route.fulfill({ json: { ...detail, messages } });
+  const message = (id: string, content: string) => ({
+    id,
+    conversation_id: 'chat',
+    sender_id: 'buyer',
+    content,
+    created_at: '2026-10-25T12:00:00Z',
   });
-  await page.goto('/conversaciones/chat');
-  await page.getByLabel('Escribe un mensaje…', { exact: true }).fill('Borrador que se conserva');
-  await page.getByRole('button', { name: 'Compartir número de pago', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('987654321');
-  expect(sent).toHaveLength(0);
-  await dialog.getByRole('button', { name: 'Compartir número de pago', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Compartir número de pago', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-  expect(sent[0]!.clientId).toBe(sent[1]!.clientId);
-  await expect(page.getByLabel('Escribe un mensaje…', { exact: true })).toHaveValue(
-    'Borrador que se conserva',
-  );
-});
-test('legacy invalid payment numbers cannot be shared from the chat', async ({ page }) => {
-  await page.route('**/api/auth/me', (route) =>
+  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
     route.fulfill({
-      json: { id: 'seller', name: 'Ana', email: 'a@upc.edu.pe', payment_phone: '+51 987 654 321' },
+      json: {
+        ...detail,
+        messages: [
+          message('price', 'Te doy S/ 20 por el libro.'),
+          message('phone', 'Escríbeme al 987 654 321 y lo vemos.'),
+        ],
+      },
     }),
   );
-  await page.route(/\/api\/conversations\/chat(?:\?.*)?$/, (route) =>
-    route.fulfill({ json: detail }),
-  );
   await page.goto('/conversaciones/chat');
+  const note = 'Fuera de UPC-X no hay reseñas, apartado ni reportes.';
+  await expect(page.locator('[data-message-id="phone"] + .chat-outside-note')).toHaveText(note);
+  await expect(page.getByText(note, { exact: true })).toHaveCount(1);
   await expect(
     page.getByRole('button', { name: 'Compartir número de pago', exact: true }),
   ).toHaveCount(0);
-  await expect(
-    page.getByRole('link', { name: 'Configura un número de pago de 9 dígitos en tu perfil' }),
-  ).toHaveAttribute('href', '/perfil?section=preferencias');
-  await expect(page.getByText('+51 987 654 321', { exact: true })).toHaveCount(0);
+  // The note informs and never blocks: a number can still be written and sent.
+  await page.getByLabel('Escribe un mensaje…', { exact: true }).fill('Mi número es 912 345 678');
+  await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeEnabled();
 });
 test('inbox error/loading/empty and retry do not fabricate conversations', async ({ page }) => {
   let release!: () => void;
@@ -152,7 +129,9 @@ test('send failure retains the draft, retry sends once and locale changes transl
     await route.fulfill({ json: { ...detail, messages } });
   });
   await page.goto('/conversaciones/chat');
-  await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeDisabled();
+  // Without words the round button records a voice note; with them it sends.
+  await expect(page.getByRole('button', { name: 'Grabar nota de voz', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toHaveCount(0);
   await page.getByLabel('Escribe un mensaje…', { exact: true }).fill('¿Sigue disponible?');
   await page.getByRole('button', { name: 'Enviar', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('No se pudo confirmar el envío');

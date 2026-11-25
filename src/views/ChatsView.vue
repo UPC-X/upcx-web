@@ -1,18 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import Button from '@/components/ui/Button.vue';
 import Textarea from '@/components/ui/Textarea.vue';
-import Dialog from '@/components/ui/Dialog.vue';
-import { PAYMENT_PHONE } from '@/features/profile/useAccountForm';
 import AppShell from '@/layouts/AppShell.vue';
 import ConversationHistory from '@/components/chats/ConversationHistory.vue';
 import ConversationContext from '@/components/chats/ConversationContext.vue';
 import { currentStudent } from '@/services/authService';
 import { useInbox } from '@/features/chats/useInbox';
 import { MESSAGE_LIMIT, useConversation } from '@/features/chats/useConversation';
-import { participantId, participantName } from '@/types/chat';
+import { participantId, participantName, type Message } from '@/types/chat';
+import {
+  useVoiceRecorder,
+  voiceClock,
+  voiceRecordingSupported,
+} from '@/features/chats/useVoiceRecorder';
+import { prepareChatPhoto } from '@/services/imagePreparation';
 import StudentSafetyDialog from '@/components/safety/StudentSafetyDialog.vue';
 import { installChatMessages } from '@/i18n/chatMessages';
 import '@/assets/styles/chats.css';
@@ -21,18 +25,13 @@ import DealPanel from '@/components/deals/DealPanel.vue';
 import DealHistory from '@/components/deals/DealHistory.vue';
 import { useDeal } from '@/features/deals/useDeal';
 import { installDealMessages } from '@/i18n/dealMessages';
-import { installApiErrorMessages } from '@/i18n/apiErrorMessages';
-import PaymentEvidencePanel from '@/components/paymentEvidences/PaymentEvidencePanel.vue';
-import { usePaymentEvidences } from '@/features/paymentEvidences/usePaymentEvidences';
-import { installPaymentEvidenceMessages } from '@/i18n/paymentEvidenceMessages';
-import '@/assets/styles/payment-evidences.css';
+import { apiErrorKey, installApiErrorMessages } from '@/i18n/apiErrorMessages';
 import CloseoutPanel from '@/components/closeout/CloseoutPanel.vue';
 import { useCloseout } from '@/features/closeout/useCloseout';
 import { installCloseoutMessages } from '@/i18n/closeoutMessages';
 import '@/assets/styles/closeout.css';
 installApiErrorMessages();
 installCloseoutMessages();
-installPaymentEvidenceMessages();
 installDealMessages();
 installChatMessages();
 const { t, locale } = useI18n();
@@ -44,18 +43,16 @@ const inbox = useInbox(() => ({
 }));
 const { conversations, loading: inboxLoading, error: inboxError, more, unreadOnly } = inbox;
 const chat = useConversation(id, studentId, () => {
-  if (!isAgreement.value && !isEvidence.value && !isCloseout.value) void inbox.load();
+  if (!isAgreement.value && !isCloseout.value) void inbox.load();
 });
 const agreement = useDeal(chat, studentId);
 const isAgreement = computed(() => route.name === 'conversation-deal');
-// Closeout and evidence pages may name an earlier deal of the conversation with ?acuerdo=.
+// The closeout page may name an earlier deal of the conversation with ?acuerdo=.
 const selectedDeal = computed(() =>
   typeof route.query.acuerdo === 'string' ? route.query.acuerdo : '',
 );
 const closeout = useCloseout(chat, studentId, selectedDeal);
 const isCloseout = computed(() => route.name === 'conversation-closeout');
-const isEvidence = computed(() => route.name === 'conversation-evidences');
-const evidence = usePaymentEvidences(chat, studentId, isEvidence, selectedDeal);
 const {
   conversation,
   loading,
@@ -65,8 +62,12 @@ const {
   failedContent,
   sendRefusal,
   draft,
+  replyingTo,
+  failedAttachment,
   load,
   send,
+  sendAttachment,
+  retryAttachment,
   dispose,
   mutating,
 } = chat;
@@ -78,17 +79,6 @@ const safetyOpen = ref(false),
 function openSafety(messageId = '') {
   reportedMessage.value = messageId;
   safetyOpen.value = true;
-}
-const sharePhoneDialog = ref(false);
-const sellerCanShare = computed(() => conversation.value?.sellerId === studentId);
-const paymentPhone = computed(() => currentStudent.value?.payment_phone?.trim() ?? '');
-const validPaymentPhone = computed(() => PAYMENT_PHONE.test(paymentPhone.value));
-async function sharePaymentPhone() {
-  if (!sellerCanShare.value || !validPaymentPhone.value) return;
-  if (await send(t('chat.paymentPhoneMessage', { phone: paymentPhone.value }))) {
-    sharePhoneDialog.value = false;
-    void inbox.load();
-  }
 }
 const canSend = computed(
   () =>
@@ -117,15 +107,72 @@ function initials(name: string) {
     .map((part) => part[0])
     .join('');
 }
+// No-break spaces keep «5:09 a. m.» whole in the narrow inbox column.
 function activity(date: string) {
   return new Intl.DateTimeFormat(locale.value === 'en_US' ? 'en-US' : 'es-PE', {
     dateStyle: 'short',
     timeStyle: 'short',
-  }).format(new Date(date));
+  })
+    .format(new Date(date))
+    .replace(/ /g, ' ');
 }
 async function submit() {
   if (await send()) void inbox.load();
 }
+function authorOf(message: Message) {
+  return message.senderId === studentId ? t('chat.you') : otherName.value;
+}
+function previewOf(message: Message) {
+  return message.content || t(message.hasVoice ? 'chat.voiceNote' : 'chat.photo');
+}
+function startReply(message: Message) {
+  replyingTo.value = message;
+  void nextTick(() => document.getElementById('chat-message')?.focus());
+}
+// Photos travel reduced and without metadata, like in the app.
+const photoInput = ref<HTMLInputElement>();
+const photoError = ref(false);
+async function pickPhoto(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  photoError.value = false;
+  if (!file) return;
+  let photo: File;
+  try {
+    photo = await prepareChatPhoto(file);
+  } catch {
+    photoError.value = true;
+    return;
+  }
+  if (await sendAttachment('photos', photo)) void inbox.load();
+}
+const recorder = useVoiceRecorder((file, durationMs) => {
+  void sendAttachment('voice-notes', file, { durationMs: String(Math.round(durationMs)) }).then(
+    (sent) => {
+      if (sent) void inbox.load();
+    },
+  );
+});
+const {
+  state: recording,
+  elapsed: recorded,
+  denied: micDenied,
+  tooShort: voiceTooShort,
+} = recorder;
+const voiceSupported = voiceRecordingSupported();
+// Without words the round button records a voice note; with them it sends.
+const showMic = computed(() => voiceSupported && !draft.value.trim() && !sending.value);
+const attachmentMessage = computed(() =>
+  failedAttachment.value
+    ? t(
+        apiErrorKey(
+          failedAttachment.value.code,
+          failedAttachment.value.kind === 'photos' ? 'chat.photoSendError' : 'chat.voiceSendError',
+        ),
+      )
+    : '',
+);
 async function retrySend() {
   draft.value = failedContent.value;
   await submit();
@@ -138,7 +185,7 @@ watch(currentStudent, (student) => {
   if (student?.id !== studentId) dispose();
 });
 onMounted(() => {
-  if (!isAgreement.value && !isEvidence.value && !isCloseout.value) void inbox.load();
+  if (!isAgreement.value && !isCloseout.value) void inbox.load();
   if (id) void load();
 });
 </script>
@@ -146,17 +193,7 @@ onMounted(() => {
   <AppShell>
     <section class="preview-heading chat-heading">
       <p class="preview-eyebrow">
-        {{
-          t(
-            isCloseout
-              ? 'closeout.eyebrow'
-              : isEvidence
-                ? 'evidence.eyebrow'
-                : isAgreement
-                  ? 'deal.eyebrow'
-                  : 'preview.chats',
-          )
-        }}
+        {{ t(isCloseout ? 'closeout.eyebrow' : isAgreement ? 'deal.eyebrow' : 'preview.chats') }}
       </p>
       <h1 id="page-title" tabindex="-1">
         {{
@@ -165,31 +202,30 @@ onMounted(() => {
               ? closeout.deal.value?.status === 'completed'
                 ? 'closeout.reviewTitle'
                 : 'closeout.title'
-              : isEvidence
-                ? 'evidence.title'
-                : isAgreement
-                  ? 'deal.title'
-                  : 'chat.title',
+              : isAgreement
+                ? 'deal.title'
+                : 'chat.title',
           )
         }}
       </h1>
       <p v-if="!isCloseout || conversation">
         {{
           isCloseout
-            ? t('closeout.context', {
-                title: conversation?.title ?? '',
-                point: closeout.deal.value?.meetingPoint ?? '',
-                campus: closeout.deal.value?.campus ?? '',
-              })
-            : isEvidence
-              ? t('evidence.subtitle')
-              : isAgreement
-                ? t('deal.context', { title: conversation?.title ?? '' })
-                : t('chat.subtitle')
+            ? t(
+                closeout.deal.value?.meetingPoint ? 'closeout.context' : 'closeout.contextNoPoint',
+                {
+                  title: conversation?.title ?? '',
+                  point: closeout.deal.value?.meetingPoint ?? '',
+                  campus: closeout.deal.value?.campus ?? '',
+                },
+              )
+            : isAgreement
+              ? t('deal.context', { title: conversation?.title ?? '' })
+              : t('chat.subtitle')
         }}
       </p>
     </section>
-    <template v-if="isAgreement || isEvidence || isCloseout">
+    <template v-if="isAgreement || isCloseout">
       <p v-if="loading && !conversation" role="status">{{ t('market.loading') }}</p>
       <div v-else-if="!conversation && error !== null" class="preview-empty" role="alert">
         <p>{{ errorMessage }}</p>
@@ -208,11 +244,6 @@ onMounted(() => {
           :state="closeout"
           :conversation="conversation"
           :student-id="studentId"
-        /><PaymentEvidencePanel
-          v-else-if="isEvidence"
-          :state="evidence"
-          :conversation="conversation"
-          :student-id="studentId"
         />
         <div v-else class="deal-main">
           <DealPanel :state="agreement" :conversation="conversation" :student-id="studentId" />
@@ -220,15 +251,10 @@ onMounted(() => {
         </div>
         <ConversationContext :conversation="conversation" :participant="otherName"
           ><RouterLink
-            v-if="(isEvidence || isCloseout) && conversation.deal"
+            v-if="isCloseout && conversation.deal"
             class="preview-link-button deal-context-action"
             :to="{ name: 'conversation-deal', params: { id } }"
             >{{ t('deal.view') }}</RouterLink
-          ><RouterLink
-            v-if="isCloseout && conversation.deal"
-            class="preview-link-button deal-context-action"
-            :to="{ name: 'conversation-evidences', params: { id } }"
-            >{{ t('evidence.link') }}</RouterLink
           ></ConversationContext
         >
       </div>
@@ -353,7 +379,9 @@ onMounted(() => {
             :messages="conversation.messages"
             :student-id="studentId"
             :other-name="otherName"
+            :can-reply="!conversation.contactClosed"
             @report="openSafety"
+            @reply="startReply"
           />
           <div v-if="sendError" class="chat-send-error" role="alert">
             <p>{{ t(sendRefusal ? 'api.' + sendRefusal : 'chat.sendError') }}</p>
@@ -380,21 +408,76 @@ onMounted(() => {
             />
           </div>
           <form v-else class="chat-composer" @submit.prevent="submit">
-            <template v-if="sellerCanShare">
+            <div v-if="replyingTo" class="chat-replying">
+              <p>
+                <strong>{{ t('chat.replyingTo', { name: authorOf(replyingTo) }) }}</strong
+                ><span>{{ previewOf(replyingTo) }}</span>
+              </p>
               <Button
-                v-if="validPaymentPhone"
-                :label="t('chat.sharePaymentPhone')"
+                icon="pi pi-times"
+                text
+                rounded
                 severity="secondary"
-                :disabled="sending || mutating"
-                @click="sharePhoneDialog = true"
+                :aria-label="t('chat.cancelReply')"
+                :title="t('chat.cancelReply')"
+                @click="replyingTo = null"
               />
-              <RouterLink v-else :to="{ name: 'profile', query: { section: 'preferencias' } }">{{
-                t('chat.configurePaymentPhone')
-              }}</RouterLink>
-            </template>
-            <label class="preview-sr-only" for="chat-message">{{ t('chat.message') }}</label>
-            <div class="chat-composer-row">
-              <Textarea
+            </div>
+            <div
+              v-if="recording !== 'idle'"
+              class="chat-recording"
+              role="group"
+              :aria-label="t('chat.voiceNote')"
+            >
+              <Button
+                icon="pi pi-trash"
+                text
+                rounded
+                severity="secondary"
+                :aria-label="t('chat.discardVoice')"
+                :title="t('chat.discardVoice')"
+                @click="recorder.discard()"
+              />
+              <span
+                class="chat-recording-dot"
+                :class="{ 'chat-recording-dot--on': recording === 'recording' }"
+                aria-hidden="true"
+              />
+              <span class="chat-recording-time" role="timer">{{ voiceClock(recorded) }}</span>
+              <span class="chat-recording-label">{{
+                t(recording === 'recording' ? 'chat.recording' : 'chat.preparingMic')
+              }}</span>
+              <Button
+                icon="pi pi-send"
+                rounded
+                :aria-label="t('chat.sendVoice')"
+                :title="t('chat.sendVoice')"
+                :disabled="recording !== 'recording'"
+                @click="recorder.send()"
+              />
+            </div>
+            <label v-if="recording === 'idle'" class="preview-sr-only" for="chat-message">{{
+              t('chat.message')
+            }}</label>
+            <div v-if="recording === 'idle'" class="chat-composer-row">
+              <Button
+                icon="pi pi-image"
+                text
+                rounded
+                severity="secondary"
+                :aria-label="t('chat.attachPhoto')"
+                :title="t('chat.attachPhoto')"
+                :disabled="sending || mutating"
+                @click="photoInput?.click()"
+              /><input
+                ref="photoInput"
+                class="preview-sr-only"
+                type="file"
+                accept="image/jpeg,image/png"
+                tabindex="-1"
+                aria-hidden="true"
+                @change="pickPhoto"
+              /><Textarea
                 id="chat-message"
                 v-model="draft"
                 rows="2"
@@ -404,6 +487,15 @@ onMounted(() => {
                 aria-describedby="chat-message-limit"
                 @keydown.ctrl.enter.prevent="submit"
               /><Button
+                v-if="showMic"
+                icon="pi pi-microphone"
+                rounded
+                :aria-label="t('chat.recordVoice')"
+                :title="t('chat.recordVoice')"
+                :disabled="mutating"
+                @click="recorder.start()"
+              /><Button
+                v-else
                 type="submit"
                 :label="t(sending ? 'chat.sending' : 'chat.send')"
                 icon="pi pi-send"
@@ -411,7 +503,28 @@ onMounted(() => {
                 :loading="sending"
               />
             </div>
-            <p id="chat-message-limit">{{ t('chat.limit', { count: MESSAGE_LIMIT }) }}</p>
+            <p v-if="micDenied" class="chat-attachment-note" role="alert">
+              {{ t('chat.micDenied') }}
+            </p>
+            <p v-else-if="voiceTooShort" class="chat-attachment-note" role="status">
+              {{ t('chat.voiceTooShort') }}
+            </p>
+            <p v-if="photoError" class="chat-attachment-note" role="alert">
+              {{ t('chat.photoError') }}
+            </p>
+            <div v-if="failedAttachment" class="chat-send-error" role="alert">
+              <p>{{ attachmentMessage }}</p>
+              <Button
+                v-if="failedAttachment.retryable"
+                :label="t('chat.retrySend')"
+                text
+                :disabled="sending"
+                @click="retryAttachment"
+              />
+            </div>
+            <p v-if="recording === 'idle'" id="chat-message-limit">
+              {{ t('chat.limit', { count: MESSAGE_LIMIT }) }}
+            </p>
           </form>
         </template>
       </section>
@@ -421,11 +534,6 @@ onMounted(() => {
           class="preview-link-button deal-context-action"
           :to="{ name: 'conversation-deal', params: { id } }"
           >{{ t(agreement.canPropose.value ? 'deal.coordinate' : 'deal.view') }}</RouterLink
-        ><RouterLink
-          v-if="conversation.deal"
-          class="preview-link-button deal-context-action"
-          :to="{ name: 'conversation-evidences', params: { id } }"
-          >{{ t('evidence.link') }}</RouterLink
         ><RouterLink
           v-if="conversation.deal && !isCloseout"
           class="preview-link-button deal-context-action"
@@ -443,36 +551,5 @@ onMounted(() => {
       :message-id="reportedMessage"
       @block-change="load(true)"
     />
-    <Dialog
-      v-model:visible="sharePhoneDialog"
-      modal
-      :header="t('chat.sharePaymentPhone')"
-      :style="{ width: 'min(92vw, 32rem)' }"
-    >
-      <p>
-        {{
-          t('chat.sharePaymentPhoneConfirm', {
-            phone: validPaymentPhone ? paymentPhone : '',
-            name: otherName,
-          })
-        }}
-      </p>
-      <p>{{ t('chat.paymentDescription') }}</p>
-      <p v-if="sendError" role="alert">{{ t('chat.sendError') }}</p>
-      <template #footer>
-        <Button
-          :label="t('chat.cancelShare')"
-          severity="secondary"
-          :disabled="sending"
-          @click="sharePhoneDialog = false"
-        />
-        <Button
-          :label="t('chat.sharePaymentPhone')"
-          :disabled="!validPaymentPhone || sending || mutating"
-          :loading="sending"
-          @click="sharePaymentPhone"
-        />
-      </template>
-    </Dialog>
   </AppShell>
 </template>

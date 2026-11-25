@@ -42,6 +42,8 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     future.getFullYear() + '-' + pad(future.getMonth() + 1) + '-' + pad(future.getDate());
   async function propose(page: typeof a) {
     await page.getByLabel('Precio acordado en soles', { exact: true }).fill('22.50');
+    // Place and time are optional; these flows fix them to cover the meeting rules.
+    await page.getByLabel('Fijar lugar y hora').check();
     await page.getByLabel('Punto de encuentro', { exact: true }).fill(input.meetingPoint);
     await page.getByLabel('Fecha', { exact: true }).fill(date);
     await page.getByLabel('Hora', { exact: true }).fill('15:30');
@@ -83,7 +85,7 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     await expect(b.locator('.chat-message')).toContainText('Hola, coordinemos');
     for (const body of [
       { ...input, price: -1 },
-      { ...input, meetingPoint: ' ' },
+      { ...input, meetingPoint: 'x'.repeat(201) },
       { ...input, campus: 'Villa' },
       { ...input, meetingAt: '2000-01-01T00:00:00Z' },
     ]) {
@@ -94,7 +96,7 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
       expect(response.status()).toBe(400);
     }
     await a.goto('/conversaciones/' + id);
-    await a.getByRole('link', { name: 'Proponer encuentro', exact: true }).click();
+    await a.getByRole('link', { name: 'Cerrar trato', exact: true }).click();
     await expect(a).toHaveURL(new RegExp('/conversaciones/' + id + '/acuerdo$'));
     await expect(a.locator('.chat-context')).toContainText('W11 Estudiante B');
     await a.screenshot({ path: info.outputPath('w11-form.png'), fullPage: true });
@@ -103,7 +105,7 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
       a.getByText('Esperando la aceptación de la otra persona.', { exact: true }),
     ).toBeVisible();
     await expect(a.getByRole('button', { name: 'Aceptar propuesta', exact: true })).toHaveCount(0);
-    await expect(b.locator('.deal-chat-notice')).toContainText('Propuesta de encuentro', {
+    await expect(b.locator('.deal-chat-notice')).toContainText('Propuesta de trato', {
       timeout: 12000,
     });
     await b.getByRole('link', { name: 'Ver acuerdo', exact: true }).first().click();
@@ -186,7 +188,7 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     const path = '/api/conversations/' + second;
     const detail = async () => (await b.request.get(path)).json();
     await b.goto('/conversaciones/' + second);
-    await b.getByRole('link', { name: 'Proponer encuentro', exact: true }).click();
+    await b.getByRole('link', { name: 'Cerrar trato', exact: true }).click();
     await propose(b);
     await expect(
       b.getByText('Esperando la aceptación de la otra persona.', { exact: true }),
@@ -196,11 +198,11 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     await expect(a.getByText('El aviso está reservado.', { exact: true })).toBeVisible();
     await a.getByRole('button', { name: 'Cancelar acuerdo', exact: true }).click();
     const dialog = a.getByRole('dialog');
-    await expect(dialog).toContainText('Después podrán proponer otro encuentro');
+    await expect(dialog).toContainText('Después podrán proponer otro trato');
     await dialog.getByLabel('Motivo (opcional)', { exact: true }).fill('No podré ir esta semana');
     await dialog.getByRole('button', { name: 'Cancelar acuerdo', exact: true }).click();
     await expect(a.getByText('Acuerdo cancelado', { exact: true })).toBeVisible();
-    await expect(a.getByRole('heading', { name: 'Propón otro encuentro' })).toBeVisible();
+    await expect(a.getByRole('heading', { name: 'Propón otro trato' })).toBeVisible();
     await expect(a.getByRole('button', { name: 'Cancelar acuerdo', exact: true })).toHaveCount(0);
     const bPanel = b.getByRole('region', { name: 'COORDINACIÓN' });
     await expect(bPanel.getByText('Acuerdo cancelado', { exact: true })).toBeVisible({
@@ -215,6 +217,7 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     expect(cancelled.listing_status).toBe('available');
     const first = cancelled.deal.id;
     // A new coordination in the same chat starts from the terms of the cancelled one.
+    await bPanel.getByLabel('Fijar lugar y hora').check();
     await expect(bPanel.getByLabel('Punto de encuentro', { exact: true })).toHaveValue(
       input.meetingPoint,
     );
@@ -267,9 +270,16 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     expect(
       (await a.request.post(path + '/deal/cancel', { headers, data: { dealId: next } })).ok(),
     ).toBe(true);
-    const third = await b.request.post(path + '/deal', { headers, data: input });
+    // The third deal fixes only the price: place and time are optional.
+    const third = await b.request.post(path + '/deal', {
+      headers,
+      data: { price: input.price, campus: input.campus },
+    });
     expect(third.ok()).toBe(true);
-    const thirdId = (await third.json()).deal.id;
+    const thirdDeal = (await third.json()).deal;
+    expect(thirdDeal.meeting_point).toBeNull();
+    expect(thirdDeal.meeting_at).toBeNull();
+    const thirdId = thirdDeal.id;
     expect(
       (
         await b.request.post(path + '/deal/cancel', {
@@ -284,7 +294,7 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
     await b.reload();
     await expect(
       bPanel.getByText(
-        'Esta conversación alcanzó el límite de encuentros que no se concretaron y ya no admite propuestas.',
+        'Esta conversación alcanzó el límite de tratos que no se concretaron y ya no admite propuestas.',
         { exact: true },
       ),
     ).toBeVisible();
@@ -295,7 +305,7 @@ test('W11 real: proposal, counterpart acceptance, reservation, reload, cancellat
       b.getByRole('region', { name: 'Acuerdos anteriores' }).getByRole('article'),
     ).toHaveCount(3);
     await b.getByRole('link', { name: 'Volver al chat', exact: true }).click();
-    await expect(b.getByRole('link', { name: 'Proponer encuentro', exact: true })).toHaveCount(0);
+    await expect(b.getByRole('link', { name: 'Cerrar trato', exact: true })).toHaveCount(0);
     await expect(b.getByLabel('Escribe un mensaje…', { exact: true })).toBeVisible();
     expect(errors).toEqual([]);
     expect(warnings).toEqual([]);

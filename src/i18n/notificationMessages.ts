@@ -2,7 +2,7 @@ import { i18n } from '@/i18n';
 const es = {
   title: 'Notificaciones',
   navigation: 'Alertas',
-  subtitle: 'Novedades de tus coordinaciones, comprobantes y reseñas.',
+  subtitle: 'Novedades de tus tratos y reseñas.',
   all: 'Todas',
   unread: 'Sin leer',
   markAll: 'Marcar todas como leídas',
@@ -35,7 +35,7 @@ const es = {
 const en = {
   title: 'Notifications',
   navigation: 'Alerts',
-  subtitle: 'Updates on your arrangements, payment evidence and reviews.',
+  subtitle: 'Updates on your deals and reviews.',
   all: 'All',
   unread: 'Unread',
   markAll: 'Mark all as read',

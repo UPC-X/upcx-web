@@ -75,7 +75,9 @@ watch(canConfirm, (value) => {
     <p v-if="!deal" class="deal-warning">{{ t('closeout.noDeal') }}</p>
     <template v-else>
       <p v-if="previous" class="closeout-previous">
-        {{ t('closeout.previous', { date: date(deal.meetingAt) }) }}
+        {{
+          t('closeout.previous', { date: date(deal.meetingAt ?? deal.agreedAt ?? deal.createdAt) })
+        }}
         <RouterLink :to="{ name: 'conversation-closeout', params: { id: conversation.id } }">{{
           t('closeout.current')
         }}</RouterLink>

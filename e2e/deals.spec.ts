@@ -91,6 +91,9 @@ test('W11 chooses campus suggestions from meta and translates safety guidance', 
     }),
   );
   await page.goto('/conversaciones/chat/acuerdo');
+  // Place and time are optional; fixing them starts from the first suggestion of the campus.
+  await expect(page.getByLabel('Punto de encuentro', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Fijar lugar y hora').check();
   await page
     .getByLabel('Punto sugerido por campus', { exact: true })
     .selectOption('Entrada principal');
@@ -133,6 +136,8 @@ test('W11 validates the proposal, accepts a free item, keeps the draft on 400 an
   await page.goto('/conversaciones/chat/acuerdo');
   await page.getByLabel('Precio acordado en soles', { exact: true }).fill('-1');
   await page.getByLabel('Campus', { exact: true }).selectOption('Monterrico');
+  await page.getByLabel('Fijar lugar y hora').check();
+  await page.getByLabel('Punto de encuentro', { exact: true }).fill('');
   await page.getByLabel('Fecha', { exact: true }).fill('2000-01-01');
   await page.getByLabel('Hora', { exact: true }).fill('10:00');
   await page.getByRole('button', { name: 'Enviar propuesta', exact: true }).click();
@@ -241,7 +246,7 @@ test('W11 accepts the shown revision once, cancels with a reason and proposes ag
   await dialog.getByRole('button', { name: 'Cancelar acuerdo', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(panel.getByText('Acuerdo cancelado', { exact: true })).toBeVisible();
-  await expect(panel.getByRole('heading', { name: 'Propón otro encuentro' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Propón otro trato' })).toBeVisible();
   await expect(panel.getByRole('status')).toContainText('Cancelado por ti');
   await expect(panel.getByRole('status')).toContainText('No podré ir');
   await expect(panel.getByText(/Quedan 2 intentos/)).toBeVisible();
@@ -250,6 +255,7 @@ test('W11 accepts the shown revision once, cancels with a reason and proposes ag
   await expect(history.getByText('Cancelado por ti', { exact: true })).toBeVisible();
   // The next proposal starts from the terms of the cancelled one.
   await expect(panel.getByLabel('Precio acordado en soles', { exact: true })).toHaveValue('18');
+  await panel.getByLabel('Fijar lugar y hora').check();
   await expect(panel.getByLabel('Punto de encuentro', { exact: true })).toHaveValue('Biblioteca');
   await panel.getByLabel('Punto de encuentro', { exact: true }).fill('Cafetería');
   await panel.getByLabel('Fecha', { exact: true }).fill('2099-12-02');
@@ -321,7 +327,7 @@ test('W13 reports a no-show only after the waiting time of an unconfirmed agreed
   await expect(dialog).toHaveCount(0);
   await expect(panel.getByText('Inasistencia declarada', { exact: true })).toBeVisible();
   await expect(panel.getByRole('status')).toHaveText('Inasistencia declarada por ti');
-  await expect(panel.getByRole('heading', { name: 'Propón otro encuentro' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Propón otro trato' })).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Acuerdos anteriores' }).getByText('No se concretó', {
       exact: true,
@@ -417,7 +423,7 @@ test('W11 stops proposals after three deals fell through and keeps them in the h
   const panel = page.getByRole('region', { name: 'COORDINACIÓN' });
   await expect(
     panel.getByText(
-      'Esta conversación alcanzó el límite de encuentros que no se concretaron y ya no admite propuestas.',
+      'Esta conversación alcanzó el límite de tratos que no se concretaron y ya no admite propuestas.',
       { exact: true },
     ),
   ).toBeVisible();
@@ -426,7 +432,6 @@ test('W11 stops proposals after three deals fell through and keeps them in the h
   const history = page.getByRole('region', { name: 'Acuerdos anteriores' });
   await expect(history.getByRole('article')).toHaveCount(3);
   await expect(history.getByText('No se concretó', { exact: true })).toBeVisible();
-  await expect(
-    history.getByRole('link', { name: 'Ver evidencias', exact: true }).first(),
-  ).toHaveAttribute('href', '/conversaciones/chat/evidencias?acuerdo=c');
+  // Receipts now travel as chat photos: the history has no evidence page to open.
+  await expect(history.getByRole('link', { name: 'Ver evidencias', exact: true })).toHaveCount(0);
 });

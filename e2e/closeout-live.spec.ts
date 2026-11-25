@@ -43,6 +43,8 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
     future.getFullYear() + '-' + pad(future.getMonth() + 1) + '-' + pad(future.getDate());
   async function propose(page: typeof a) {
     await page.getByLabel('Precio acordado en soles', { exact: true }).fill('22.50');
+    // Place and time are optional; these flows fix them to cover the meeting rules.
+    await page.getByLabel('Fijar lugar y hora').check();
     await page.getByLabel('Punto de encuentro', { exact: true }).fill(input.meetingPoint);
     await page.getByLabel('Fecha', { exact: true }).fill(date);
     await page.getByLabel('Hora', { exact: true }).fill('15:30');
@@ -59,9 +61,7 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
     await a.getByLabel('Precio en soles', { exact: true }).fill('25.50');
     await a.getByLabel('Condición', { exact: true }).selectOption({ label: 'Usado' });
     await a.getByLabel('Campus de entrega', { exact: true }).selectOption({ label: 'Monterrico' });
-    await a
-      .getByLabel('Descripción', { exact: true })
-      .fill('Prueba local de evidencia ficticia de pago.');
+    await a.getByLabel('Descripción', { exact: true }).fill('Prueba local de cierre ficticio.');
     await a.getByRole('button', { name: 'Continuar', exact: true }).click();
     await a.locator('input[type=file]').setInputFiles(resolve('e2e/fixtures/local-test.png'));
     await a.getByRole('button', { name: 'Previsualizar', exact: true }).click();
@@ -102,8 +102,7 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
     await b.goto('/conversaciones/' + id + '/acuerdo');
     await b.getByRole('button', { name: 'Aceptar propuesta', exact: true }).click();
     await expect(b.getByText('Aceptado por ambos', { exact: true })).toBeVisible();
-    // No payment evidence is required to complete delivery. Read the optional W12 view and navigate from there.
-    await b.getByRole('link', { name: 'Evidencias de pago', exact: true }).click();
+    // Delivery is managed from the agreed deal; a payment receipt, if any, travels as a chat photo.
     await b.getByRole('link', { name: 'Gestionar entrega', exact: true }).click();
     await expect(b.getByRole('button', { name: 'Confirmar entrega', exact: true })).toBeVisible();
     await a.goto('/conversaciones/' + id);
@@ -293,7 +292,7 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
       .getByRole('button', { name: 'Cancelar acuerdo', exact: true })
       .click();
     await expect(a.getByRole('dialog')).toHaveCount(0);
-    await expect(a.getByRole('heading', { name: 'Propón otro encuentro' })).toBeVisible();
+    await expect(a.getByRole('heading', { name: 'Propón otro trato' })).toBeVisible();
     await a.goto('/conversaciones/' + second + '/cierre');
     await expect(a.getByText('Acuerdo cancelado', { exact: true })).toBeVisible();
     await expect(a.getByRole('button', { name: 'Confirmar entrega', exact: true })).toHaveCount(0);
@@ -336,7 +335,15 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
     ).id;
     conversations.push(repeat);
     const repeatPath = '/api/conversations/' + repeat;
-    expect((await b.request.post(repeatPath + '/deal', { headers, data: input })).ok()).toBe(true);
+    // A repeat purchase may fix only the price; it closes and is reviewed like any other deal.
+    expect(
+      (
+        await b.request.post(repeatPath + '/deal', {
+          headers,
+          data: { price: input.price, campus: input.campus },
+        })
+      ).ok(),
+    ).toBe(true);
     expect((await a.request.post(repeatPath + '/deal/accept', { headers })).ok()).toBe(true);
     const agreed = await (await a.request.get(repeatPath)).json();
     expect(agreed.continuous).toBe(true);
@@ -368,6 +375,7 @@ test('W13 real: bilateral completion, both reviews, profiles, persistence and ac
       .getByRole('link', { name: 'Reseñar esta entrega', exact: true })
       .click();
     await expect(b).toHaveURL(new RegExp('/cierre[?]acuerdo=' + purchase + '$'));
+    // A deal without a meeting time is dated by its agreement.
     await expect(b.getByText(/Estás viendo el acuerdo del/)).toBeVisible();
     await b.getByRole('radio', { name: '3 estrellas', exact: true }).check();
     await b.getByRole('button', { name: 'Enviar reseña', exact: true }).click();

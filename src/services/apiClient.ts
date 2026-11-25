@@ -278,6 +278,18 @@ export async function apiImageRequest(path: string, signal?: AbortSignal): Promi
     return blob;
   }, signal);
 }
+const AUDIO_TYPES = ['audio/mp4', 'audio/webm', 'audio/ogg'];
+/** The private audio of a voice note, read with the session like a chat photo. */
+export async function apiAudioRequest(path: string, signal?: AbortSignal): Promise<Blob> {
+  await waitFor(loadRuntimeConfig(), signal);
+  return readWithRetry(async (combined) => {
+    const response = await request(path, { signal: combined, cache: 'no-store' });
+    const blob = await response.blob();
+    if (!AUDIO_TYPES.includes(blob.type.split(';')[0]!.trim()))
+      throw new ApiError('Invalid audio', 400);
+    return blob;
+  }, signal);
+}
 /** A private conditional read; callers own the representation and its validator. */
 export async function apiConditionalRequest<T>(path: string, etag?: string, signal?: AbortSignal) {
   await waitFor(loadRuntimeConfig(), signal);

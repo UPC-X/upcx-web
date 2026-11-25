@@ -5,6 +5,9 @@ import { refreshUnread } from './unreadStore';
 import type { Conversation, Message } from '@/types/chat';
 export const CHAT_POLL_MS = 5000;
 export const MESSAGE_LIMIT = 2000;
+export type AttachmentKind = 'photos' | 'voice-notes';
+// A retry may help after these; any other refusal would repeat itself.
+const RETRYABLE = ['storage.unavailable', 'request.rate_limited', 'request.timeout'];
 // These refuse one action, not the conversation: what was already said stays readable.
 const ACTION_REFUSALS = ['contact.closed', 'terms.acceptance_required'];
 function refusal(cause: unknown) {
@@ -23,6 +26,16 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     draft = ref(''),
     failedContent = ref(''),
     sendRefusal = ref('');
+  /** The earlier message the next one answers. */
+  const replyingTo = shallowRef<Message | null>(null);
+  /** The photo or voice note that could not be sent, kept for a retry with the same key. */
+  const failedAttachment = shallowRef<{
+    kind: AttachmentKind;
+    file: Blob;
+    fields: Record<string, string>;
+    code: string;
+    retryable: boolean;
+  } | null>(null);
   let disposed = false,
     generation = 0,
     timer: ReturnType<typeof setTimeout> | undefined;
@@ -38,6 +51,7 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
   // Mutation responses contain only recent messages. Advance this cursor only after an incremental read.
   let messageCursor: string | undefined;
   let attempt: { content: string; clientId: string } | undefined;
+  let attachmentAttempt: { file: Blob; clientId: string } | undefined;
   function mergeMessages(old: Message[], next: Message[]) {
     return [...new Map([...old, ...next].map((message) => [message.id, message])).values()].sort(
       (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
@@ -157,6 +171,7 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     if (attempt?.content !== content) attempt = { content, clientId: crypto.randomUUID() };
     const optimisticId = 'pending:' + attempt.clientId;
     const clearsDraft = draft.value.trim() === content;
+    const replyTo = replyingTo.value?.id;
     conversation.value = {
       ...conversation.value,
       messages: [
@@ -169,12 +184,19 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
           content,
           createdAt: new Date().toISOString(),
           pending: true,
+          ...(replyTo ? { replyToId: replyTo } : {}),
         },
       ],
     };
     if (clearsDraft) draft.value = '';
     try {
-      const row = await chatService.send(id, content, sendController.signal, attempt.clientId);
+      const row = await chatService.send(
+        id,
+        content,
+        sendController.signal,
+        attempt.clientId,
+        replyTo,
+      );
       if (disposed || !conversation.value) return false;
       conversation.value = {
         ...conversation.value,
@@ -191,6 +213,7 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
       lastChangedAt = Date.now();
       failedContent.value = '';
       attempt = undefined;
+      if (replyingTo.value?.id === replyTo) replyingTo.value = null;
       return true;
     } catch (cause) {
       if (!disposed) {
@@ -212,6 +235,63 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
         schedule();
       }
     }
+  }
+  /** Sends a photo or a voice note; a retry of the same file keeps its clientId, so the server stores one message. */
+  async function sendAttachment(
+    kind: AttachmentKind,
+    file: Blob,
+    fields: Record<string, string> = {},
+  ) {
+    if (disposed || sending.value || mutating.value || !conversation.value) return false;
+    stopRead();
+    loading.value = false;
+    sending.value = true;
+    failedAttachment.value = null;
+    sendController = new AbortController();
+    if (attachmentAttempt?.file !== file)
+      attachmentAttempt = { file, clientId: crypto.randomUUID() };
+    const replyTo = replyingTo.value?.id;
+    try {
+      const message = await chatService.attach(
+        id,
+        kind,
+        file,
+        { ...fields, clientId: attachmentAttempt.clientId, ...(replyTo ? { replyTo } : {}) },
+        sendController.signal,
+      );
+      if (disposed || !conversation.value) return false;
+      conversation.value = {
+        ...conversation.value,
+        messages: mergeMessages(conversation.value.messages, [message]),
+        lastActivityAt: message.createdAt,
+      };
+      lastChangedAt = Date.now();
+      attachmentAttempt = undefined;
+      if (replyingTo.value?.id === replyTo) replyingTo.value = null;
+      return true;
+    } catch (cause) {
+      if (!disposed) {
+        const code = cause instanceof ApiError ? (cause.code ?? '') : '';
+        failedAttachment.value = {
+          kind,
+          file,
+          fields,
+          code,
+          retryable: !code || RETRYABLE.includes(code),
+        };
+        if (losesAccess(cause)) fail(cause);
+      }
+      return false;
+    } finally {
+      if (!disposed) {
+        sending.value = false;
+        schedule();
+      }
+    }
+  }
+  async function retryAttachment() {
+    const failed = failedAttachment.value;
+    return failed ? sendAttachment(failed.kind, failed.file, failed.fields) : false;
   }
   async function perform<T>(operation: (signal: AbortSignal) => Promise<T>): Promise<T | null> {
     if (disposed || sending.value || mutating.value || !conversation.value) return null;
@@ -255,6 +335,8 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     conversation.value = null;
     draft.value = '';
     failedContent.value = '';
+    replyingTo.value = null;
+    failedAttachment.value = null;
   }
   onScopeDispose(dispose);
   return {
@@ -269,8 +351,12 @@ export function useConversation(id: string, studentId: string, onRead?: () => vo
     failedContent,
     sendRefusal,
     draft,
+    replyingTo,
+    failedAttachment,
     load,
     send,
+    sendAttachment,
+    retryAttachment,
     dispose,
   };
 }

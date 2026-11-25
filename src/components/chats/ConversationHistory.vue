@@ -2,8 +2,17 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Message } from '@/types/chat';
-const props = defineProps<{ messages: Message[]; studentId: string; otherName: string }>();
-const emit = defineEmits<{ report: [messageId: string] }>();
+import ChatPhoto from './ChatPhoto.vue';
+import ChatVoice from './ChatVoice.vue';
+import { mentionsPhone } from '@/features/chats/phoneMention';
+const props = defineProps<{
+  messages: Message[];
+  studentId: string;
+  otherName: string;
+  /** False once the contact closed: what was said stays readable, but nobody answers it. */
+  canReply?: boolean;
+}>();
+const emit = defineEmits<{ report: [messageId: string]; reply: [message: Message] }>();
 const { t, locale } = useI18n();
 const history = ref<HTMLElement>();
 const language = computed(() => (locale.value === 'en_US' ? 'en-US' : 'es-PE'));
@@ -15,9 +24,15 @@ function time(date: string) {
     new Date(date),
   );
 }
+const byId = computed(() => new Map(props.messages.map((message) => [message.id, message])));
+function author(message: Message) {
+  return message.senderId === props.studentId ? t('chat.you') : props.otherName;
+}
 const rows = computed(() =>
   props.messages.map((message, index) => ({
     message,
+    // Undefined when the answered message is older than the loaded ones.
+    quoted: message.replyToId ? byId.value.get(message.replyToId) : undefined,
     day:
       index === 0 || day(message.createdAt) !== day(props.messages[index - 1]!.createdAt)
         ? day(message.createdAt)
@@ -57,12 +72,37 @@ watch(
         :data-message-id="row.message.id"
         :aria-busy="row.message.pending || undefined"
       >
-        <p>{{ row.message.content }}</p>
+        <blockquote v-if="row.message.replyToId" class="chat-quote">
+          <template v-if="row.quoted">
+            <cite>{{ author(row.quoted) }}</cite>
+            {{ row.quoted.content || t(row.quoted.hasVoice ? 'chat.voiceNote' : 'chat.photo') }}
+          </template>
+          <template v-else>{{ t('chat.earlierMessage') }}</template>
+        </blockquote>
+        <ChatPhoto
+          v-if="row.message.hasPhoto && !row.message.pending"
+          :message-id="row.message.id"
+        />
+        <ChatVoice
+          v-if="row.message.hasVoice && !row.message.pending"
+          :message-id="row.message.id"
+          :duration-ms="row.message.voiceDurationMs ?? 0"
+        />
+        <p v-if="row.message.content">{{ row.message.content }}</p>
         <footer>
-          <span>{{ row.message.senderId === studentId ? t('chat.you') : otherName }}</span
+          <span>{{ author(row.message) }}</span
           ><time :datetime="row.message.createdAt">{{
             row.message.pending ? t('chat.sending') : time(row.message.createdAt)
           }}</time
+          ><button
+            v-if="canReply && !row.message.pending"
+            type="button"
+            class="chat-message-report chat-message-reply"
+            :aria-label="t('chat.reply')"
+            :title="t('chat.reply')"
+            @click="emit('reply', row.message)"
+          >
+            <i class="pi pi-reply" aria-hidden="true" /></button
           ><button
             v-if="row.message.senderId !== studentId"
             type="button"
@@ -75,6 +115,13 @@ watch(
           </button>
         </footer>
       </article>
+      <p
+        v-if="mentionsPhone(row.message.content)"
+        class="chat-outside-note"
+        :class="{ 'chat-outside-note--sent': row.message.senderId === studentId }"
+      >
+        {{ t('chat.outsideNote') }}
+      </p>
     </template>
     <p v-if="messages.length >= 200" class="chat-muted">{{ t('chat.recent') }}</p>
   </div>

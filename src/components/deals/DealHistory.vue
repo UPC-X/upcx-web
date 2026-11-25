@@ -7,7 +7,7 @@ import DealSteps from './DealSteps.vue';
 const props = defineProps<{ conversation: Conversation; studentId: string }>();
 const { t, locale } = useI18n();
 const language = computed(() => (locale.value === 'en_US' ? 'en-US' : 'es-PE'));
-// Closed deals, newest first: each keeps its steps, receipts and reviews.
+// Closed deals, newest first: each keeps its steps and reviews.
 const closed = computed(() => props.conversation.dealHistory.filter((row) => !isOpenDeal(row)));
 function money(value: number) {
   return new Intl.NumberFormat(language.value, { style: 'currency', currency: 'PEN' }).format(
@@ -35,20 +35,14 @@ function reviewed(row: Deal) {
         <strong>{{ money(row.price) }}</strong>
       </header>
       <p>
-        {{ row.meetingPoint }}, {{ row.campus }} ·
-        <time :datetime="row.meetingAt">{{ date(row.meetingAt) }}</time>
+        {{ [row.meetingPoint, row.campus].filter(Boolean).join(', ')
+        }}<template v-if="row.meetingAt">
+          · <time :datetime="row.meetingAt">{{ date(row.meetingAt) }}</time></template
+        >
       </p>
       <DealSteps :events="row.events" :conversation="conversation" :student-id="studentId" />
-      <footer class="deal-history-actions">
+      <footer v-if="row.status === 'completed'" class="deal-history-actions">
         <RouterLink
-          :to="{
-            name: 'conversation-evidences',
-            params: { id: conversation.id },
-            query: { acuerdo: row.id },
-          }"
-          >{{ t('deal.historyEvidences') }}</RouterLink
-        ><RouterLink
-          v-if="row.status === 'completed'"
           :to="{
             name: 'conversation-closeout',
             params: { id: conversation.id },

@@ -15,7 +15,7 @@ const es = {
     meeting_passed: 'La fecha del encuentro ya pasó. Reprográmalo o cancélalo.',
     not_agreed: 'Primero ambos deben aceptar el encuentro.',
     attempts_exhausted:
-      'Esta conversación alcanzó el límite de encuentros que no se concretaron y ya no admite propuestas.',
+      'Esta conversación alcanzó el límite de tratos que no se concretaron y ya no admite propuestas.',
     id_required:
       'Esta conversación tiene varios acuerdos. Recarga la página y vuelve a intentarlo.',
     terms_changed: 'Las condiciones cambiaron. Revisa la nueva propuesta antes de aceptarla.',
@@ -43,6 +43,17 @@ const es = {
       'El pago ya se declaró recibido, así que el comprobante no se puede corregir.',
     replace_invalid: 'Solo puedes corregir un comprobante que adjuntaste a este acuerdo.',
   },
+  image: {
+    size_invalid: 'La imagen debe pesar hasta 5 MB.',
+    format_invalid: 'Usa una imagen JPEG o PNG válida.',
+    too_large: 'La imagen supera 20 megapíxeles.',
+  },
+  voice: {
+    size_invalid: 'Una nota de voz puede pesar hasta 2 MB.',
+    format_invalid: 'Este navegador grabó un audio que UPC-X no acepta. Prueba con otro navegador.',
+    duration_invalid: 'Una nota de voz dura entre medio segundo y dos minutos.',
+  },
+  storage: { unavailable: 'El almacenamiento no está disponible. Intenta nuevamente.' },
   listing: { unavailable: 'El aviso ya no está disponible.' },
   contact: { closed: 'No puedes contactar a esta persona ni continuar esta conversación.' },
   block: { self: 'No puedes bloquear tu propia cuenta.' },
@@ -96,7 +107,7 @@ const en = {
     meeting_passed: 'The meeting time has passed. Reschedule or cancel it.',
     not_agreed: 'Both people must accept the meeting first.',
     attempts_exhausted:
-      'This conversation reached the limit of meetings that fell through and takes no more proposals.',
+      'This conversation reached the limit of deals that fell through and takes no more proposals.',
     id_required: 'This conversation has several agreements. Reload the page and try again.',
     terms_changed: 'The terms changed. Review the new proposal before accepting it.',
     no_show_too_early: 'You can report a no-show once the waiting time after the meeting is over.',
@@ -122,6 +133,17 @@ const en = {
       'The payment was already declared received, so the receipt cannot be corrected.',
     replace_invalid: 'You can only correct a receipt you attached to this agreement.',
   },
+  image: {
+    size_invalid: 'The image must weigh at most 5 MB.',
+    format_invalid: 'Use a valid JPEG or PNG image.',
+    too_large: 'The image exceeds 20 megapixels.',
+  },
+  voice: {
+    size_invalid: 'A voice note can weigh up to 2 MB.',
+    format_invalid: 'This browser recorded audio UPC-X does not accept. Try another browser.',
+    duration_invalid: 'A voice note lasts between half a second and two minutes.',
+  },
+  storage: { unavailable: 'Storage is unavailable. Try again.' },
   listing: { unavailable: 'The listing is no longer available.' },
   contact: { closed: 'You cannot contact this person or continue this conversation.' },
   block: { self: 'You cannot block your own account.' },

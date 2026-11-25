@@ -52,6 +52,15 @@ const suggestedPoint = computed({
   },
 });
 onMounted(() => void loadMeta());
+// Fixing a meeting starts from the first suggested point of the campus.
+watch(
+  () => props.state.draft.withMeeting,
+  (on) => {
+    const first = suggestedPoints.value[0];
+    if (on && !props.state.draft.meetingPoint && first)
+      props.state.draft.meetingPoint = first.value;
+  },
+);
 watch(locale, () => void loadMeta());
 onScopeDispose(() => metaController?.abort());
 const {
@@ -112,10 +121,11 @@ function when(value: string | number) {
     new Date(value),
   );
 }
-const meeting = computed(() => (deal.value ? when(deal.value.meetingAt) : ''));
+const meeting = computed(() => (deal.value?.meetingAt ? when(deal.value.meetingAt) : ''));
 const closing = computed(() => (open.value ? null : closingStep(deal.value)));
 const title = computed(() => {
-  if (rescheduling.value) return 'deal.rescheduleTitle';
+  if (rescheduling.value)
+    return deal.value?.meetingAt ? 'deal.rescheduleTitle' : 'deal.changeTitle';
   if (deal.value && open.value)
     return deal.value.status === 'agreed' ? 'deal.agreedTitle' : 'deal.reviewTitle';
   if (canPropose.value) return deal.value ? 'deal.anotherTitle' : 'deal.formTitle';
@@ -210,7 +220,14 @@ function fieldError(key: keyof typeof errors.value) {
             {{ t('deal.' + (errors.campus ?? 'campusMismatch'), { campus: conversation.campus }) }}
           </p>
         </div>
-        <div class="deal-field-wide">
+        <label class="deal-field-wide deal-meeting-toggle">
+          <input v-model="draft.withMeeting" type="checkbox" :disabled="blocked" />
+          <span>
+            <strong>{{ t('deal.withMeeting') }}</strong>
+            <small>{{ t(draft.withMeeting ? 'deal.withMeetingOn' : 'deal.withMeetingOff') }}</small>
+          </span>
+        </label>
+        <div v-if="draft.withMeeting" class="deal-field-wide">
           <label for="deal-suggested-point">{{ t('deal.suggestedPoint') }}</label>
           <select id="deal-suggested-point" v-model="suggestedPoint" :disabled="blocked">
             <option value="">{{ t('deal.customPoint') }}</option>
@@ -235,7 +252,7 @@ function fieldError(key: keyof typeof errors.value) {
             {{ fieldError('meetingPoint') }}
           </p>
         </div>
-        <div>
+        <div v-if="draft.withMeeting">
           <label for="deal-date">{{ t('deal.date') }}</label
           ><InputText
             id="deal-date"
@@ -246,7 +263,7 @@ function fieldError(key: keyof typeof errors.value) {
             aria-describedby="deal-date-error"
           />
         </div>
-        <div>
+        <div v-if="draft.withMeeting">
           <label for="deal-time">{{ t('deal.time') }}</label
           ><InputText
             id="deal-time"
@@ -258,7 +275,7 @@ function fieldError(key: keyof typeof errors.value) {
           />
         </div>
       </div>
-      <p v-if="errors.meetingAt" id="deal-date-error" class="deal-error">
+      <p v-if="draft.withMeeting && errors.meetingAt" id="deal-date-error" class="deal-error">
         {{ fieldError('meetingAt') }}
       </p>
       <aside class="preview-safety">
@@ -289,11 +306,6 @@ function fieldError(key: keyof typeof errors.value) {
       </footer>
     </form>
     <template v-else-if="deal && open">
-      <RouterLink
-        class="preview-link-button"
-        :to="{ name: 'conversation-evidences', params: { id: conversation.id } }"
-        >{{ t('evidence.link') }}</RouterLink
-      >
       <dl class="deal-details">
         <div>
           <dt>{{ t('deal.price') }}</dt>
@@ -303,11 +315,11 @@ function fieldError(key: keyof typeof errors.value) {
           <dt>{{ t('deal.campus') }}</dt>
           <dd>{{ deal.campus }}</dd>
         </div>
-        <div>
+        <div v-if="deal.meetingPoint">
           <dt>{{ t('deal.point') }}</dt>
           <dd>{{ deal.meetingPoint }}</dd>
         </div>
-        <div>
+        <div v-if="deal.meetingAt">
           <dt>{{ t('deal.date') }} / {{ t('deal.time') }}</dt>
           <dd>
             <time :datetime="deal.meetingAt">{{ meeting }}</time>
@@ -360,7 +372,7 @@ function fieldError(key: keyof typeof errors.value) {
         ><Button
           v-if="canReschedule"
           severity="secondary"
-          :label="t('deal.reschedule')"
+          :label="t(deal.meetingAt ? 'deal.reschedule' : 'deal.changeTerms')"
           :disabled="blocked"
           @click="startReschedule"
         /><Button

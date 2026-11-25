@@ -11,7 +11,6 @@ const titles: Record<string, [string, string]> = {
   profile: ['Perfil', 'Profile'],
   conversation: ['Conversación', 'Conversation'],
   'conversation-deal': ['Acuerdo', 'Agreement'],
-  'conversation-evidences': ['Comprobantes', 'Payment evidence'],
   'conversation-closeout': ['Cierre', 'Closeout'],
   login: ['Iniciar sesión', 'Sign in'],
   register: ['Crear cuenta', 'Create account'],

@@ -270,3 +270,59 @@
     }
   }
 }
+@layer app {
+  .deal-fields .deal-meeting-toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--upcx-border);
+    border-radius: 12px;
+    background: white;
+    font-weight: 400;
+    cursor: pointer;
+  }
+  .deal-fields .deal-meeting-toggle input {
+    flex: none;
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+    min-height: 0;
+    margin: 1px 0 0;
+    padding: 0;
+    accent-color: var(--upcx-primary);
+    cursor: inherit;
+  }
+  .deal-meeting-toggle:has(input:disabled) {
+    cursor: default;
+  }
+  .deal-meeting-toggle:has(input:focus-visible) {
+    outline: 2px solid var(--upcx-primary);
+    outline-offset: 2px;
+  }
+  .deal-meeting-toggle span {
+    display: grid;
+    gap: 2px;
+  }
+  .deal-meeting-toggle strong {
+    font-size: 14px;
+    color: var(--upcx-foreground);
+  }
+  .deal-meeting-toggle small {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--upcx-muted-foreground);
+  }
+  @media (max-width: 700px) {
+    .deal-fields > .deal-meeting-toggle {
+      margin-bottom: 20px;
+    }
+  }
+}
+
+.contact-in-app-hint {
+  margin: 0.5rem 0 0;
+  color: var(--color-text-muted, #5b5f66);
+  font-size: 0.875rem;
+}

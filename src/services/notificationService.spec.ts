@@ -25,7 +25,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('notification API', () => {
-  it('maps notifications, reads exact totals and preserves the deal in its evidence link', async () => {
+  it('maps notifications, reads exact totals and opens an earlier receipt notice on the closeout of its deal', async () => {
     fetcher.mockResolvedValueOnce({
       ...ok([row]),
       headers: new Headers({ 'X-Total-Count': '54' }),
@@ -41,7 +41,7 @@ describe('notification API', () => {
       actorName: 'Estudiante ficticio',
     });
     expect(notificationTarget(page.items[0]!)).toEqual({
-      name: 'conversation-evidences',
+      name: 'conversation-closeout',
       params: { id: 'chat' },
       query: { acuerdo: 'deal' },
     });

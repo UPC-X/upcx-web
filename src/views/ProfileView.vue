@@ -12,6 +12,7 @@ import ProfileHistory from '@/components/profile/ProfileHistory.vue';
 import ProfileAccountForm from '@/components/profile/ProfileAccountForm.vue';
 import ProfileAccountDeletion from '@/components/profile/ProfileAccountDeletion.vue';
 import ProfileBlocks from '@/components/profile/ProfileBlocks.vue';
+import ProfileMeasurement from '@/components/profile/ProfileMeasurement.vue';
 import { installCloseoutMessages } from '@/i18n/closeoutMessages';
 import { installProfileMessages } from '@/i18n/profileMessages';
 import '@/assets/styles/closeout.css';
@@ -175,6 +176,7 @@ function language(event: Event) {
             <option value="en_US">{{ t('profile.english') }}</option>
           </select>
           <p id="profile-language-help" class="profile-muted">{{ t('profile.localHelp') }}</p>
+          <ProfileMeasurement />
           <ProfileAccountDeletion />
         </section>
       </div>
