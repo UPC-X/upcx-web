@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
     </aside>
     <header class="preview-header">
       <RouterLink class="preview-brand" :to="{ name: 'preview-catalog' }" aria-label="UPC-X"
-        ><span aria-hidden="true">X</span>UPC-X</RouterLink
+        ><img src="/ticket-x.svg" width="34" height="34" alt="" />UPC-X</RouterLink
       >
       <div class="preview-persona">
         <span class="preview-avatar" aria-hidden="true">{{ persona.initials }}</span>

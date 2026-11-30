@@ -78,7 +78,7 @@ function active(name: string) {
     <a class="skip-link" href="#main-content">{{ t('app.skipToContent') }}</a>
     <header class="preview-header">
       <RouterLink class="preview-brand" :to="{ name: 'catalog' }" aria-label="UPC-X"
-        ><span aria-hidden="true">X</span>UPC-X</RouterLink
+        ><img src="/ticket-x.svg" width="34" height="34" alt="" />UPC-X</RouterLink
       >
       <div v-if="currentStudent" class="preview-persona">
         <span class="preview-avatar" aria-hidden="true">{{ initials }}</span>
