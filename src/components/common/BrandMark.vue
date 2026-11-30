@@ -6,7 +6,7 @@ defineProps<{
 
 <template>
   <RouterLink class="brand" to="/" :aria-label="label">
-    <span class="brand__symbol" aria-hidden="true">X</span>
+    <img class="brand__symbol" src="/ticket-x.svg" width="36" height="36" alt="" />
     <span>{{ label }}</span>
   </RouterLink>
 </template>
@@ -24,12 +24,6 @@ defineProps<{
 }
 
 .brand__symbol {
-  display: grid;
-  width: 2.25rem;
-  height: 2.25rem;
-  place-items: center;
-  border-radius: 0.65rem;
-  color: white;
-  background: var(--upcx-primary);
+  flex-shrink: 0;
 }
 </style>

@@ -62,16 +62,8 @@
     font-weight: 700;
     text-decoration: none;
   }
-  .preview-brand > span {
-    display: grid;
-    place-items: center;
+  .preview-brand > img {
     flex-shrink: 0;
-    width: 34px;
-    height: 34px;
-    border-radius: 11px;
-    color: white;
-    background: var(--upcx-primary);
-    font-size: 23px;
   }
   .preview-persona {
     grid-column: 3;
